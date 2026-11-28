@@ -307,10 +307,9 @@ jobs:
         if: runner.os == 'Linux'
         env:
           TEST_REPORT: build/test-results.json
-          # Re-measured 2026-11-20 from run 44829699282 (Linux, commit
-          # 7781248): 4468 ran, 9 skipped; the floor is that less 0.5%, the ceiling the
+          # The floor is 0.5% under a Linux CI count, the ceiling the
           # measured skips plus 2.
-          MIN_TESTS: '4445'
+          MIN_TESTS: '4771'
           MAX_SKIPPED: '11'
         run: |
           python3 - "$TEST_REPORT" <<'PY'
