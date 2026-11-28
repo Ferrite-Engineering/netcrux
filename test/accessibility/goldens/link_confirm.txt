@@ -1,0 +1,3 @@
+# Tab walk: 2 stops, cycles
+1. Cancel button
+2. Open button
