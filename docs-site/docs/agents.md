@@ -26,7 +26,9 @@ module.
 | `search` | Cells, nets, ports or modules whose name contains the query (or matches a glob): path, module, type, width and location |
 | `connections` | For a cell, each pin with its direction and net; for a net, the pins that drive it and the pins it drives. One step, inside the module that holds it |
 
-NetCrux Pro adds two, served by the Pro command in the desktop bundle:
+NetCrux Pro adds two, served by the Pro command, `netcrux_pro`. It is not part
+of the desktop app: it comes in the Pro command-line archive on the
+[download page](https://netcrux.app/download), next to the free one.
 
 | Tool | What it returns |
 |---|---|
@@ -57,7 +59,13 @@ agent read the same document.
 The `netcrux` command must be on the `PATH` of the program that starts the
 server. The instructions below were checked against each host's own
 documentation on 2026-11-24; hosts change, so check theirs if a step differs.
-To use Pro, replace `netcrux` with the Pro command from the desktop bundle.
+To use Pro, replace `netcrux` with `netcrux_pro`.
+
+The command-line archives are on the [download page](https://netcrux.app/download):
+one for the free command and one for the Pro command, each for macOS (Apple
+silicon), Linux (x86_64) and Windows (x86_64). Unpack one and it holds `bin/`,
+with the executable, and `lib/`, with the libraries it loads; put the `bin/`
+folder on your `PATH`, or give its full path as the command.
 
 === "Claude Code"
 
