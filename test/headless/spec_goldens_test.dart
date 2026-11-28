@@ -246,6 +246,10 @@ void main() {
         '"mixed": "D:/a/netcrux/netcrux/spec/fixtures/m.json", '
         r'"raw": "D:\a\netcrux\netcrux\spec/fixtures/r.json", '
         r'"note": "kept\nas is", '
+        // A project's netlist, resolved through the file system: every
+        // separator `\`, though the root was given with one `/`.
+        r'"resolved": "D:\\a\\netcrux\\netcrux\\spec\\fixtures\\counter.json", '
+        '"resolvedLink": "netcrux://open?file=D%3A%5Ca%5Cnetcrux%5Cnetcrux%5Cspec%5Cfixtures%5Ccounter.json&cell=top.u_inc", '
         '"link": "netcrux://open?file=D%3A%5Ca%5Cnetcrux%5Cnetcrux%5Cspec%2Ffixtures%5Ccounter.json&net=top.a", '
         '"deep": "netcrux://open?file=D%3A%5Ca%5Cnetcrux%5Cnetcrux%5Cspec%2Ffixtures%5Csub%5Cx.json"}';
     expect(
@@ -259,6 +263,8 @@ void main() {
       '"mixed": "/spec/fixtures/m.json", '
       '"raw": "/spec/fixtures/r.json", '
       r'"note": "kept\nas is", '
+      '"resolved": "/spec/fixtures/counter.json", '
+      '"resolvedLink": "netcrux://open?file=%2Fspec%2Ffixtures%2Fcounter.json&cell=top.u_inc", '
       '"link": "netcrux://open?file=%2Fspec%2Ffixtures%2Fcounter.json&net=top.a", '
       '"deep": "netcrux://open?file=%2Fspec%2Ffixtures%2Fsub%2Fx.json"}',
     );

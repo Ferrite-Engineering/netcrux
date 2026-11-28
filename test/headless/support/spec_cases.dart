@@ -72,19 +72,24 @@ String normalizeSpecRoot(
   if (!(windows ?? Platform.isWindows)) {
     return encoded.replaceAll(root, goldenRoot);
   }
+  // The root as the host's file system spells it once a path has been
+  // resolved through it (a project's netlist): every separator `\`, where
+  // [root] itself, from `p.absolute` of a relative path, keeps the `/` it was
+  // given.
+  final slashed = root.replaceAll(r'\', '/');
+  final native = slashed.replaceAll('/', r'\');
   return encoded
-      .replaceAll(
-        mcpPercentEncode(root.replaceAll(r'\', '/')),
-        mcpPercentEncode(goldenRoot),
-      )
       // A link's `file=` value is percent-encoded whole, every byte, so the
       // `\` that Windows joins below the root is `%5C` there.
       .replaceAllMapped(
         RegExp(r'file=[^&"\s]*'),
         (m) => m[0]!.replaceAll(RegExp('%5C', caseSensitive: false), '%2F'),
       )
+      .replaceAll(mcpPercentEncode(slashed), mcpPercentEncode(goldenRoot))
+      .replaceAll(native.replaceAll(r'\', r'\\'), goldenRoot)
       .replaceAll(root.replaceAll(r'\', r'\\'), goldenRoot)
-      .replaceAll(root.replaceAll(r'\', '/'), goldenRoot)
+      .replaceAll(slashed, goldenRoot)
+      .replaceAll(native, goldenRoot)
       .replaceAll(root, goldenRoot)
       .replaceAll(r'\\', '/');
 }
