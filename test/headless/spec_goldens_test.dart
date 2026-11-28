@@ -238,6 +238,37 @@ void main() {
     });
   });
 
+  test('a Windows root, as JSON spells it, reads as the goldens write it', () {
+    // `p.absolute('spec/fixtures')` on Windows: the first part joined as is.
+    const root = r'D:\a\netcrux\netcrux\spec/fixtures';
+    const text =
+        r'{"file": "D:\\a\\netcrux\\netcrux\\spec/fixtures\\n.json", '
+        '"mixed": "D:/a/netcrux/netcrux/spec/fixtures/m.json", '
+        r'"raw": "D:\a\netcrux\netcrux\spec/fixtures/r.json", '
+        r'"note": "kept\nas is"}';
+    expect(
+      normalizeSpecRoot(
+        text,
+        root: root,
+        goldenRoot: '/spec/fixtures',
+        windows: true,
+      ),
+      '{"file": "/spec/fixtures/n.json", '
+      '"mixed": "/spec/fixtures/m.json", '
+      '"raw": "/spec/fixtures/r.json", '
+      r'"note": "kept\nas is"}',
+    );
+    expect(
+      normalizeSpecRoot(
+        '/work/spec/fixtures/n.json',
+        root: '/work/spec/fixtures',
+        goldenRoot: '/spec/fixtures',
+        windows: false,
+      ),
+      '/spec/fixtures/n.json',
+    );
+  });
+
   test('every tool has a golden for each outcome it can produce', () {
     final byTool = <String, Set<String>>{};
     for (final c in spec.cases) {
