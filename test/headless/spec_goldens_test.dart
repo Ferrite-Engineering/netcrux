@@ -245,7 +245,9 @@ void main() {
         r'{"file": "D:\\a\\netcrux\\netcrux\\spec/fixtures\\n.json", '
         '"mixed": "D:/a/netcrux/netcrux/spec/fixtures/m.json", '
         r'"raw": "D:\a\netcrux\netcrux\spec/fixtures/r.json", '
-        r'"note": "kept\nas is"}';
+        r'"note": "kept\nas is", '
+        '"link": "netcrux://open?file=D%3A%5Ca%5Cnetcrux%5Cnetcrux%5Cspec%2Ffixtures%5Ccounter.json&net=top.a", '
+        '"deep": "netcrux://open?file=D%3A%5Ca%5Cnetcrux%5Cnetcrux%5Cspec%2Ffixtures%5Csub%5Cx.json"}';
     expect(
       normalizeSpecRoot(
         text,
@@ -256,7 +258,9 @@ void main() {
       '{"file": "/spec/fixtures/n.json", '
       '"mixed": "/spec/fixtures/m.json", '
       '"raw": "/spec/fixtures/r.json", '
-      r'"note": "kept\nas is"}',
+      r'"note": "kept\nas is", '
+      '"link": "netcrux://open?file=%2Fspec%2Ffixtures%2Fcounter.json&net=top.a", '
+      '"deep": "netcrux://open?file=%2Fspec%2Ffixtures%2Fsub%2Fx.json"}',
     );
     expect(
       normalizeSpecRoot(
