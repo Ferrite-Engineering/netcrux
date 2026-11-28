@@ -8,9 +8,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_settings/crux_settings.dart';
+import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:netcrux/core/telemetry/netcrux_telemetry_config.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
@@ -67,12 +72,26 @@ class _Settings extends AppSettingsNotifier {
       const AppSettings.defaults().copyWith(layoutCellLimit: limit);
 }
 
+/// Captures every recorded [TelemetryEvent].
+class _RecordingTelemetryService implements TelemetryService {
+  final List<TelemetryEvent> events = [];
+
+  @override
+  void record(TelemetryEvent event) => events.add(event);
+
+  List<Map<String, Object?>> get links => [
+    for (final e in events)
+      if (e.name == 'link.opened') e.properties,
+  ];
+}
+
 class _Harness {
-  _Harness(this.root, this.tabs, this.dir);
+  _Harness(this.root, this.tabs, this.dir, this.telemetry);
 
   final ProviderContainer root;
   final TabContainerManager tabs;
   final Directory dir;
+  final _RecordingTelemetryService telemetry;
   final List<String> asked = [];
   final List<ProviderContainer> framed = [];
   bool answer = true;
@@ -110,7 +129,13 @@ class _Harness {
   }
 }
 
-Future<_Harness> _harness({int layoutLimit = 0}) async {
+/// The harness. By default the app's telemetry service is replaced with one
+/// that records; [telemetry], when given, is the telemetry wiring instead (the
+/// real service and the gate it is given).
+Future<_Harness> _harness({
+  int layoutLimit = 0,
+  List<Override>? telemetry,
+}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final prefs = await SharedPreferences.getInstance();
   final dir = Directory(
@@ -118,9 +143,14 @@ Future<_Harness> _harness({int layoutLimit = 0}) async {
         .createTempSync('netcrux_link_handler_')
         .resolveSymbolicLinksSync(),
   );
+  final recording = _RecordingTelemetryService();
   final root = ProviderContainer(
     overrides: [
-      ...netcruxTelemetryTestOverrides(),
+      ...?telemetry,
+      if (telemetry == null) ...[
+        ...netcruxTelemetryTestOverrides(),
+        telemetryServiceProvider.overrideWithValue(recording),
+      ],
       ...netcruxCxpOffTestOverrides(),
       settingsServiceProvider.overrideWithValue(
         SettingsService<AppSettings>(
@@ -163,7 +193,7 @@ Future<_Harness> _harness({int layoutLimit = 0}) async {
     root.dispose();
     dir.deleteSync(recursive: true);
   });
-  return _Harness(root, tabs, dir);
+  return _Harness(root, tabs, dir, recording);
 }
 
 String _link(String file, {String? cell, String? net}) {
@@ -480,6 +510,201 @@ void main() {
       inbox.add('b');
       await Future<void>.delayed(Duration.zero);
       expect(handled, ['a', 'b']);
+    });
+  });
+
+  // The release plan's second measure: links opened through the URL handler.
+  // One `link.opened` per link the handler finishes, with the link's form,
+  // its outcome and whether the user was asked; never the path, the cell or
+  // the net. The expected values are the fix request's vocabulary.
+  group('link.opened', () {
+    test('a new file confirmed and opened counts once, as confirmed', () async {
+      final h = await _harness();
+      final path = h.copy();
+      await h.open(_link(path));
+      expect(h.telemetry.links, [
+        {'form': 'file', 'outcome': 'opened', 'confirmed': true},
+      ]);
+    });
+
+    test('a file opened before is not confirmed; the form follows the '
+        'link', () async {
+      final h = await _harness();
+      final path = h.copy();
+      h.root.read(recentSources.provider.notifier).markOpened(path);
+      await h.open(_link(path, cell: 'top.u_cpu.pc_reg'));
+      await h.open(_link(path, net: 'top.u_cpu.alu_y'));
+      // An unknown cell still opens the design, and is still a cell link.
+      await h.open(_link(path, cell: 'top.u_cpu.nope'));
+      expect(h.telemetry.links, [
+        {'form': 'cell', 'outcome': 'opened', 'confirmed': false},
+        {'form': 'net', 'outcome': 'opened', 'confirmed': false},
+        {'form': 'cell', 'outcome': 'opened', 'confirmed': false},
+      ]);
+    });
+
+    test('a declined confirmation counts as declined', () async {
+      final h = await _harness();
+      final path = h.copy();
+      h.answer = false;
+      await h.open(_link(path, net: 'top.u_cpu.alu_y'));
+      expect(h.telemetry.links, [
+        {'form': 'net', 'outcome': 'declined', 'confirmed': true},
+      ]);
+    });
+
+    test('refusals count as refused, and never carry the link', () async {
+      final h = await _harness();
+      await h.open('netcrux://run?file=/x.json');
+      await h.open('netcrux://open?file=rtl/top.json');
+      await h.open(_link(p.join(h.dir.path, 'gone.json'), cell: 'top.u'));
+      final project = p.join(h.dir.path, 'design.netcrux-project');
+      File(project).writeAsStringSync('{"version": 1}');
+      await h.open(_link(project, net: 'top.n'));
+      expect(h.telemetry.links, [
+        {'form': 'invalid', 'outcome': 'refused', 'confirmed': false},
+        {'form': 'invalid', 'outcome': 'refused', 'confirmed': false},
+        {'form': 'cell', 'outcome': 'refused', 'confirmed': false},
+        {'form': 'net', 'outcome': 'refused', 'confirmed': false},
+      ]);
+      for (final properties in h.telemetry.links) {
+        for (final v in properties.values) {
+          if (v is! String) continue;
+          expect(v, isNot(contains('/')));
+          expect(v, isNot(contains('gone')));
+          expect(v, isNot(contains('top')));
+        }
+      }
+    });
+
+    test('a file swapped after the confirmation is refused, as '
+        'confirmed', () async {
+      final h = await _harness();
+      final path = h.copy();
+      await openNetCruxLink(
+        h.root,
+        _link(path),
+        confirm: (asked) async {
+          File(asked).deleteSync();
+          return true;
+        },
+        tabs: h.tabs,
+      );
+      expect(h.telemetry.links, [
+        {'form': 'file', 'outcome': 'refused', 'confirmed': true},
+      ]);
+    });
+
+    test('a netlist that does not read counts as failed', () async {
+      final h = await _harness();
+      final broken = p.join(h.dir.path, 'broken.json');
+      File(broken).writeAsStringSync('{"modules": ');
+      final outcome = await h.open(_link(broken, cell: 'top.u'));
+      expect(outcome.failure, NetCruxLinkFailure.loadFailed);
+      expect(h.telemetry.links, [
+        {'form': 'cell', 'outcome': 'failed', 'confirmed': true},
+      ]);
+    });
+
+    test('a link that never reaches the handler is not counted', () async {
+      final h = await _harness();
+      final path = h.copy();
+      h.root.read(recentSources.provider.notifier).markOpened(path);
+      final first = Completer<bool>();
+      final inbox = NetCruxLinkInbox(
+        (raw) => openNetCruxLink(
+          h.root,
+          raw,
+          confirm: (_) => first.isCompleted ? Future.value(true) : first.future,
+          frame: h.framed.add,
+          tabs: h.tabs,
+        ),
+      )..add(_link(path));
+      // Not ready: held, not handled.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(h.telemetry.links, isEmpty);
+
+      // A burst while one link is in hand: only the newest is handled.
+      final other = h.copy('other.json');
+      inbox
+        ..add(_link(other))
+        ..markReady()
+        ..add(_link(path, cell: 'top.dma_reg'))
+        ..add(_link(path, net: 'top.u_cpu.alu_y'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      first.complete(true);
+      for (var i = 0; i < 100 && h.telemetry.links.length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(h.telemetry.links, [
+        {'form': 'file', 'outcome': 'opened', 'confirmed': true},
+        {'form': 'net', 'outcome': 'opened', 'confirmed': false},
+      ]);
+    });
+  });
+
+  // The event follows the same gate as every other: nothing during the beta,
+  // nothing without consent. The network is a client that records every
+  // request, and the only way an event leaves the process is through it.
+  group('link.opened sends nothing the gate does not allow', () {
+    Future<({_Harness h, List<http.Request> requests})> gated(
+      List<Override> gate,
+    ) async {
+      final requests = <http.Request>[];
+      final h = await _harness(
+        telemetry: [
+          cruxTelemetryConfigProvider.overrideWithValue(netcruxTelemetryConfig),
+          telemetryHttpClientProvider.overrideWithValue(
+            MockClient((request) async {
+              requests.add(request);
+              return http.Response('{}', 202);
+            }),
+          ),
+          ...gate,
+        ],
+      );
+      return (h: h, requests: requests);
+    }
+
+    test('the gate opens in this fixture when nothing closes it', () async {
+      // Guards the two tests below: they must fail for their reason only.
+      final g = await gated([
+        telemetryBetaPeriodProvider.overrideWithValue(false),
+        telemetryPolicyProvider.overrideWithValue(TelemetryPolicy.allow),
+      ]);
+      expect(g.h.root.read(telemetryGateProvider), TelemetryGate.open);
+      expect(
+        g.h.root.read(telemetryServiceProvider),
+        isA<LiveTelemetryService>(),
+      );
+    });
+
+    test('during the beta, even under an allow policy', () async {
+      final g = await gated([
+        telemetryBetaPeriodProvider.overrideWithValue(true),
+        telemetryPolicyProvider.overrideWithValue(TelemetryPolicy.allow),
+      ]);
+      final path = g.h.copy();
+      final outcome = await g.h.open(_link(path, cell: 'top.dma_reg'));
+      expect(outcome.opened, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(g.h.root.read(telemetryGateProvider), TelemetryGate.closed);
+      expect(g.requests, isEmpty);
+    });
+
+    test('after the beta, without consent', () async {
+      final g = await gated([
+        telemetryBetaPeriodProvider.overrideWithValue(false),
+      ]);
+      final path = g.h.copy();
+      final outcome = await g.h.open(_link(path, cell: 'top.dma_reg'));
+      expect(outcome.opened, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(
+        g.h.root.read(telemetryGateProvider),
+        isNot(TelemetryGate.open),
+      );
+      expect(g.requests, isEmpty);
     });
   });
 }

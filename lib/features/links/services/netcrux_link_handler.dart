@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:crux_io/crux_io.dart' show canonicalPathKey;
+import 'package:crux_telemetry/crux_telemetry.dart'
+    show TelemetryEvent, telemetryServiceProvider;
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,6 +159,10 @@ class NetCruxLinkOutcome {
 /// [frame] replaces the framing (Zoom to Selection once the schematic is laid
 /// out), for tests. [tabs] replaces the app's tab container manager, also for
 /// tests.
+///
+/// Every link handled here is counted once, as `link.opened`
+/// ([netCruxLinkOpenedEvent]), whatever became of it, under the same consent
+/// as every other event.
 Future<NetCruxLinkOutcome> openNetCruxLink(
   ProviderContainer root,
   String raw, {
@@ -164,8 +170,84 @@ Future<NetCruxLinkOutcome> openNetCruxLink(
   NetCruxLinkFramer? frame,
   TabContainerManager? tabs,
 }) async {
+  final parsed = parseNetCruxLink(raw);
+  var asked = false;
+  final outcome = await _openParsedLink(
+    root,
+    parsed,
+    confirm: (path) {
+      asked = true;
+      return confirm(path);
+    },
+    frame: frame,
+    tabs: tabs,
+  );
+  try {
+    root
+        .read(telemetryServiceProvider)
+        .record(netCruxLinkOpenedEvent(parsed, outcome, confirmed: asked));
+  } on Object {
+    // Counting a link never changes what the link did.
+  }
+  return outcome;
+}
+
+/// The `link.opened` event for a link [openNetCruxLink] finished.
+///
+/// Three properties, each from a closed set, and nothing a link chooses: never
+/// the file, the cell or the net.
+///
+/// - `form`: `cell` or `net` when the link named one, `file` when it named
+///   only the file, `invalid` when it did not parse (a relative path among
+///   them).
+/// - `outcome`: `opened` (the design is the active tab), `declined` (the user
+///   cancelled the confirmation), `failed` (the design opened in a tab and
+///   could not be read), `refused` (anything the link was refused for before
+///   that).
+/// - `confirmed`: whether the user was asked first, which is whether the file
+///   was new to them.
+TelemetryEvent netCruxLinkOpenedEvent(
+  NetCruxLinkParseResult parsed,
+  NetCruxLinkOutcome outcome, {
+  required bool confirmed,
+}) {
+  final form = switch (parsed) {
+    NetCruxLinkRejected() => 'invalid',
+    NetCruxLinkParsed(:final link) => switch (link.kind) {
+      NetCruxLinkElementKind.cell => 'cell',
+      NetCruxLinkElementKind.net => 'net',
+      null => 'file',
+    },
+  };
+  final result = outcome.declined
+      ? 'declined'
+      : switch (outcome.failure) {
+          null => 'opened',
+          NetCruxLinkFailure.loadFailed => 'failed',
+          NetCruxLinkFailure.malformed ||
+          NetCruxLinkFailure.pathRefused ||
+          NetCruxLinkFailure.notADesign ||
+          NetCruxLinkFailure.fileNotFound => 'refused',
+        };
+  return TelemetryEvent(
+    'link.opened',
+    properties: <String, Object?>{
+      'form': form,
+      'outcome': result,
+      'confirmed': confirmed,
+    },
+  );
+}
+
+Future<NetCruxLinkOutcome> _openParsedLink(
+  ProviderContainer root,
+  NetCruxLinkParseResult parsed, {
+  required NetCruxLinkConsent confirm,
+  NetCruxLinkFramer? frame,
+  TabContainerManager? tabs,
+}) async {
   final NetCruxLink link;
-  switch (parseNetCruxLink(raw)) {
+  switch (parsed) {
     case NetCruxLinkRejected(:final refusal):
       return NetCruxLinkOutcome.failed(
         refusal == NetCruxLinkRefusal.relativePath

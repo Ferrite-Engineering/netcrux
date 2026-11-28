@@ -183,6 +183,19 @@ kNetcruxEventCatalog = <TelemetryCatalogEvent>[
     },
     boolProperties: <String>['honored'],
   ),
+  // Recorded by `openNetCruxLink` once for every `netcrux://` link it handles,
+  // whatever became of it: the measure of how often a link from a tool
+  // result, a log or a message is followed. Never the file, the cell or the
+  // net; only which form the link had, its outcome, and whether the user was
+  // asked first (the file was new to them).
+  TelemetryCatalogEvent(
+    'link.opened',
+    enumeratedValues: <String, List<String>>{
+      'form': <String>['cell', 'net', 'file', 'invalid'],
+      'outcome': <String>['opened', 'refused', 'declined', 'failed'],
+    },
+    boolProperties: <String>['confirmed'],
+  ),
   // A timing path from an implementation run that a peer's selection
   // carried. `fidelity` is the `crux.mapping` the sender stated
   // (`TimingPathFidelity.values`; anything unregistered counts as

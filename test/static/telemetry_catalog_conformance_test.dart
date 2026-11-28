@@ -57,8 +57,10 @@ import 'package:netcrux/core/shortcuts/netcrux_action.dart';
 import 'package:netcrux/domain/enums/netcrux_design_source.dart';
 import 'package:netcrux/domain/enums/netcrux_export_kind.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/features/links/services/netcrux_link_handler.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/headless/netcrux_cli.dart';
+import 'package:netcrux/services/links/netcrux_link.dart';
 import 'package:netcrux/services/search/design_search_service.dart';
 import 'package:netcrux/services/telemetry/netcrux_design_language_mix.dart';
 import 'package:netcrux/services/telemetry/netcrux_telemetry_vocabulary.dart';
@@ -346,6 +348,74 @@ void main() {
       (e) => e.name == kTelemetryUncleanShutdownEvent,
     );
     expect(entry.propertyKeys, isEmpty);
+  });
+
+  test('link.opened carries the link vocabulary, and the handler emits '
+      'nothing outside it', () {
+    // The pinned lists are the measure the release plan asks for (links
+    // opened through the URL handler): the link's form, its outcome and
+    // whether the user was asked. No value names a file, a cell or a net.
+    final entry = catalog.firstWhere((e) => e.name == 'link.opened');
+    expect(entry.enumeratedValues['form'], <String>[
+      'cell',
+      'net',
+      'file',
+      'invalid',
+    ]);
+    expect(entry.enumeratedValues['outcome'], <String>[
+      'opened',
+      'refused',
+      'declined',
+      'failed',
+    ]);
+    expect(entry.boolProperties, <String>['confirmed']);
+    expect(entry.intProperties, isEmpty);
+
+    // Every outcome the handler can return, for every form a link can have.
+    final forms = <NetCruxLinkParseResult>[
+      const NetCruxLinkRejected(NetCruxLinkRefusal.malformed),
+      const NetCruxLinkParsed(NetCruxLink(file: '/d.json')),
+      const NetCruxLinkParsed(
+        NetCruxLink(
+          file: '/d.json',
+          kind: NetCruxLinkElementKind.cell,
+          name: 'top.u',
+        ),
+      ),
+      const NetCruxLinkParsed(
+        NetCruxLink(
+          file: '/d.json',
+          kind: NetCruxLinkElementKind.net,
+          name: 'top.n',
+        ),
+      ),
+    ];
+    final outcomes = <NetCruxLinkOutcome>[
+      for (final failure in NetCruxLinkFailure.values)
+        NetCruxLinkOutcome.failed(failure),
+      const NetCruxLinkOutcome.declined(path: '/d.json'),
+      const NetCruxLinkOutcome.opened(path: '/d.json', openedTab: true),
+    ];
+    final seen = <String, Set<Object?>>{};
+    for (final parsed in forms) {
+      for (final outcome in outcomes) {
+        for (final confirmed in <bool>[false, true]) {
+          final event = netCruxLinkOpenedEvent(
+            parsed,
+            outcome,
+            confirmed: confirmed,
+          );
+          expect(event.name, entry.name);
+          expect(event.properties.keys.toSet(), entry.propertyKeys.toSet());
+          event.properties.forEach(
+            (k, v) => seen.putIfAbsent(k, () => <Object?>{}).add(v),
+          );
+        }
+      }
+    }
+    expect(seen['form'], entry.enumeratedValues['form']!.toSet());
+    expect(seen['outcome'], entry.enumeratedValues['outcome']!.toSet());
+    expect(seen['confirmed'], <Object?>{false, true});
   });
 
   test("mcp.tool_call carries crux_mcp's vocabulary and the served tools", () {
