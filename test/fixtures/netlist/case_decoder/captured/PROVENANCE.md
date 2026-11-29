@@ -8,7 +8,8 @@ the select input of a single `$pmux`. Their inputs, the bits of `op`, reach
 all 64 of them, so those nets are too wide to route, and the layered layout
 put all 64 comparators in one layer: a column about eleven times as tall as
 the drawing was wide (531 x 5898 layout units). The selector bank
-(`lib/services/layout/selector_bank.dart`) lays them out as a grid instead;
+(`lib/services/layout/selector_bank.dart`) lays them out as a grid instead,
+with `op` wired into the grid's west side and on to every comparator's `A`;
 `test/services/layout/selector_bank_test.dart` holds it to that, and the
 layout parity gate keeps a stored ELK reference (elkjs output) of the scope
 (`test/fixtures/layout/case_decoder.case_decoder.elkjs.json.gz`).

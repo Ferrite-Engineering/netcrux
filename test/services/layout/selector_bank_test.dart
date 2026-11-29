@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
@@ -42,7 +43,17 @@ Module _caseDecoder() {
 /// A module whose `$pmux` select input is fed by [count] comparators of
 /// constants (so no wire enters them), plus, with [fedComparator], one more
 /// comparator whose input is a module port.
-Module _selector(int count, {bool fedComparator = false}) {
+///
+/// With [wideB], every comparator's `B` is instead the module port `w`, and
+/// the first [wideA] comparators' `A` is the module port `v`: nets too wide
+/// to route once they reach more than [highFanoutEdgeCap] comparators. `v`
+/// comes first in the enumeration, since `A` is each cell's first pin.
+Module _selector(
+  int count, {
+  bool fedComparator = false,
+  bool wideB = false,
+  int wideA = 0,
+}) {
   const eqPorts = <String, Object?>{
     'A': 'input',
     'B': 'input',
@@ -54,8 +65,11 @@ Module _selector(int count, {bool fedComparator = false}) {
         'type': r'$eq',
         'port_directions': eqPorts,
         'connections': <String, Object?>{
-          'A': <Object>['0', '1'],
-          'B': <Object>[if (i.isEven) '0' else '1', '1'],
+          'A': <Object>[if (i < wideA) 7 else '0', '1'],
+          'B': <Object>[
+            if (wideB) 6 else if (i.isEven) '0' else '1',
+            '1',
+          ],
           'Y': <Object>[100 + i],
         },
       },
@@ -109,6 +123,14 @@ Module _selector(int count, {bool fedComparator = false}) {
           'e': <String, Object?>{
             'direction': 'input',
             'bits': <Object>[5],
+          },
+          'w': <String, Object?>{
+            'direction': 'input',
+            'bits': <Object>[6],
+          },
+          'v': <String, Object?>{
+            'direction': 'input',
+            'bits': <Object>[7],
           },
         },
         'cells': cells,
@@ -171,6 +193,101 @@ void main() {
         expect(edgeIds, isNot(contains(wire.id)));
       }
       expect(edgeIds, contains(bank.wireId));
+    });
+
+    test("the case expression is the bank's input, one wire in the ELK "
+        'input', () {
+      // case_decoder.v compares the 8-bit `op` in each of its 64 items, so
+      // each of op's 8 nets reaches all 64 cells (64 edges, over the cap of
+      // 32): 8 x 64 = 512 wires, every one from the port into a cell's A.
+      final (:input, :banks) = buildElkLayoutInput(_caseDecoder());
+      final bank = banks.single;
+      final bankInput = bank.input!;
+      expect(bankInput.driverPortId, 'port:op');
+      expect(bankInput.wires, hasLength(512));
+      expect(
+        bankInput.wires.map((w) => w.sourcePortId).toSet(),
+        {'port:op'},
+      );
+      expect(bankInput.wireCells.values.toSet(), {
+        for (final cell in bank.cells) cell.id,
+      });
+      for (final wire in bankInput.wires) {
+        expect(wire.targetPortId, '${bankInput.wireCells[wire.id]}:A');
+      }
+
+      final edges = (input['edges']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      final edgeIds = {for (final edge in edges) edge['id']};
+      for (final wire in bankInput.wires) {
+        expect(edgeIds, isNot(contains(wire.id)));
+      }
+      expect(edges.where((e) => e['id'] == bank.inputWireId).single, {
+        'id': bank.inputWireId,
+        'sources': ['port:op'],
+        'targets': [bank.inputPortId],
+      });
+      final node = (input['children']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .singleWhere((c) => c['id'] == bank.nodeId);
+      final ports = (node['ports']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(
+        ports.singleWhere((p) => p['id'] == bank.inputPortId)['layoutOptions'],
+        {'elk.port.side': 'WEST'},
+      );
+      // The west gap that carries the input's trunk, one column gap more,
+      // and the north gap that carries its wires to the first row, one row
+      // gap more.
+      expect(
+        node['width'],
+        selectorBankColumnGap +
+            bank.columns * (selectorBankCellWidth + selectorBankColumnGap),
+      );
+      expect(
+        node['height'],
+        selectorBankRowGap + bank.rows * (bank.rowHeight + selectorBankRowGap),
+      );
+    });
+
+    test('a bank no unrouted wire enters has no input and its node is '
+        'unchanged', () {
+      final (:input, :banks) = buildElkLayoutInput(
+        _selector(minSelectorBankSize),
+      );
+      final bank = banks.single;
+      expect(bank.input, isNull);
+      final node = (input['children']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .singleWhere((c) => c['id'] == bank.nodeId);
+      expect(node['ports']! as List<Object?>, hasLength(1));
+      expect(
+        node['width'],
+        bank.columns * (selectorBankCellWidth + selectorBankColumnGap),
+      );
+      expect(
+        node['height'],
+        bank.rows * (bank.rowHeight + selectorBankRowGap),
+      );
+      final edges = (input['edges']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(edges.where((e) => e['id'] == bank.inputWireId), isEmpty);
+    });
+
+    test('of two drivers into the bank, the one that reaches more cells is '
+        'its input', () {
+      // 40 comparators: `w` reaches all 40 (on B), `v` the first 34 (on A,
+      // so it is seen first). Both nets are over the cap of 32.
+      final bank = buildElkLayoutInput(
+        _selector(40, wideB: true, wideA: 34),
+      ).banks.single;
+      expect(bank.cells, hasLength(40));
+      final bankInput = bank.input!;
+      expect(bankInput.driverPortId, 'port:w');
+      expect(bankInput.wires, hasLength(40));
+      for (final wire in bankInput.wires) {
+        expect(wire.targetPortId, endsWith(':B'));
+      }
     });
 
     test('fewer than the bank size keep their own nodes', () {
@@ -286,12 +403,24 @@ void main() {
       final nodeIds = {for (final node in layout.nodes) node.id};
       expect(nodeIds, containsAll(module.cells.keys));
       expect(nodeIds.where((id) => id.startsWith('bank:')), isEmpty);
+      // Every net under the cap, and of the nets over it every wire from
+      // `op` into the bank: all 512 of them (8 bits, 64 cells).
+      final groups = enumerateNetEdges(module);
       final routed = [
-        for (final group in enumerateNetEdges(module))
+        for (final group in groups)
           if (group.edges.length <= highFanoutEdgeCap) ...group.edges,
       ];
+      final fromOp = [
+        for (final group in groups)
+          for (final edge in group.edges)
+            if (edge.sourcePortId == 'port:op') edge,
+      ];
+      expect(fromOp, hasLength(512));
       final edgeIds = {for (final edge in layout.edges) edge.id};
-      expect(edgeIds, {for (final edge in routed) edge.id});
+      expect(edgeIds, {
+        for (final edge in routed) edge.id,
+        for (final edge in fromOp) edge.id,
+      });
       for (final cell in bank.cells) {
         final node = layout.findNode(cell.id)!;
         expect(
@@ -348,5 +477,99 @@ void main() {
         }
       }
     });
+
+    test('each wire from op runs from the port to its pin, clear of every '
+        'cell and never on an output lane', () {
+      if (!requireElkFfiLibrary()) return;
+      final op = layout.findNode('port:op')!.bounds;
+      final outputSegments = <(LayoutPoint, LayoutPoint)>[
+        for (final wire in bank.wires)
+          for (final (i, p) in layout.findEdge(wire.id)!.points.indexed)
+            if (i > 0) (layout.findEdge(wire.id)!.points[i - 1], p),
+      ];
+      final bankCells = {for (final cell in bank.cells) cell.id};
+      for (final wire in bank.input!.wires) {
+        final route = layout.findEdge(wire.id)!;
+        final start = route.points.first;
+        // It leaves the port's node from its boundary.
+        expect(
+          start.x >= op.x &&
+              start.x <= op.x + op.width &&
+              start.y >= op.y &&
+              start.y <= op.y + op.height,
+          isTrue,
+          reason: '${wire.id} starts at $start, off $op',
+        );
+        final cell = layout.findNode(bank.input!.wireCells[wire.id]!)!;
+        final pin = cell.ports[wire.targetPortId]!;
+        expect(route.points.last.x, cell.bounds.x + pin.x);
+        expect(route.points.last.y, cell.bounds.y + pin.y + pin.height / 2);
+        for (var i = 1; i < route.points.length; i++) {
+          final a = route.points[i - 1];
+          final b = route.points[i];
+          expect(a.x == b.x || a.y == b.y, isTrue, reason: '${wire.id} bends');
+          for (final node in layout.nodes) {
+            expect(
+              _crosses(a.x, a.y, b.x, b.y, node.bounds),
+              isFalse,
+              reason: '${wire.id} crosses ${node.id}',
+            );
+          }
+          // Inside the grid, never collinear with an output wire's segment:
+          // the two would read as one net.
+          if (!_crosses(a.x, a.y, b.x, b.y, _bankArea(layout, bankCells))) {
+            continue;
+          }
+          for (final (c, d) in outputSegments) {
+            expect(
+              _overlapsCollinear(a, b, c, d),
+              isFalse,
+              reason: '${wire.id} runs on ${bank.selectPortId} wires at $a-$b',
+            );
+          }
+        }
+      }
+    });
   });
+}
+
+/// The box around the cells named in [ids].
+BoundingBox _bankArea(NetlistLayout layout, Set<String> ids) {
+  var left = double.infinity;
+  var top = double.infinity;
+  var right = double.negativeInfinity;
+  var bottom = double.negativeInfinity;
+  for (final node in layout.nodes) {
+    if (!ids.contains(node.id)) continue;
+    final b = node.bounds;
+    if (b.x < left) left = b.x;
+    if (b.y < top) top = b.y;
+    if (b.x + b.width > right) right = b.x + b.width;
+    if (b.y + b.height > bottom) bottom = b.y + b.height;
+  }
+  return BoundingBox(
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  );
+}
+
+/// Whether the axis-aligned segments [a]-[b] and [c]-[d] lie on one line and
+/// share more than a point.
+bool _overlapsCollinear(
+  LayoutPoint a,
+  LayoutPoint b,
+  LayoutPoint c,
+  LayoutPoint d,
+) {
+  double lo(double p, double q) => p < q ? p : q;
+  double hi(double p, double q) => p < q ? q : p;
+  if (a.y == b.y && c.y == d.y && a.y == c.y) {
+    return hi(lo(a.x, b.x), lo(c.x, d.x)) < lo(hi(a.x, b.x), hi(c.x, d.x));
+  }
+  if (a.x == b.x && c.x == d.x && a.x == c.x) {
+    return hi(lo(a.y, b.y), lo(c.y, d.y)) < lo(hi(a.y, b.y), hi(c.y, d.y));
+  }
+  return false;
 }

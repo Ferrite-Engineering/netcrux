@@ -342,8 +342,10 @@ class ElkSubgraph {
 /// byte for byte, so the cached layouts of whole scopes keep their keys.
 ///
 /// A bank of cells that feeds one `$pmux` select input (a wide `case`
-/// statement's comparators, see [findSelectorBanks]) is one node and one
-/// wire in this input; lay out with [buildElkLayoutInput] and pass the
+/// statement's comparators, see [findSelectorBanks]) is one node in this
+/// input, with one wire out to the select input and, when the cells' inputs
+/// have a driver in the layout, one wire in from it
+/// ([attachSelectorBankInputs]); lay out with [buildElkLayoutInput] and pass the
 /// result through [expandSelectorBanks] to place the bank's cells.
 Map<String, Object?> buildElkInput(
   Module module, {
@@ -504,7 +506,7 @@ Map<String, Object?> buildElkInput(
   // as one node and one wire (see `selector_bank.dart`); the layout is
   // expanded back to the bank's cells by [expandSelectorBanks]. A scope with
   // no bank keeps its input byte for byte.
-  final banks = findSelectorBanks(
+  var banks = findSelectorBanks(
     [
       for (final cell in module.cells.values)
         if (only == null || only.cellIds.contains(cell.name)) cell,
@@ -515,6 +517,28 @@ Map<String, Object?> buildElkInput(
         !(liberty[cell.type]?.hasSupplyPins ?? false),
   );
   if (banks.isNotEmpty) {
+    // The bank's cells' inputs are on nets too wide to route; the driver
+    // that reaches most of them goes to the engine as one more wire, into
+    // the bank's west face (see `attachSelectorBankInputs`).
+    final present = <String>{
+      for (final child in children) ...[
+        child['id']! as String,
+        for (final port
+            in (child['ports'] as List<Object?>? ?? const <Object?>[])
+                .cast<Map<String, Object?>>())
+          port['id']! as String,
+      ],
+    };
+    banks = attachSelectorBankInputs(
+      banks,
+      [
+        for (final group in netEdges)
+          if (group.edges.length > highFanoutEdgeCap)
+            for (final edge in group.edges)
+              if (only == null || only.edgeIds.contains(edge.id)) edge,
+      ],
+      placed: present.contains,
+    );
     _foldSelectorBanks(banks, children, edges);
   }
 
@@ -556,7 +580,8 @@ Map<String, Object?> buildElkInput(
 
 /// Replaces each of [banks]' cells in [children] by the bank's one node, at
 /// the place of its first cell, and its wires in [edges] by the bank's one
-/// wire, at the place of its first wire.
+/// wire, at the place of its first wire, followed by the wire of the bank's
+/// input when it has one.
 void _foldSelectorBanks(
   List<SelectorBank> banks,
   List<Map<String, Object?>> children,
@@ -573,7 +598,7 @@ void _foldSelectorBanks(
   void fold(
     List<Map<String, Object?>> items,
     Map<String, SelectorBank> owner,
-    Map<String, Object?> Function(SelectorBank bank) standIn,
+    List<Map<String, Object?>> Function(SelectorBank bank) standIn,
   ) {
     final done = <SelectorBank>{};
     final kept = <Map<String, Object?>>[];
@@ -582,7 +607,7 @@ void _foldSelectorBanks(
       if (bank == null) {
         kept.add(item);
       } else if (done.add(bank)) {
-        kept.add(standIn(bank));
+        kept.addAll(standIn(bank));
       }
     }
     items
@@ -590,8 +615,8 @@ void _foldSelectorBanks(
       ..addAll(kept);
   }
 
-  fold(children, bankOfCell, (bank) => bank.elkNode());
-  fold(edges, bankOfWire, (bank) => bank.elkEdge());
+  fold(children, bankOfCell, (bank) => [bank.elkNode()]);
+  fold(edges, bankOfWire, (bank) => bank.elkEdges());
 }
 
 /// The ELK `port.side` of a cell pin with [direction]: `WEST` for an input,

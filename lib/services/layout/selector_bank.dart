@@ -32,6 +32,18 @@ import 'package:netcrux/services/layout/elk_layout_service.dart';
 // those last segments the way the bits of a bus share one line. Every cell is
 // still drawn, every wire still has a route, and the layout holds the same
 // cells and wires it held before.
+//
+// The case expression reaches every comparator, so its nets stay too wide to
+// route, and without more the bank's inputs were drawn as unconnected pins.
+// [attachSelectorBankInputs] gives the bank one input as well: the driver
+// whose unrouted wires reach the most of its cells goes to the engine as one
+// more wire, from the driver to a port on the bank's west face, which is well
+// under the cap. A multi-bit driver such as the case expression's port is that
+// one wire, the way a bus is one line. [expandSelectorBanks] then routes each
+// of the driver's wires into the bank along that wire, along a trunk in a gap
+// on the bank's west side, along the gap above its cell's row and down the
+// gap before its cell's column to its pin: the east side's fan-in, mirrored,
+// on lanes of its own so an input never runs on the same line as an output.
 
 /// The fewest cells that make a bank: below it, the column the layered
 /// layout draws is short enough to read.
@@ -48,6 +60,39 @@ const int selectorBankRowGap = 20;
 
 /// The size of a port in the layout, as `buildElkInput` makes ports.
 const int _portSize = 4;
+
+/// How far above a row's cells its input wires run: inside the gap above the
+/// row, below the middle of the gap, where the row above runs its output
+/// wires. From above, a comparator's input wire reaches its first pin (the
+/// case expression, `A`) without passing its other pins.
+const double _inputRowLaneRise = selectorBankRowGap / 4;
+
+/// How far before a column's cells their input wires drop: inside the gap
+/// before the column, past the middle of the gap, where the column before
+/// runs its output wires down.
+const double _inputColumnLaneInset = selectorBankColumnGap / 4;
+
+/// The input of a [SelectorBank]: one driver's wires into the bank's cells,
+/// which are on nets too wide to route (see [attachSelectorBankInputs]).
+@immutable
+class SelectorBankInput {
+  /// Creates the input from [driverPortId] through [wires], each wire
+  /// entering the cell [wireCells] names for its id.
+  const SelectorBankInput({
+    required this.driverPortId,
+    required this.wires,
+    required this.wireCells,
+  });
+
+  /// The pin or boundary port that drives every one of [wires].
+  final String driverPortId;
+
+  /// The driver's wires into the bank's cells, in enumeration order.
+  final List<SchematicEdge> wires;
+
+  /// The cell each of [wires] enters, by wire id.
+  final Map<String, String> wireCells;
+}
 
 /// One cell of a [SelectorBank]: its node size and its pins, by face.
 @immutable
@@ -134,7 +179,24 @@ class SelectorBank {
     required this.rowHeight,
     required this.rows,
     required this.columns,
+    this.input,
   });
+
+  /// This bank with [input] as its input.
+  SelectorBank withInput(SelectorBankInput input) => SelectorBank._(
+    selectPortId: selectPortId,
+    cells: cells,
+    wires: wires,
+    wireCells: wireCells,
+    rowHeight: rowHeight,
+    rows: rows,
+    columns: columns,
+    input: input,
+  );
+
+  /// The wires into the bank the engine routes as one, or null when none of
+  /// its cells' inputs has a driver in the layout.
+  final SelectorBankInput? input;
 
   /// The `$pmux` select pin the bank's wires reach, as `<cell>:S`.
   final String selectPortId;
@@ -167,11 +229,33 @@ class SelectorBank {
   /// The one wire the layout engine routes for the bank.
   String get wireId => '$nodeId:wire';
 
-  /// The bank node's width: every column with the gap beside it.
-  int get width => columns * (selectorBankCellWidth + selectorBankColumnGap);
+  /// The bank node's port for [input], on its west face.
+  String get inputPortId => '$nodeId:in';
 
-  /// The bank node's height: every row with the gap below it.
-  int get height => rows * (rowHeight + selectorBankRowGap);
+  /// The one wire the layout engine routes for [input].
+  String get inputWireId => '$nodeId:in:wire';
+
+  /// The gap on the bank's west side, which carries [input]'s trunk: a
+  /// column gap when the bank has an input, none otherwise.
+  int get westGap => input == null ? 0 : selectorBankColumnGap;
+
+  /// The gap on the bank's north side, which carries [input]'s wires to the
+  /// first row: a row gap when the bank has an input, none otherwise.
+  int get northGap => input == null ? 0 : selectorBankRowGap;
+
+  /// The bank node's width: the west gap, then every column with the gap
+  /// beside it.
+  int get width =>
+      westGap + columns * (selectorBankCellWidth + selectorBankColumnGap);
+
+  /// The bank node's height: the north gap, then every row with the gap
+  /// below it.
+  int get height => northGap + rows * (rowHeight + selectorBankRowGap);
+
+  /// The top of [row]'s band of cells, in a bank node whose top is at
+  /// [bankY].
+  double _rowTop(double bankY, int row) =>
+      bankY + northGap + row * (rowHeight + selectorBankRowGap);
 
   /// The ELK node that stands for the bank.
   Map<String, Object?> elkNode() => <String, Object?>{
@@ -185,18 +269,34 @@ class SelectorBank {
         'height': _portSize,
         'layoutOptions': const <String, Object?>{'elk.port.side': 'EAST'},
       },
+      if (input != null)
+        <String, Object?>{
+          'id': inputPortId,
+          'width': _portSize,
+          'height': _portSize,
+          'layoutOptions': const <String, Object?>{'elk.port.side': 'WEST'},
+        },
     ],
     'layoutOptions': const <String, Object?>{
       'elk.portConstraints': 'FIXED_SIDE',
     },
   };
 
-  /// The ELK edge that stands for the bank's wires.
-  Map<String, Object?> elkEdge() => <String, Object?>{
-    'id': wireId,
-    'sources': <String>[outputPortId],
-    'targets': <String>[selectPortId],
-  };
+  /// The ELK edges that stand for the bank's wires: the one to the select
+  /// pin, then the one from [input]'s driver when the bank has an input.
+  List<Map<String, Object?>> elkEdges() => <Map<String, Object?>>[
+    <String, Object?>{
+      'id': wireId,
+      'sources': <String>[outputPortId],
+      'targets': <String>[selectPortId],
+    },
+    if (input case final input?)
+      <String, Object?>{
+        'id': inputWireId,
+        'sources': <String>[input.driverPortId],
+        'targets': <String>[inputPortId],
+      },
+  ];
 }
 
 /// The banks among [cells]: for each `$pmux` select pin, the cells whose
@@ -308,14 +408,90 @@ SelectorBankCell _bankCell(Cell cell) {
   );
 }
 
+/// [banks], each with its input: of the wires in [unrouted] (the nets too
+/// wide to route) that enter a west-face pin of one of the bank's cells, those
+/// of the driver that reaches the most of its cells (the first such driver on
+/// a tie), when [placed] accepts the driver's id as a pin or boundary port of
+/// the layout and the driver is no bank's cell. A bank no such wire enters is
+/// returned as it is.
+///
+/// One driver per bank: its wires share the bank's input lanes the way the
+/// bits of a bus share a line, and a second driver's wires on those lanes
+/// would read as the same net. Any other driver's wires stay unrouted, as
+/// every wire of a net too wide to route is.
+List<SelectorBank> attachSelectorBankInputs(
+  List<SelectorBank> banks,
+  Iterable<SchematicEdge> unrouted, {
+  required bool Function(String portId) placed,
+}) {
+  if (banks.isEmpty) return banks;
+  final bankPins = <String, ({int bank, String cell})>{};
+  final westPins = <String>{};
+  for (var b = 0; b < banks.length; b++) {
+    for (final cell in banks[b].cells) {
+      for (final pin in [...cell.westPorts, ...cell.eastPorts]) {
+        bankPins[pin] = (bank: b, cell: cell.id);
+      }
+      westPins.addAll(cell.westPorts);
+    }
+  }
+  // Per bank, per driver in first-seen order: its wires and the cells they
+  // enter.
+  final byDriver = [
+    for (var b = 0; b < banks.length; b++)
+      <String, ({List<SchematicEdge> wires, Map<String, String> cells})>{},
+  ];
+  for (final edge in unrouted) {
+    final target = bankPins[edge.targetPortId];
+    if (target == null || !westPins.contains(edge.targetPortId)) continue;
+    if (bankPins.containsKey(edge.sourcePortId)) continue;
+    if (!placed(edge.sourcePortId)) continue;
+    final driver = byDriver[target.bank].putIfAbsent(
+      edge.sourcePortId,
+      () => (wires: <SchematicEdge>[], cells: <String, String>{}),
+    );
+    driver.wires.add(edge);
+    driver.cells[edge.id] = target.cell;
+  }
+  return [
+    for (var b = 0; b < banks.length; b++)
+      () {
+        MapEntry<
+          String,
+          ({List<SchematicEdge> wires, Map<String, String> cells})
+        >?
+        best;
+        var bestReach = 0;
+        for (final entry in byDriver[b].entries) {
+          final reach = entry.value.cells.values.toSet().length;
+          if (reach > bestReach) {
+            best = entry;
+            bestReach = reach;
+          }
+        }
+        if (best == null) return banks[b];
+        return banks[b].withInput(
+          SelectorBankInput(
+            driverPortId: best.key,
+            wires: List.unmodifiable(best.value.wires),
+            wireCells: Map.unmodifiable(best.value.cells),
+          ),
+        );
+      }(),
+  ];
+}
+
 /// [layout] with each of [banks] drawn as its cells: every cell placed in the
-/// bank's grid with its pins, and every one of the bank's wires routed from
-/// its cell's pin along the gaps of the grid to the bank's east side and on
-/// along the wire the engine routed for the bank. [layout] itself when
-/// [banks] is empty.
+/// bank's grid with its pins, every one of the bank's wires routed from its
+/// cell's pin along the gaps of the grid to the bank's east side and on along
+/// the wire the engine routed for the bank, and every wire of the bank's
+/// input routed along the wire the engine routed for it to the bank's west
+/// side and on along the gaps to its cell's pin. [layout] itself when [banks]
+/// is empty.
 ///
 /// Throws [LayoutException] when the engine's result lacks a bank's node or
-/// wire, since the bank's cells would then be missing from the drawing.
+/// one of its wires, since the bank's cells or their wires would then be
+/// missing from the drawing.
 NetlistLayout expandSelectorBanks(
   NetlistLayout layout,
   List<SelectorBank> banks,
@@ -323,6 +499,10 @@ NetlistLayout expandSelectorBanks(
   if (banks.isEmpty) return layout;
   final byNode = {for (final bank in banks) bank.nodeId: bank};
   final byWire = {for (final bank in banks) bank.wireId: bank};
+  final byInputWire = {
+    for (final bank in banks)
+      if (bank.input != null) bank.inputWireId: bank,
+  };
   final placed = <String, ({NodePosition bank, List<NodePosition> cells})>{};
   final nodes = <NodePosition>[];
   for (final node in layout.nodes) {
@@ -337,16 +517,25 @@ NetlistLayout expandSelectorBanks(
   }
   final edges = <EdgeRoute>[];
   final routedBanks = <String>{};
+  final routedInputs = <String>{};
   for (final edge in layout.edges) {
     final bank = byWire[edge.id];
-    if (bank == null) {
+    final inputBank = byInputWire[edge.id];
+    if (bank == null && inputBank == null) {
       edges.add(edge);
       continue;
     }
-    final node = placed[bank.nodeId];
-    if (node == null) continue;
-    routedBanks.add(bank.nodeId);
-    edges.addAll(_routeWires(bank, node.bank, node.cells, edge));
+    if (bank != null) {
+      final node = placed[bank.nodeId];
+      if (node == null) continue;
+      routedBanks.add(bank.nodeId);
+      edges.addAll(_routeWires(bank, node.bank, node.cells, edge));
+    } else if (inputBank != null) {
+      final node = placed[inputBank.nodeId];
+      if (node == null) continue;
+      routedInputs.add(inputBank.nodeId);
+      edges.addAll(_routeInputs(inputBank, node.bank, node.cells, edge));
+    }
   }
   for (final bank in banks) {
     if (!placed.containsKey(bank.nodeId) ||
@@ -354,6 +543,12 @@ NetlistLayout expandSelectorBanks(
       throw LayoutException(
         'the layout engine returned no place for the cells feeding '
         '${bank.selectPortId}',
+      );
+    }
+    if (bank.input != null && !routedInputs.contains(bank.nodeId)) {
+      throw LayoutException(
+        'the layout engine returned no route for the wires into the cells '
+        'feeding ${bank.selectPortId}',
       );
     }
   }
@@ -366,7 +561,6 @@ NetlistLayout expandSelectorBanks(
 
 List<NodePosition> _placeCells(SelectorBank bank, BoundingBox box) {
   const columnPitch = selectorBankCellWidth + selectorBankColumnGap;
-  final rowPitch = bank.rowHeight + selectorBankRowGap;
   return <NodePosition>[
     for (var i = 0; i < bank.cells.length; i++)
       () {
@@ -375,9 +569,9 @@ List<NodePosition> _placeCells(SelectorBank bank, BoundingBox box) {
         return NodePosition(
           id: cell.id,
           bounds: BoundingBox(
-            x: box.x + column * columnPitch,
+            x: box.x + bank.westGap + column * columnPitch,
             // Centred in the row, which is as tall as the tallest cell.
-            y: box.y + row * rowPitch + (bank.rowHeight - cell.height) / 2,
+            y: bank._rowTop(box.y, row) + (bank.rowHeight - cell.height) / 2,
             width: selectorBankCellWidth.toDouble(),
             height: cell.height.toDouble(),
           ),
@@ -394,7 +588,6 @@ List<EdgeRoute> _routeWires(
   EdgeRoute bankWire,
 ) {
   final box = bankNode.bounds;
-  final rowPitch = bank.rowHeight + selectorBankRowGap;
   // The trunk: the middle of the gap beside the last column.
   final trunkX = box.x + bank.width - selectorBankColumnGap / 2;
   final position = <String, int>{
@@ -416,7 +609,7 @@ List<EdgeRoute> _routeWires(
     final columnGapX =
         node.bounds.x + selectorBankCellWidth + selectorBankColumnGap / 2;
     final rowGapY =
-        box.y + row * rowPitch + bank.rowHeight + selectorBankRowGap / 2;
+        bank._rowTop(box.y, row) + bank.rowHeight + selectorBankRowGap / 2;
     final points = <LayoutPoint>[
       start,
       LayoutPoint(columnGapX, start.y),
@@ -427,15 +620,53 @@ List<EdgeRoute> _routeWires(
       if (onward.isNotEmpty) LayoutPoint(trunkX, onward.first.y),
       ...onward,
     ];
-    routes.add(
-      EdgeRoute(
-        id: wire.id,
-        points: <LayoutPoint>[
-          for (var i = 0; i < points.length; i++)
-            if (i == 0 || points[i] != points[i - 1]) points[i],
-        ],
-      ),
-    );
+    routes.add(EdgeRoute(id: wire.id, points: _withoutRepeats(points)));
   }
   return routes;
 }
+
+List<EdgeRoute> _routeInputs(
+  SelectorBank bank,
+  NodePosition bankNode,
+  List<NodePosition> cells,
+  EdgeRoute inputWire,
+) {
+  final input = bank.input!;
+  final box = bankNode.bounds;
+  // The trunk: the middle of the gap on the bank's west side.
+  final trunkX = box.x + bank.westGap / 2;
+  final position = <String, int>{
+    for (var i = 0; i < bank.cells.length; i++) bank.cells[i].id: i,
+  };
+  final cellById = {for (final cell in cells) cell.id: cell};
+  final incoming = inputWire.points;
+  final routes = <EdgeRoute>[];
+  for (final wire in input.wires) {
+    final cellId = input.wireCells[wire.id]!;
+    final node = cellById[cellId]!;
+    final pin = node.ports[wire.targetPortId]!;
+    final (_, row) = _gridCell(bank, position[cellId]!);
+    final end = LayoutPoint(
+      node.bounds.x + pin.x,
+      node.bounds.y + pin.y + pin.height / 2,
+    );
+    final laneX = node.bounds.x - _inputColumnLaneInset;
+    final laneY = bank._rowTop(box.y, row) - _inputRowLaneRise;
+    final points = <LayoutPoint>[
+      ...incoming,
+      if (incoming.isNotEmpty) LayoutPoint(trunkX, incoming.last.y),
+      LayoutPoint(trunkX, laneY),
+      LayoutPoint(laneX, laneY),
+      LayoutPoint(laneX, end.y),
+      end,
+    ];
+    routes.add(EdgeRoute(id: wire.id, points: _withoutRepeats(points)));
+  }
+  return routes;
+}
+
+/// [points] without a point that repeats the one before it.
+List<LayoutPoint> _withoutRepeats(List<LayoutPoint> points) => <LayoutPoint>[
+  for (var i = 0; i < points.length; i++)
+    if (i == 0 || points[i] != points[i - 1]) points[i],
+];
