@@ -95,9 +95,12 @@ below the top (`u_core.alu_y`) is read the same way.
 
 A port of the module appears among a net's drivers (an input) or loads (an
 output) with `cell` set to the instance's own path. A net on a pin is written
-as the whole net (`top.u.data`), a slice of one (`top.u.data[7:4]`, bits
-counted from 0 at the net's least significant bit), a constant (`1'b0`), or a
-concatenation of single bits, most significant first.
+as the whole net (`top.u.data`), a slice of one (`top.u.data[7:4]`), a
+constant (`1'b0`), or a concatenation of single bits, most significant first.
+A bit is named by the index the source declares, as the HDL and a waveform
+name it: for `input [31:2] a`, `assign y = ~a[5:2]` reads `top.a[5:2]`, and
+the bits of `a` run from `a[2]` to `a[31]`; for `input [0:7] b`, a part
+select reads up-to, `top.b[2:5]`.
 
 NetCrux Pro adds two, which read the same design and the same names:
 
@@ -107,9 +110,11 @@ NetCrux Pro adds two, which read the same design and the same names:
 | `trace_x` | One driver route back from a net to a structural source of X: the `steps` walked (each a bit, the cell the walk is at and its pin), why it stopped (`termination`: `found_origin`, `reached_boundary`, `max_depth` or `cycle`) and, for an origin, why that cell is one (`origin_reason`: an undriven or x-tied input, named by `origin_pin`, a register with no reset and no initial value, or a cell with no driven inputs) | `depth`: default 32, at most 2000 |
 
 A name with a bit select or slice (`top.u.data[3]`, `top.u.data[7:4]`) walks
-those bits only. `trace_x` follows one input per cell and walks one bit: the
-first bit of the net with a wire, unless a bit is named, and a note says
-which. It reads no waveform, so what it names is a candidate for where an X
+those bits only, by the indices the source declares: `top.a[31]` of
+`input [31:2] a` is its most significant bit, and `top.a[1]` is refused
+(`name.bit_out_of_range`) since the declared range does not hold it.
+`trace_x` follows one input per cell and walks one bit: the first bit of the
+net with a wire, unless a bit is named, and a note says which. It reads no waveform, so what it names is a candidate for where an X
 comes from, not a proven cause: say so when you report it, and check it
 against the simulation.
 

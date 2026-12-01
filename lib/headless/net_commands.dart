@@ -1012,10 +1012,14 @@ NetElementFound? findNetElement(NetlistModel model, String name) {
 }
 
 /// The text of a pin's bits: the hierarchical name of the net they make up
-/// (`top.u.data`), a slice of one (`top.u.data[7:4]`, `top.u.data[3]`,
-/// positions counted from 0 at the net's least significant bit), a constant
-/// (`1'b0`), or a concatenation of single bits, most significant first
-/// (`{top.u.a[1], 1'b0}`). A named net is preferred to one Yosys named.
+/// (`top.u.data`), a slice of one (`top.u.data[7:4]`, `top.u.data[3]`), a
+/// constant (`1'b0`), or a concatenation of single bits, most significant
+/// first (`{top.u.a[1], 1'b0}`). A named net is preferred to one Yosys named.
+///
+/// A bit is named by the index the source declares ([Net.hdlIndex]), so a
+/// slice of `input [31:2] a` reads `a[5:2]` and one of `input [0:7] b`
+/// reads `b[2:5]`: the most significant bit's index first, as the HDL
+/// writes a part select of that vector.
 ///
 /// Public so that every command naming a bit of [module] names it the same
 /// way.
@@ -1058,10 +1062,12 @@ class NetBitNames {
         }
       }
       if (contiguous) {
-        final width = module.nets[net]!.width;
-        if (start == 0 && named.length == width) return '$scope.$net';
-        if (named.length == 1) return '$scope.$net[$start]';
-        return '$scope.$net[${start + named.length - 1}:$start]';
+        final declared = module.nets[net]!;
+        if (start == 0 && named.length == declared.width) return '$scope.$net';
+        final lsb = declared.hdlIndex(start);
+        if (named.length == 1) return '$scope.$net[$lsb]';
+        final msb = declared.hdlIndex(start + named.length - 1);
+        return '$scope.$net[$msb:$lsb]';
       }
     }
     final parts = <String>[
@@ -1081,10 +1087,10 @@ class NetBitNames {
         return "1'b${bit.toJson()}";
       case NetBit(:final netId):
         if (named == null) return '\$$netId';
-        final width = module.nets[named.$1]!.width;
-        return width == 1
+        final declared = module.nets[named.$1]!;
+        return declared.width == 1
             ? '$scope.${named.$1}'
-            : '$scope.${named.$1}[${named.$2}]';
+            : '$scope.${named.$1}[${declared.hdlIndex(named.$2)}]';
     }
   }
 }
