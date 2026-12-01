@@ -23,6 +23,7 @@ import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
+import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/workspace/services/active_tab_navigator.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
@@ -179,12 +180,63 @@ class WorkspaceAppHarness {
       ),
     );
     await settle(tester);
+    if (workspaceDirectory != null) {
+      // The restore and each restored tab's hydration are asynchronous, and a
+      // fixed number of frames is not enough under a loaded full-suite run:
+      // wait for the state itself.
+      await settleUntil(
+        tester,
+        () => restoredWorkspaceSettled(root, tabs),
+        reason: 'the workspace restored from ${workspaceDirectory.path}',
+      );
+    }
     return WorkspaceAppHarness._(root, tabs);
+  }
+
+  /// Whether the workspace has loaded and, when it restored tabs, one of them
+  /// is active and every tab whose payload names sources has its design in
+  /// its own container (the launch path's hydration has reached it).
+  static bool restoredWorkspaceSettled(
+    ProviderContainer root,
+    TabContainerManager tabs,
+  ) {
+    final ws = root.read(netcruxWorkspaceProvider).value;
+    if (ws == null) return false;
+    if (ws.tabs.isEmpty) return true;
+    if (ws.activeTabId == null) return false;
+    for (final tab in ws.tabs) {
+      if (tab.payload.sourceFiles.isEmpty) continue;
+      if (!tabs.hasContainerFor(tab.id)) return false;
+      final project = tabs.containerFor(tab.id).read(currentProjectProvider);
+      if (project.sourceFiles.isEmpty) return false;
+    }
+    return true;
   }
 
   /// Lets post-frame launch handlers run their real file reads to completion.
   static Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Alternates real time and frames, as [settle] does, until [done] answers
+  /// true. Fails the test with [reason] when [timeout] of real time passes
+  /// first, so a wait that never ends reads as what it was waiting for.
+  static Future<void> settleUntil(
+    WidgetTester tester,
+    bool Function() done, {
+    Duration timeout = const Duration(seconds: 10),
+    String reason = 'the awaited state',
+  }) async {
+    final clock = Stopwatch()..start();
+    while (!done()) {
+      if (clock.elapsed > timeout) {
+        fail('Timed out after $timeout waiting for $reason.');
+      }
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
