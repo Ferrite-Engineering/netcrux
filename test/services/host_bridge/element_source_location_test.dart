@@ -78,6 +78,98 @@ void main() {
       expect(parseYosysSrc('no location here'), isEmpty);
       expect(parseYosysSrc('top.v:0.1-2.2'), isEmpty);
     });
+
+    // Amaranth through Yosys JSON: an FSM's logic points into Amaranth's own
+    // package and its state register into the Python standard library. The
+    // paths are the ones the issue reports.
+    test('skips an installed Python package and keeps the design after it', () {
+      expect(
+        parseYosysSrc(
+          '/home/u/.venv/lib/python3.12/site-packages/amaranth/hdl/_dsl.py:486'
+          '|/work/top.py:55',
+        ),
+        const [SourceLocation(filePath: '/work/top.py', line: 55)],
+      );
+      expect(
+        parseYosysSrc(
+          '/usr/lib/python3/dist-packages/amaranth/hdl/_dsl.py:486',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('skips the Python standard library, Unix and Windows', () {
+      expect(parseYosysSrc('/usr/lib/python3.12/contextlib.py:148'), isEmpty);
+      expect(parseYosysSrc('/usr/lib64/python3.9/contextlib.py:148'), isEmpty);
+      expect(parseYosysSrc(r'C:\Python311\Lib\contextlib.py:148'), isEmpty);
+      expect(
+        parseYosysSrc(
+          r'C:\Users\u\AppData\Local\Programs\Python\Python312\Lib'
+          r'\contextlib.py:148',
+        ),
+        isEmpty,
+      );
+    });
+
+    test("skips Yosys's share libraries", () {
+      expect(parseYosysSrc('/usr/local/share/yosys/simlib.v:10'), isEmpty);
+      expect(parseYosysSrc('/src/yosys/techlibs/common/simlib.v:10'), isEmpty);
+      expect(parseYosysSrc('<yosys-share>/simcells.v:10'), isEmpty);
+    });
+
+    test('keeps a design file whose path only looks like a library', () {
+      expect(parseYosysSrc('/home/u/lib/python_models/top.py:3'), const [
+        SourceLocation(filePath: '/home/u/lib/python_models/top.py', line: 3),
+      ]);
+      expect(parseYosysSrc('/work/top.py:55'), const [
+        SourceLocation(filePath: '/work/top.py', line: 55),
+      ]);
+      expect(parseYosysSrc('/home/u/python3/lib/top.py:3'), const [
+        SourceLocation(filePath: '/home/u/python3/lib/top.py', line: 3),
+      ]);
+      expect(parseYosysSrc('/work/share/rtl/top.v:3'), const [
+        SourceLocation(filePath: '/work/share/rtl/top.v', line: 3),
+      ]);
+    });
+  });
+
+  group('isToolSourcePath', () {
+    // Hand-derived from the rules its documentation lists.
+    const tool = <String>[
+      'proc_dff.cc',
+      'kernel/rtlil.cpp',
+      'kernel/rtlil.h',
+      '/x/site-packages/amaranth/hdl/_dsl.py',
+      r'C:\venv\Lib\site-packages\amaranth\hdl\_dsl.py',
+      '/usr/lib/python3/dist-packages/m.py',
+      '/usr/lib/python3.12/contextlib.py',
+      '/usr/LIB/Python3.12/contextlib.py',
+      '/usr/lib64/python3.9/contextlib.py',
+      r'C:\Python311\Lib\contextlib.py',
+      r'C:\python27\lib\contextlib.py',
+      '/usr/share/yosys/simlib.v',
+      r'C:\yosys\share\yosys\simlib.v',
+      '/src/yosys/techlibs/common/simlib.v',
+      '<yosys-share>/simcells.v',
+    ];
+    const design = <String>[
+      '/work/top.py',
+      '/home/u/lib/python_models/top.py',
+      '/home/u/python3/lib/top.py',
+      '/work/lib/top.v',
+      '/work/share/rtl/top.v',
+      r'C:\work\Lib\top.v',
+      'rtl/top.v',
+      'top.v',
+    ];
+    for (final path in tool) {
+      test('a tool source: $path', () => expect(isToolSourcePath(path), true));
+    }
+    for (final path in design) {
+      test('a design source: $path', () {
+        expect(isToolSourcePath(path), false);
+      });
+    }
   });
 
   group('sourceLocationOfElement', () {
