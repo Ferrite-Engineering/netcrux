@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_issue_reporter/crux_issue_reporter.dart';
 import 'package:crux_stats_strip/crux_stats_strip.dart';
+import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -259,7 +260,7 @@ class _AppDiagnosticsDialogState extends ConsumerState<AppDiagnosticsDialog> {
                           padding: const EdgeInsets.all(16),
                           child: SelectableText(
                             AppDiagnosticsDialog.reportFor(session),
-                            style: const TextStyle(fontFamily: 'monospace'),
+                            style: kCruxTechnicalValueStyle,
                           ),
                         ),
                       ),
@@ -405,7 +406,8 @@ class _MetricsCard extends StatelessWidget {
                         textAlign: TextAlign.end,
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w600,
-                          fontFamily: 'monospace',
+                          fontFamily: kCruxMonoFontFamily,
+                          fontFamilyFallback: kCruxMonoFontFamilyFallback,
                         ),
                       ),
                     ),

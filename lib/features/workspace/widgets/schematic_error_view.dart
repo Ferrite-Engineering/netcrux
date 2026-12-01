@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_theme/crux_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -239,7 +240,8 @@ class _ErrorDetail extends StatelessWidget {
             child: SelectableText(
               detail,
               style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+                fontFamily: kCruxMonoFontFamily,
+                fontFamilyFallback: kCruxMonoFontFamilyFallback,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),

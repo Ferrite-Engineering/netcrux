@@ -199,6 +199,20 @@ NetCrux and published under the same Apache License 2.0 as this
 repository, and impose no separate attribution obligation. Each one, at
 the version this build resolves, is listed in the generated inventory (§13).
 
+One third-party component ships inside them: `crux_theme` bundles the
+JetBrains Mono font, the face of every technical value in the app.
+
+Component: JetBrains Mono (NL cut, Regular and Bold)
+Version:   2.304
+Files:     `crux-shared/packages/crux_theme/assets/fonts/jetbrains_mono/`
+           (`JetBrainsMonoNL-Regular.ttf`, `JetBrainsMonoNL-Bold.ttf`), in
+           every desktop and web build
+License:   OFL-1.1 (SIL Open Font License 1.1). The full text ships beside
+           the font files as `OFL.txt`, is shown on the app's license page
+           (About NetCrux > Acknowledgments) and is reproduced in crux-shared's NOTICES.
+Copyright: Copyright 2020 The JetBrains Mono Project Authors
+Upstream:  https://github.com/JetBrains/JetBrainsMono
+
 
 --------------------------------------------------------------------------
 5. Dart packages by the Dart project authors (BSD-3-Clause)

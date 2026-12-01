@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -277,7 +278,8 @@ class _StatRow extends StatelessWidget {
             value,
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w600,
-              fontFamily: 'monospace',
+              fontFamily: kCruxMonoFontFamily,
+              fontFamilyFallback: kCruxMonoFontFamilyFallback,
             ),
           ),
         ],

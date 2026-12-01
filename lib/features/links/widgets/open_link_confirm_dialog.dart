@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_theme/crux_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:netcrux/features/links/services/netcrux_link_handler.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -53,7 +54,8 @@ class OpenLinkConfirmDialog extends StatelessWidget {
             path,
             key: const ValueKey('linkConfirmPath'),
             style: theme.textTheme.bodySmall?.copyWith(
-              fontFamily: 'monospace',
+              fontFamily: kCruxMonoFontFamily,
+              fontFamilyFallback: kCruxMonoFontFamilyFallback,
             ),
           ),
         ],

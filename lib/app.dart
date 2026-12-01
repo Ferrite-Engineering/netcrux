@@ -283,9 +283,12 @@ Future<void> bootstrap({
   // Over X forwarding from XQuartz the engine reads Backspace, Escape, Return
   // and Tab as printable keys; this turns them back into the control keys.
   installLinuxKeyEventRepair();
-  // file_picker's Linux dialogs need a desktop session's DBus portal, which a
-  // remotely displayed host often lacks; the runner draws them with GTK.
-  useGtkFileDialogsOnLinux();
+  // Every file dialog goes through the suite's owned pickers: on Windows the
+  // dialog is owned by the app's window, so it can never open behind it; on
+  // Linux the runner draws it with GTK, because file_picker's own dialogs need
+  // a desktop session's DBus portal, which a remotely displayed host often
+  // lacks. Elsewhere file_picker is unchanged.
+  useCruxFileDialogs();
 
   // `--reset-telemetry-consent` puts this installation back to "never
   // answered", so the one-time disclosure mounts again this launch rather than
@@ -313,6 +316,10 @@ Future<void> bootstrap({
   // visible. Registering here (a stream factory, so the asset is read only
   // if the user opens the license page) puts it alongside the rest.
   registerCruxVendoredLicenses(kNetcruxVendoredLicenses);
+  // JetBrains Mono, the face of every technical value, ships inside
+  // crux_theme under the SIL Open Font License, which asks that its text go
+  // with every copy.
+  cruxRegisterBundledFontLicenses();
   // Suite-shared launch recovery flags (`--reset` / `--no-restore`),
   // parsed by the WaveCrux-ported `services/cli/cli_args.dart` module and
   // stripped before [CliArgParser] runs — its flag-stripping heuristic

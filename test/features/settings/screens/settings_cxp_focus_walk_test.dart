@@ -17,7 +17,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
-import 'package:netcrux/features/remote/netcrux_cxp_overrides.dart';
 import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/settings/screens/settings_screen.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -53,7 +52,7 @@ void main() {
           // Wired as the product's overrides wire it on a desktop, so the
           // bring-forward switch is a stop in the walk.
           cruxCxpForegroundHandoffProvider.overrideWithValue(
-            kNetcruxForegroundHandoff,
+            kCruxCxpWindowForegroundHandoff,
           ),
           cruxCxpRuntimeProvider.overrideWith((_) async => null),
           cruxCxpServerStatusProvider.overrideWithValue((

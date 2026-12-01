@@ -43,11 +43,19 @@ void main() {
     expect(findings, isEmpty, reason: findings.join('\n'));
   });
 
-  test('bootstrap installs the GTK file picker once the binding is up', () {
+  test('bootstrap installs the owned file pickers once the binding is up', () {
+    // useCruxFileDialogs installs the GTK picker on Linux and the
+    // window-owned picker on Windows (a dialog that cannot open behind the
+    // app). Calling only the Linux installer leaves Windows unowned.
     final app = _code(_read('lib/app.dart'));
     final binding = app.indexOf('WidgetsFlutterBinding.ensureInitialized();');
-    final install = app.indexOf('useGtkFileDialogsOnLinux();');
+    final install = app.indexOf('useCruxFileDialogs();');
     expect(install, isNonNegative, reason: 'bootstrap never installs it');
+    expect(
+      app.contains('useGtkFileDialogsOnLinux();'),
+      isFalse,
+      reason: 'call useCruxFileDialogs, which installs both platforms',
+    );
     expect(
       install,
       greaterThan(binding),

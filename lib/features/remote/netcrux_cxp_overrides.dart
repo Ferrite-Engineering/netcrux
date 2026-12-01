@@ -44,7 +44,7 @@ final List<Override> netcruxCxpOverrides = <Override>[
   // A directed cross-probe hands the foreground to the target, on a desktop.
   // Wiring it also shows the bring-forward switch in Settings.
   cruxCxpForegroundHandoffProvider.overrideWith(
-    (ref) => cruxCxpDesktopHost() ? kNetcruxForegroundHandoff : null,
+    (ref) => cruxCxpDesktopForegroundHandoff(),
   ),
   // The organization's allowlist, if it set one. Every cross-probe surface
   // (the panel, the badge, the menus, the buttons) reads the one filtered
@@ -57,59 +57,30 @@ final List<Override> netcruxCxpOverrides = <Override>[
     return (peer) => crossProbeAllowed(allowlist, peer.productName);
   }),
   // The outbound cross-probe count (the suite network-effect funnel), recorded
-  // once for every surface that sends. A send that ended before anything left
-  // (nothing selected, a denial, the server off, no peer running) is not
-  // counted. A cross-probe the peer could not act on counts as not honoured,
-  // which is the failure the funnel exists to surface.
+  // once for every surface that sends, by the suite's one observer.
   crossProbeSendObserverProvider.overrideWith(
     (ref) =>
         (record) => recordCrossProbeSend(ref.read, record),
   ),
 ];
 
-/// The directed cross-probe's foreground hand-off: `crux_window_chrome`'s
-/// `windowForegroundHandoff`, answered by each runner's
-/// `crux_window_chrome/foreground` channel. Read through the settable global
-/// at each call, so a test can swap it.
-const CruxCxpForegroundHandoff kNetcruxForegroundHandoff =
-    CruxCxpForegroundHandoff(
-      yieldTo: _yieldForegroundTo,
-      take: _takeForeground,
-    );
-
-Future<String?> _yieldForegroundTo(int processId) =>
-    windowForegroundHandoff.yieldForegroundTo(processId);
-
-Future<bool> _takeForeground(String activationToken) =>
-    windowForegroundHandoff.takeForeground(activationToken);
-
 /// Counts one outbound cross-probe (`cxp.crossprobe`, direction `outbound`),
-/// from whichever surface sent it.
+/// from whichever surface sent it, with the properties `crux_cxp_ui`'s
+/// [cruxCxpCrossProbeTelemetry] gives every product, so all four count the
+/// same sends the same way.
 ///
 /// A send that ended before anything left (nothing selected, a denial, the
 /// server off, no peer running) is not counted. A cross-probe the peer could
-/// not act on counts as not honoured, which is the failure the funnel exists
+/// not act on counts as not honored, which is the failure the funnel exists
 /// to surface. Public so a build that observes the same sends for another
 /// purpose (an audit line) records the count the same way.
+///
+/// The event name is written out (it is [kCruxCxpCrossProbeEvent]) so the
+/// telemetry catalog check, which reads literal names, sees it.
 void recordCrossProbeSend(CruxCxpReader read, CrossProbeSendRecord record) {
-  if (!_leftTheMachine(record.outcome.kind)) return;
-  read(telemetryServiceProvider).record(
-    TelemetryEvent(
-      'cxp.crossprobe',
-      properties: <String, Object?>{
-        'direction': 'outbound',
-        'honored': record.outcome.kind == CrossProbeOutcomeKind.sent,
-      },
-    ),
-  );
+  final properties = cruxCxpCrossProbeTelemetry(record.outcome.kind);
+  if (properties == null) return;
+  read(
+    telemetryServiceProvider,
+  ).record(TelemetryEvent('cxp.crossprobe', properties: properties));
 }
-
-/// Whether a send of this outcome was an attempt to reach a peer: every
-/// outcome but the four that ended before anything was sent.
-bool _leftTheMachine(CrossProbeOutcomeKind kind) => switch (kind) {
-  CrossProbeOutcomeKind.denied ||
-  CrossProbeOutcomeKind.nothingSelected ||
-  CrossProbeOutcomeKind.serverOff ||
-  CrossProbeOutcomeKind.noPeers => false,
-  _ => true,
-};

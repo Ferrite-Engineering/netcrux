@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_theme/crux_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/interfaces/x_trace_service.dart';
@@ -362,7 +363,8 @@ class _StepRow extends StatelessWidget {
                       // paste into a search beats a blank row.
                       shownName,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: 'monospace',
+                        fontFamily: kCruxMonoFontFamily,
+                        fontFamilyFallback: kCruxMonoFontFamilyFallback,
                         fontWeight: isTerminator
                             ? FontWeight.w700
                             : FontWeight.w400,
@@ -389,7 +391,8 @@ class _StepRow extends StatelessWidget {
               Text(
                 l10n.xTracePanelStepValue(value),
                 style: theme.textTheme.labelSmall?.copyWith(
-                  fontFamily: 'monospace',
+                  fontFamily: kCruxMonoFontFamily,
+                  fontFamilyFallback: kCruxMonoFontFamilyFallback,
                   color: step.isUnknown
                       ? theme.colorScheme.error
                       : theme.colorScheme.onSurfaceVariant,

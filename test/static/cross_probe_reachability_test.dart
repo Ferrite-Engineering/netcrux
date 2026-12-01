@@ -122,10 +122,12 @@ void main() {
   test('the foreground hand-off is wired and every runner answers it', () {
     final overrides =
         sources['lib/features/remote/netcrux_cxp_overrides.dart']!;
+    // The suite's adapter, crux_cxp_ui's cruxCxpDesktopForegroundHandoff,
+    // goes through crux_window_chrome's windowForegroundHandoff; its own tests
+    // hold that half.
     for (final needle in const <String>[
       'cruxCxpForegroundHandoffProvider.overrideWith(',
-      'windowForegroundHandoff.yieldForegroundTo(',
-      'windowForegroundHandoff.takeForeground(',
+      'cruxCxpDesktopForegroundHandoff()',
     ]) {
       expect(overrides, contains(needle), reason: needle);
     }
