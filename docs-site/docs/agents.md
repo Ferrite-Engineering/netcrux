@@ -96,14 +96,19 @@ folder on your `PATH`, or give its full path as the command.
 
 === "VS Code"
 
-    With the EDACrux NetCrux extension installed, there is nothing to
-    configure. The extension registers the server with the editor for each
-    workspace folder you open, with that folder as `--root`, and the editor asks
-    you before it first runs. It needs a folder open in a trusted workspace.
-    It finds the Pro command or `netcrux` through the extension's executable
-    setting, then your `PATH`. Turn registration off with the extension's MCP
-    registration setting, both in the editor's Settings under the NetCrux
-    extension.
+    With the EDACrux NetCrux extension installed, the extension registers the
+    server with the editor for each workspace folder you open, with that folder
+    as `--root`, and the editor asks you before it first runs. It needs a folder
+    open in a trusted workspace. It finds the Pro command or `netcrux` through
+    the extension's executable setting, then your `PATH`. Turn registration off
+    with the extension's MCP registration setting, both in the editor's Settings
+    under the NetCrux extension.
+
+    The Pro tools need your license, and the server does not read the desktop
+    app's activation. Put the path of your license file in the extension's
+    license file setting, in the same place, and the extension starts the
+    server with `NETCRUX_LICENSE_FILE` set to it; or set that variable in the
+    environment VS Code starts with.
 
     Without the extension, add the server to `.vscode/mcp.json` in the
     workspace (VS Code's own file uses `servers`, not `mcpServers`):
