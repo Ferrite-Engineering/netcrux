@@ -7,6 +7,7 @@
 // module of the design shows the area of the cells inside it.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -95,9 +96,10 @@ final NetlistModel _model = NetlistModel.fromJson(<String, Object?>{
   },
 });
 
-ProviderContainer _container() {
+ProviderContainer _container([LibertyCellIndex? index]) {
+  final cells = index ?? _index;
   final root = HierarchyNode.rootOf(_model)!;
-  final symbols = _index.symbolsFor(_model);
+  final symbols = cells.symbolsFor(_model);
   final container = ProviderContainer(
     overrides: <Override>[
       currentLaidOutGraphProvider.overrideWith(
@@ -110,10 +112,10 @@ ProviderContainer _container() {
           ),
         ),
       ),
-      libertyCellIndexProvider.overrideWith((ref) async => _index),
+      libertyCellIndexProvider.overrideWith((ref) async => cells),
       libertyCellSymbolsProvider.overrideWith((ref) async => symbols),
       moduleAreaRollupProvider.overrideWith(
-        (ref) => ModuleAreaRollup(_model, _index),
+        (ref) => ModuleAreaRollup(_model, cells),
       ),
     ],
   );
@@ -125,8 +127,10 @@ Future<void> _show(
   WidgetTester tester,
   String cellId, {
   Locale locale = const Locale('en'),
+  LibertyCellIndex? index,
+  double width = 420,
 }) async {
-  final container = _container();
+  final container = _container(index);
   addTearDown(container.dispose);
   container
       .read(selectedElementProvider.notifier)
@@ -138,13 +142,52 @@ Future<void> _show(
         locale: locale,
         localizationsDelegates: L10N.localizationsDelegates,
         supportedLocales: L10N.supportedLocales,
-        home: const Scaffold(
-          body: SizedBox(width: 420, height: 1200, child: InspectorPanel()),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              height: 1200,
+              child: const InspectorPanel(),
+            ),
+          ),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// The Text whose characters, zero-width spaces aside, are [text].
+Finder _shownAs(String text) => find.byWidgetPredicate(
+  (w) => w is Text && w.data?.replaceAll(kZeroWidthSpace, '') == text,
+);
+
+/// Each line [finder]'s paragraph laid out, as the characters it holds.
+List<String> _lines(WidgetTester tester, Finder finder) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: finder, matching: find.byType(RichText)),
+  );
+  // The same text, laid out to the same width.
+  final painter = TextPainter(
+    text: paragraph.text,
+    textDirection: paragraph.textDirection,
+    textScaler: paragraph.textScaler,
+    locale: paragraph.locale,
+    strutStyle: paragraph.strutStyle,
+    textWidthBasis: paragraph.textWidthBasis,
+  )..layout(maxWidth: paragraph.constraints.maxWidth);
+  addTearDown(painter.dispose);
+  final text = paragraph.text.toPlainText();
+  final lines = <String>[];
+  var offset = 0;
+  while (offset < text.length) {
+    final line = painter.getLineBoundary(TextPosition(offset: offset));
+    if (line.end <= offset) break;
+    lines.add(text.substring(line.start, line.end));
+    offset = line.end;
+  }
+  return lines;
 }
 
 void main() {
@@ -156,7 +199,9 @@ void main() {
     expect(find.text('nandGate'), findsOneWidget);
     expect(find.text('Y = !(A&B)'), findsOneWidget);
     expect(find.text('3.75'), findsOneWidget);
-    expect(find.text('/pdk/lib/tt.lib'), findsOneWidget);
+    // The Library file row names the file; its full path is the hover text.
+    expect(find.text('/pdk/lib/tt.lib'), findsNothing);
+    expect(_shownAs('tt.lib'), findsOneWidget);
     expect(find.text('Defined in'), findsOneWidget);
     expect(find.text('cells_tt (tt.lib)'), findsOneWidget);
     expect(find.text('cells_ss (ss.lib)'), findsOneWidget);
@@ -196,6 +241,71 @@ void main() {
     await _show(tester, 'u_and');
     expect(find.text('Cell library'), findsNothing);
     expect(find.text('Area'), findsNothing);
+  });
+
+  group('the Library file row in a narrow Inspector', () {
+    const path = '/very/long/dir/sky130_fd_sc_hd__tt_025C_1v80.lib.gz';
+    const name = 'sky130_fd_sc_hd__tt_025C_1v80.lib.gz';
+    final longPath = LibertyCellIndex(<LibertyLibrary>[
+      LibertyParser.parseString(_cells('cells_tt'), path: path),
+    ]);
+    // Narrow, but wide enough for the Inspector's header actions, which
+    // overflow below about 271 px on their own.
+    const narrow = 280.0;
+
+    testWidgets('shows the file name, never the directories', (tester) async {
+      await _show(tester, 'u_nand', index: longPath, width: narrow);
+      expect(_shownAs(name), findsOneWidget);
+      expect(find.textContaining('/very/long/dir'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('has the full path as its hover text', (tester) async {
+      await _show(tester, 'u_nand', index: longPath, width: narrow);
+      final tooltip = tester.widget<Tooltip>(
+        find.ancestor(of: _shownAs(name), matching: find.byType(Tooltip)),
+      );
+      expect(tooltip.message, path);
+      expect(tooltip.excludeFromSemantics, isTrue);
+    });
+
+    testWidgets('gives a screen reader the full path', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, 'u_nand', index: longPath, width: narrow);
+      final node = tester.getSemantics(find.bySemanticsLabel('Library file'));
+      expect(node.label, 'Library file');
+      expect(node.value, path);
+      semantics.dispose();
+    });
+
+    testWidgets('wraps only after a separator, never mid-word', (tester) async {
+      await _show(tester, 'u_nand', index: longPath, width: narrow);
+      final lines = _lines(tester, _shownAs(name));
+      expect(lines.length, greaterThan(1), reason: 'too wide for one line');
+      expect(lines.join().replaceAll(kZeroWidthSpace, ''), name);
+      for (final line in lines.take(lines.length - 1)) {
+        expect(
+          line,
+          anyOf(endsWith(kZeroWidthSpace), endsWith('_'), endsWith('.')),
+          reason: 'a line ends inside a word: "$line"',
+        );
+      }
+    });
+  });
+
+  test('a file name may break only after a run of separators', () {
+    // Hand-derived: a zero-width space (U+200B, written out by code point)
+    // after each run of . _ - that has more of the name after it, none at the
+    // end.
+    final zw = String.fromCharCode(0x200B);
+    expect(kZeroWidthSpace, zw);
+    expect(
+      fileNameBreakable('sky130_fd_sc_hd__tt.lib.gz'),
+      'sky130_${zw}fd_${zw}sc_${zw}hd__${zw}tt.${zw}lib.${zw}gz',
+    );
+    expect(fileNameBreakable('a-b'), 'a-${zw}b');
+    expect(fileNameBreakable('lib_'), 'lib_');
+    expect(fileNameBreakable('plain'), 'plain');
   });
 
   for (final locale in L10N.supportedLocales) {

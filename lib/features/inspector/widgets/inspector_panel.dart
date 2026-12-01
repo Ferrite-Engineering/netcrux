@@ -398,10 +398,7 @@ Widget? _librarySection(L10N l10n, LibertyCellRecord? record) {
           label: l10n.inspectorFieldArea,
           value: l10n.inspectorAreaValue(area),
         ),
-      CruxInspectorValueRow(
-        label: l10n.inspectorFieldLibraryFile,
-        value: record.library.path,
-      ),
+      _libraryFileRow(l10n, record.library.path),
       for (var i = 0; i < record.definedIn.length; i++)
         CruxInspectorValueRow(
           label: i == 0 ? l10n.inspectorFieldDefinedIn : '',
@@ -410,6 +407,42 @@ Widget? _librarySection(L10N l10n, LibertyCellRecord? record) {
     ],
   );
 }
+
+/// The Library file row: the file's name, with the full [path] as the hover
+/// text and as the value a screen reader hears.
+///
+/// The name may break only after a `.`, `_` or `-` (see [fileNameBreakable]),
+/// so a narrow Inspector wraps it between its parts rather than mid-word.
+Widget _libraryFileRow(L10N l10n, String path) => Tooltip(
+  message: path,
+  excludeFromSemantics: true,
+  child: MergeSemantics(
+    child: Semantics(
+      label: l10n.inspectorFieldLibraryFile,
+      value: path,
+      child: ExcludeSemantics(
+        child: CruxInspectorValueRow(
+          label: l10n.inspectorFieldLibraryFile,
+          value: fileNameBreakable(p.basename(path)),
+        ),
+      ),
+    ),
+  ),
+);
+
+/// U+200B ZERO WIDTH SPACE: draws nothing, and a line may break after it.
+final String kZeroWidthSpace = String.fromCharCode(0x200B);
+
+/// [name] with a [kZeroWidthSpace] after each run of `.`, `_` and `-` that
+/// has more of the name after it: the only places a line may break.
+///
+/// A file name has no spaces, so without these the text wraps at whatever
+/// character meets the edge (`sky130_fd_sc_hd__tt_025C_1v80.lib.g` then `z`).
+@visibleForTesting
+String fileNameBreakable(String name) => name.replaceAllMapped(
+  RegExp('[._-]+(?=.)'),
+  (m) => '${m[0]}$kZeroWidthSpace',
+);
 
 /// One library of the Defined in list: its name, which usually names the
 /// corner, and its file.
