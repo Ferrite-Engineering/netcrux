@@ -22,7 +22,7 @@ A scope path is dot-separated and starts at the design root: `top.cpu.alu`. This
 
 ## Zoom and pan {#zoom-pan}
 
-Zoom with the keyboard, using **Zoom In** (++cmd+equal++ / ++ctrl+equal++, or ++cmd+plus++ / ++ctrl+plus++), **Zoom Out** (++cmd+minus++ / ++ctrl+minus++), each a 1.25Ã— step, and **Zoom to Fit** (++cmd+0++ / ++ctrl+0++), or with the mouse: ++cmd++ / ++ctrl++ + scroll wheel zooms around the pointer, and a pinch zooms on a trackpad. Pan by dragging, with the middle mouse button, the scroll wheel or a two-finger trackpad scroll, or the arrow keys. The toolbar carries matching **Zoom In**, **Zoom Out**, **Zoom to Fit** and **Zoom to Selection** buttons, and vertical and horizontal scrollbars flank the canvas so an off-screen cell is always reachable without a gesture. Every step zoom, from the keys, the toolbar or the menu, keeps the point at the centre of the view where it is. The canvas fits itself to the scope whenever a new scope lays out.
+Zoom with the keyboard, using **Zoom In** (++cmd+equal++ / ++ctrl+equal++, or ++cmd+plus++ / ++ctrl+plus++), **Zoom Out** (++cmd+minus++ / ++ctrl+minus++), each a 1.25Ã— step, and **Zoom to Fit** (++cmd+0++ / ++ctrl+0++), or with the mouse: ++cmd++ / ++ctrl++ + scroll wheel zooms around the pointer, and a pinch zooms on a trackpad. Pan by dragging, with the middle mouse button, the scroll wheel or a two-finger trackpad scroll, or the arrow keys. The toolbar carries matching **Zoom In**, **Zoom Out**, **Zoom to Fit** and **Zoom to Selection** buttons, and vertical and horizontal scrollbars flank the canvas so an off-screen cell is always reachable without a gesture. Every step zoom, from the keys, the toolbar or the menu, keeps the point at the center of the view where it is. The canvas fits itself to the scope whenever a new scope lays out.
 
 Zoom In takes `=` and `+` with the modifier, so it works on every keyboard layout: on a US layout `=` is the unshifted key, and on Swedish, German and most other European layouts `+` has its own key. The numpad ++plus++, ++minus++ and ++0++ work with the modifier too.
 
@@ -30,7 +30,7 @@ The bare ++equal++ (or ++plus++), ++minus++ and ++0++ keys zoom and fit while th
 
 ## Zoom to Selection {#zoom-to-selection}
 
-**Zoom to Selection** (++z++, the toolbar button beside **Zoom to Fit**, the `Navigate` menu or the command palette) frames what you have selected. With several elements selected it frames all of them, and while a [fanin or fanout trace](tracing.md#fanin-fanout) is showing it frames every cell and wire the trace highlights, so after tracing from a pin one key shows the whole trace. A single cell lands at a readable zoom rather than filling the window. It is greyed out until something is selected.
+**Zoom to Selection** (++z++, the toolbar button beside **Zoom to Fit**, the `Navigate` menu or the command palette) frames what you have selected. With several elements selected it frames all of them, and while a [fanin or fanout trace](tracing.md#fanin-fanout) is showing it frames every cell and wire the trace highlights, so after tracing from a pin one key shows the whole trace. A single cell lands at a readable zoom rather than filling the window. It is grayed out until something is selected.
 
 It is also the way back to an element after panning away: choose a cell in [Search](#search) or in the filtered [hierarchy tree](interface.md#hierarchy), look around, then press ++z++ to return to it.
 
@@ -50,7 +50,7 @@ The **Search Design** dialog (++cmd+f++ / ++ctrl+f++, or the toolbar's **Searchâ
 
     The mode chips pick how the query matches, all case-insensitively. The dialog opens in **Substring** mode each time.
 
-    | Mode | Behaviour |
+    | Mode | Behavior |
     | --- | --- |
     | **Substring** | The name contains the query. |
     | **Glob** | `*` and `?` wildcards, matched against the whole name: `*_valid` finds every name ending in `_valid`. |
@@ -60,7 +60,7 @@ The **Search Design** dialog (++cmd+f++ / ++ctrl+f++, or the toolbar's **Searchâ
 
     Choosing a result (click it, or ++arrow-up++ / ++arrow-down++ then ++enter++) navigates to the owning scope, clears any trace overlay, and centers the canvas on the result. An instance or cell is selected. A net has no body of its own, so NetCrux selects the cell that drives it; an undriven net, a module input or a constant, leaves nothing selected.
 
-On a scope that is too large to lay out whole, a result takes you there and selects the cell, and because there is no whole-scope layout to centre on, NetCrux opens the cell's cone view at once, so the selection is on screen; see [Cone view](tracing.md#cone-view). The same happens when you choose a cell in the Hierarchy filter or another tool cross-probes a cell, a pin, a port or a net into the scope.
+On a scope that is too large to lay out whole, a result takes you there and selects the cell, and because there is no whole-scope layout to center on, NetCrux opens the cell's cone view at once, so the selection is on screen; see [Cone view](tracing.md#cone-view). The same happens when you choose a cell in the Hierarchy filter or another tool cross-probes a cell, a pin, a port or a net into the scope.
 
 To find a cell without opening a dialog, type part of its name or its type in the hierarchy tree's **Filter scopes and cellsâ€¦** field: matching cells are listed under their scope, and choosing one does the same as choosing a Search result. See [Hierarchy tree](interface.md#hierarchy).
 

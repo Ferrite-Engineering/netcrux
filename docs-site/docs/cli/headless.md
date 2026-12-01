@@ -11,7 +11,7 @@ netcrux --version
 netcrux --help
 ```
 
-`netcrux <command> --help` prints the flags of one command. The three commands are free in every edition, and none of them reads a licence.
+`netcrux <command> --help` prints the flags of one command. The three commands are free in every edition, and none of them reads a license.
 
 ## What a design can be
 
@@ -113,7 +113,7 @@ esac
 | Flag | Effect |
 | --- | --- |
 | `--root <dir>` | Every path a tool receives must be inside this directory, and so must every file a `.crux-project` or `.f` filelist names. The default is the working directory. A path outside it, a symbolic link that leads outside it or a network path is refused and never opened. |
-| `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The three tools here read no licence. |
+| `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The three tools here read no license. |
 
 The server writes nothing into the directory and makes no network call of its own. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
 

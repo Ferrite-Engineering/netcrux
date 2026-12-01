@@ -44,7 +44,7 @@ The Symbol Manager says how many Symlib libraries are loaded. A symbol from a li
 
 - **The box.** The symbol's `bboxnow` box is the frame of the drawing. A port connects where its `-locpath` (or `-loc`) starts, a point on the box's edge, and NetCrux puts the pin exactly there, on the side the port names. A port that names no side goes on the edge nearest to where it connects.
 - **The size.** A symbol is drawn in its own units. NetCrux scales it so that the two closest pins on any one side are 10 layout units apart, the spacing of its own pins, so no pin has to move. A symbol with no two pins on the same side is drawn at half a layout unit per symbol unit. When a cell's pins need more room than that, the symbol is drawn larger, keeping its shape.
-- **The drawing.** Lines are drawn in the canvas's line colour, in both light and dark themes. A text that repeats a port's name is left out, because NetCrux labels each pin itself; `@cell` shows the cell type, and `@name` is left to NetCrux, which draws every instance name outside its symbol.
+- **The drawing.** Lines are drawn in the canvas's line color, in both light and dark themes. A text that repeats a port's name is left out, because NetCrux labels each pin itself; `@cell` shows the cell type, and `@name` is left to NetCrux, which draws every instance name outside its symbol.
 
 ## Supply pins {#supply}
 
@@ -65,7 +65,7 @@ The format has no public specification, so NetCrux reads the commands whose mean
 | `port <name> <dir>[.<SIDE>] -locpath x y ...` | A port. `SIDE` is `LEFT`, `RIGHT`, `TOP` or `BOT`. The first point is where a wire connects; the rest are drawn as the pin's lead. |
 | `port <name> <dir>[.<SIDE>] -loc x y [x2 y2]` | The same, connecting at `x y`, with a lead to `x2 y2` when given. |
 | `path x y x y ...` | A line through the points, closed when the last point is the first. |
-| `text <string> -<just>[.v] x y <size>` | A label. The justification's first letter is the vertical anchor (`u` upper, `c` centre, `l` lower), the second the horizontal one (`l`, `c`, `r`); `.v` turns the text to read upwards. A size with a unit letter after it (`6m`) is read without the letter. |
+| `text <string> -<just>[.v] x y <size>` | A label. The justification's first letter is the vertical anchor (`u` upper, `c` center, `l` lower), the second the horizontal one (`l`, `c`, `r`); `.v` turns the text to read upwards. A size with a unit letter after it (`6m`) is read without the letter. |
 | `attrdsp @cell\|@name -<just>[.v] x y <size>` | Where the cell type and the instance name are shown. |
 | `bboxnow x1 y1 x2 y2`, `bbox x1 y1 x2 y2` | The symbol's box. |
 | `# ...`, blank lines | Ignored. |
@@ -77,7 +77,7 @@ Coordinates grow rightwards and downwards. A symbol of type `DEF` is a custom dr
 
 - **Unknown commands are skipped.** A command NetCrux does not know (an arc, a circle, a filled shape, anything else) is left out of the drawing, and Diagnostics names it once per library, with how often it occurs and the line of the first. NetCrux never guesses what such a command's arguments mean; it takes them to end at the next word that could be a command. The same holds for a port option other than `-loc` and `-locpath`.
 - **Broken commands are reported.** A `symbol` with no name, a `path` with fewer than two points, a box with fewer than four numbers, a `text` with no position, or a port with a malformed location is reported in Diagnostics with its line, and the rest of the library still loads. A symbol with no area, or with nothing NetCrux can draw, keeps NetCrux's own drawing.
-- **Assumptions.** With no specification to check against, NetCrux assumes: the first point of `-locpath` is where a wire connects; a text's size is its height in symbol units; a text with no size is 8 units; `@name` is the instance name and `@cell` the cell type; a `.v` text reads upwards; an attribute display other than `@cell` and `@name` is not drawn; supply pins are recognised by the names above when the Liberty library is silent.
+- **Assumptions.** With no specification to check against, NetCrux assumes: the first point of `-locpath` is where a wire connects; a text's size is its height in symbol units; a text with no size is 8 units; `@name` is the instance name and `@cell` the cell type; a `.v` text reads upwards; an attribute display other than `@cell` and `@name` is not drawn; supply pins are recognized by the names above when the Liberty library is silent.
 - **Bus pins** are matched by the cell's port name exactly as the netlist spells it.
 - **Very thin or very wide symbols** are held between 1:5 and 5:1, like every custom symbol.
 - **Session imports are not saved.** Libraries imported from the Symbol Manager are read again only if you add them to the project's `symbolLibraries` key or the command line.

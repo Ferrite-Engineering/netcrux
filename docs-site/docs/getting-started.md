@@ -17,7 +17,7 @@ On a remote X session (VNC, X forwarding, ETX or NX) or a virtual machine withou
 
 From NetCrux 1.1.3 typing works over `ssh -X` from a client that keeps OpenSSH's default of untrusted X forwarding, as macOS does. Before 1.1.3 the first key press there ended the app, and `ssh -Y` avoided it. From NetCrux 1.2, Backspace, Escape, Return and Tab work in text fields over X forwarding from a Mac (XQuartz). Some Ctrl+letter shortcuts can still act as a different letter there.
 
-Such sessions often have no keyring service either. From NetCrux 1.1.1 a licence file or machine file still activates there: it is kept in a file only you can read, and the licence panel says where. A licence key needs a keyring, and the panel says so when there is none. A licence in your organization's policy file needs no keyring. See [Licensing](licensing.md).
+Such sessions often have no keyring service either. From NetCrux 1.1.1 a license file or machine file still activates there: it is kept in a file only you can read, and the license panel says where. A license key needs a keyring, and the panel says so when there is none. A license in your organization's policy file needs no keyring. See [Licensing](licensing.md).
 
 NetCrux is localized in English, Simplified Chinese, Japanese and Korean. The **Language** picker is in `Settings → Appearance`.
 
@@ -69,7 +69,7 @@ Before NetCrux 1.2 a layout had a time limit, from two minutes up to twenty depe
 
 From NetCrux 1.2 a scope with more than 40,000 cells is not laid out when you open it, enter it or restore it. A flat post-synthesis scope of that size can take minutes and many gigabytes of memory to lay out whole, and a netlist of millions of gates has scopes of hundreds of thousands of cells. The canvas instead says how many cells the scope has and that it is too large to lay out whole, and offers two ways forward:
 
-- Find a cell with [Search Design](navigating.md#search) or with the Hierarchy filter (the Hierarchy lists scopes until you type in its filter, then the matching cells under each scope), then select it. Selecting a cell on a scope that is waiting opens its [cone view](tracing.md#cone-view) at once, showing what drives it. A cone view lays out only that neighbourhood, so it stays quick however large the scope is.
+- Find a cell with [Search Design](navigating.md#search) or with the Hierarchy filter (the Hierarchy lists scopes until you type in its filter, then the matching cells under each scope), then select it. Selecting a cell on a scope that is waiting opens its [cone view](tracing.md#cone-view) at once, showing what drives it. A cone view lays out only that neighborhood, so it stays quick however large the scope is.
 - Choose **Lay out anyway**. The button carries an estimate of the memory the whole layout needs (about 130 KB for every cell) and starts the usual layout, with its progress bar and **Cancel**.
 
 The Hierarchy, Search, the Inspector and cone views all work on a scope that is waiting. Change the number under `Settings → Engines → Largest scope laid out automatically`: 20,000, 40,000, 80,000, 160,000 cells, or **No limit** to lay out every scope when it opens. What a layout costs depends on how the netlist is wired as well as on its size. On generated gate-level netlists, 21,000 cells took between 1 and 5 seconds and up to 1.9 GB, 42,000 cells between 2 and 16 seconds and up to 4.3 GB, and 84,000 cells between 5 and 60 seconds and up to 11 GB.
@@ -106,7 +106,7 @@ NetCrux stops a Yosys run that takes too long, so a Yosys that has hung does not
 
 ## First launch {#first-launch}
 
-With nothing open, the canvas shows the welcome screen: **Welcome to NetCrux**, the version, your **Recent projects** and **Recent source files** (and recent workspaces, once you have saved one), a **Clear recent** button, and the **Open Project…**, **Open Source Files…** and **Open Workspace…** buttons. From NetCrux 1.2 the second list is called **Recent files**, each recent list has its own **Clear** button and a remove button on every entry, a file that has moved is greyed as **File not found** and is dropped when you click it, and `File → Clear Recent Projects` clears the projects list from the menu or the command palette. You do not need a design loaded to explore the app: the menu bar, toolbar, command palette and Settings all work from the welcome screen.
+With nothing open, the canvas shows the welcome screen: the name **NetCrux** over the line **Open a project, source files or a workspace to get started.** (before NetCrux 2.0 it read **Welcome to NetCrux**), the version, your **Recent projects** and **Recent source files** (and recent workspaces, once you have saved one), a **Clear recent** button, and the **Open Project…**, **Open Source Files…** and **Open Workspace…** buttons. From NetCrux 1.2 the second list is called **Recent files**, each recent list has its own **Clear** button and a remove button on every entry, a file that has moved is grayed as **File not found** and is dropped when you click it, and `File → Clear Recent Projects` clears the projects list from the menu or the command palette. You do not need a design loaded to explore the app: the menu bar, toolbar, command palette and Settings all work from the welcome screen.
 
 ## Elaborate your first design {#first-elaboration}
 

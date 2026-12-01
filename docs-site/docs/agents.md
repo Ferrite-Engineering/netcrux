@@ -37,9 +37,9 @@ of the desktop app: it comes in the Pro command-line archive on the
 
 `trace_x` reads no waveform: what it names is a candidate for where an X comes
 from, not a proven cause. Check it against the simulation. Both Pro tools need a
-Pro licence, read on every call from `--license-file`, then the
-`NETCRUX_LICENSE_FILE` environment variable, then the organisation's
-`.crux-policy.json`, and checked offline. Below Pro each answers with a licence
+Pro license, read on every call from `--license-file`, then the
+`NETCRUX_LICENSE_FILE` environment variable, then the organization's
+`.crux-policy.json`, and checked offline. Below Pro each answers with a license
 error and runs nothing; the three other tools answer at every tier.
 
 Each tool is also a command, with the same inputs as flags and the same output

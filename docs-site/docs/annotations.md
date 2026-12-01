@@ -8,7 +8,7 @@ From NetCrux 1.1, annotations are free in every edition, Open Core included. Ann
 
 An annotation is pinned to one element and has two parts, both optional, though at least one must be filled in:
 
-- **Title**: one line, shown as the annotation's row in the Annotations tab. Use it for a short label you will recognise in a list, such as "FIFO full flag".
+- **Title**: one line, shown as the annotation's row in the Annotations tab. Use it for a short label you will recognize in a list, such as "FIFO full flag".
 - **Body**: Markdown, for the longer note: a heading, a list of what you ruled out, a link to an issue. Write "the full flag rises one cycle late when both pointers wrap" here.
 
 An optional **Author** records who wrote it.
@@ -44,7 +44,7 @@ Each row leads with the annotation's title, or the first line of its body when i
 
 ## Badges on the schematic {#badges}
 
-An annotated cell carries a small round note badge on its top-right corner. An annotated pin carries one beside the pin, and an annotated boundary port one on the port's corner. Badges show when you are zoomed in far enough to see cell symbols, and are hidden in the zoomed-out overview, where cells are drawn as coloured blocks. A note on a net or a whole scope has no badge; find it in the Annotations tab.
+An annotated cell carries a small round note badge on its top-right corner. An annotated pin carries one beside the pin, and an annotated boundary port one on the port's corner. Badges show when you are zoomed in far enough to see cell symbols, and are hidden in the zoomed-out overview, where cells are drawn as colored blocks. A note on a net or a whole scope has no badge; find it in the Annotations tab.
 
 Click a badge, or right-click the annotated element and choose **Show Annotation**, to open the Annotations tab (or bring it to the front) scrolled to that element's note, which flashes briefly.
 
@@ -57,7 +57,7 @@ Callouts are on by default. Turn them off or on with `View → Show Annotation C
 - **What a callout shows.** A small balloon with a line to the element, holding the note's number, its title (or the first line of its body) and the start of the body. Hover over the balloon to read the whole note, or press Enter on it to open the Annotations tab at that note; double-click its text to edit the note in the Inspector. The number is the note's place in the order the notes were written.
 - **Where it sits.** A callout on a cell, a pin or a boundary port starts just above the element's top-right corner; one on a net starts above the middle of its wire. Drag the balloon anywhere: the line stays attached to the element, and the note stays on the same element. NetCrux remembers where you put it, in the session file.
 - **Fold it to a dot.** Use the fold button on the balloon to reduce it to its numbered dot; click the dot to open it again. A folded note is still listed and still saved.
-- **Zoom.** Zoomed in far enough to read cell labels, callouts show their text. Zoomed out to where cells are drawn as plain symbols, each callout is its numbered dot, and clicking a dot opens the note in the Annotations tab. In the zoomed-out overview, where cells are coloured blocks, callouts are hidden.
+- **Zoom.** Zoomed in far enough to read cell labels, callouts show their text. Zoomed out to where cells are drawn as plain symbols, each callout is its numbered dot, and clicking a dot opens the note in the Annotations tab. In the zoomed-out overview, where cells are colored blocks, callouts are hidden.
 - **Scope.** Callouts follow the scope on screen. A note on an element inside a child module is drawn when that module is open, and is listed in the Annotations tab under **Outside the current scope** otherwise. A note on a whole scope has no callout.
 - **Busy schematics.** At most six callouts open as balloons at once; the rest are drawn as numbered dots.
 - **Keyboard.** Tab reaches each callout on the canvas. Enter opens the note in the Annotations tab, and Space folds or unfolds it. A screen reader announces the note's number, its title and its element.
@@ -79,4 +79,4 @@ Annotations belong to the design in the tab where you made them. Switch to anoth
 
 !!! note "They travel with the session"
 
-    Annotations are saved in the `.netcrux` session file, which holds one tab's design. Save the session (++cmd+s++ / ++ctrl+s++) to keep them; opening the session brings them back. See [Sources, projects & sessions](files-and-projects.md#sessions) and the [session file format](reference/session-format.md#annotations).
+    Annotations are saved in the `.netcrux` session file, which holds one tab's design. Save the session (++cmd+shift+s++ / ++ctrl+shift+s++) to keep them; opening the session brings them back. See [Sources, projects & sessions](files-and-projects.md#sessions) and the [session file format](reference/session-format.md#annotations).

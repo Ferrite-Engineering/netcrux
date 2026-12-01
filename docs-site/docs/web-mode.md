@@ -28,9 +28,9 @@ https://app.netcrux.app/?json=<encoded-url>
 document the browser can fetch. NetCrux fetches it on load, opens it in a
 tab named after the document, and renders the schematic.
 
-CI artefacts, GitHub release assets, and GitHub Pages-hosted JSONs
+CI artifacts, GitHub release assets, and GitHub Pages-hosted JSONs
 all work. The server has to allow the viewer's origin to fetch it: a
-self-hosted artefact server must send `Access-Control-Allow-Origin: *`
+self-hosted artifact server must send `Access-Control-Allow-Origin: *`
 (or the viewer's origin), and a page served over HTTPS can only fetch
 HTTPS. When the fetch fails, the tab shows the error and a message says
 the server must allow cross-origin requests.
@@ -43,7 +43,7 @@ auto-navigation:
 | Fragment field | Effect |
 |----------------|--------|
 | `#scope=top.cpu.alu` | Open the named scope: the dotted path the breadcrumb shows, starting with the top module. |
-| `#sig=alu_y` | Select the named net or cell and centre the canvas on it. It is looked up in the `#scope=` scope first, then anywhere in the design; a net is revealed at the cell that drives it. |
+| `#sig=alu_y` | Select the named net or cell and center the canvas on it. It is looked up in the `#scope=` scope first, then anywhere in the design; a net is revealed at the cell that drives it. |
 
 Both can appear together (`#scope=top.cpu&sig=alu_y`). The fragment is
 *not* sent to the network: it's metadata for the in-page state. A hint
@@ -68,7 +68,7 @@ ghdl --synth --out=verilog sub.vhd -e sub > sub_ghdl.v
 yosys -p 'read_verilog top.v sub_ghdl.v; hierarchy -check -top top; proc; write_json top.json'
 ```
 
-Commit `top.json` to a public artefact server and point the URL
+Commit `top.json` to a public artifact server and point the URL
 at it.
 
 ## Features available in web mode

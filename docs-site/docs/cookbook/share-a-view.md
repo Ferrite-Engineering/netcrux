@@ -16,7 +16,7 @@ You found the thing. Now you need someone else to see it. This recipe picks the 
 | Paste a picture into a PR comment or chat | **PNG**: ++cmd+shift+e++ / ++ctrl+shift+e++ |
 | Put a diagram in a document or slide | **SVG**: ++alt+e++ |
 | Hand the netlist to another tool | **JSON**: ++alt+j++ |
-| Let a colleague navigate it themselves | **Session**: ++cmd+s++ / ++ctrl+s++ |
+| Let a colleague navigate it themselves | **Session**: ++cmd+shift+s++ / ++ctrl+shift+s++ |
 
 ## The picture route {#picture}
 
@@ -36,7 +36,7 @@ All three exporters cover the **current scope only**.
 
 ## The session route {#session}
 
-++cmd+s++ / ++ctrl+s++ writes a `.netcrux` file recording the source list, top module, scope path, zoom, pan, selection, overlay mode and expanded scopes. Your colleague opens it with `File → Open Session…` (or `netcrux --session <file>`) and keeps navigating from your design, which a screenshot does not allow.
+++cmd+shift+s++ / ++ctrl+shift+s++ writes a `.netcrux` file recording the source list, top module, scope path, zoom, pan, selection, overlay mode and expanded scopes. Your colleague opens it with `File → Open Session…` (or `netcrux --session <file>`) and keeps navigating from your design, which a screenshot does not allow.
 
 They land where you were: the same scope, expanded rows, selection, zoom and pan.
 

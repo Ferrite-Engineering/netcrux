@@ -42,7 +42,7 @@ Where the one-step overlay stops at the immediate neighbors, the **Cone of Influ
 
 ## Cone view, from NetCrux 1.2 {#cone-view}
 
-From NetCrux 1.2 you can lay out just the neighbourhood of an element instead of the whole scope. On a large flat netlist (a post-synthesis core with tens of thousands of cells in one module) the whole scope takes a while to lay out and is hard to read, while the question is usually local: what drives this pin. A cone view answers it with a small schematic of only the cells that matter.
+From NetCrux 1.2 you can lay out just the neighborhood of an element instead of the whole scope. On a large flat netlist (a post-synthesis core with tens of thousands of cells in one module) the whole scope takes a while to lay out and is hard to read, while the question is usually local: what drives this pin. A cone view answers it with a small schematic of only the cells that matter.
 
 A scope with more cells than the [layout limit](getting-started.md#layout-engine) (40,000 by default) is not laid out when you open it; the canvas says so and waits. A cone view is the way into such a scope: it needs nothing laid out first, so on a scope of hundreds of thousands of cells it still opens in a couple of seconds.
 

@@ -38,16 +38,16 @@ A symbol has a **scope**. Project symbols live in a `.netcrux-symbols/` director
 
 When both a project and your user library define a symbol for the same module type, the **project symbol wins**: it shadows the user one, so a project can pin its own look without disturbing your defaults. An organization can also distribute symbol packs; see [Org-wide symbol libraries](administration.md#symbols). From NetCrux 1.2, symbols can also be read from symbol libraries in the Symlib text format, named in the project file, on the command line or from the Symbol Manager; a symbol you make or edit here wins over one of those. See [Symlib symbol libraries](symlib-import.md).
 
-## How a symbol is sized, labelled and pinned {#sizing}
+## How a symbol is sized, labeled and pinned {#sizing}
 
 A cell drawn with a custom symbol is laid out in the symbol's shape, so the drawing fills the cell with no empty bands around it and the wires meet the drawing's edges.
 
 - **Shape.** The cell takes the aspect ratio of the drawing: the SVG's `viewBox`, or its `width` and `height` when it has no `viewBox`. Its height is enough for the busier of the left and right sides at 10 units per pin (the same room an ordinary cell gives its pins), and its width follows from the aspect ratio. A symbol with pins on the top or bottom also gets enough width for them. Very thin or very wide drawings are held between 1:5 and 5:1.
 - **Pins.** Each port whose name matches an anchor's port name sits on that anchor's side, at the anchor's position along that side: the vertical position for **Left** and **Right**, the horizontal one for **Top** and **Bottom**. The other coordinate is ignored, because the pin is always on the edge. Ports that ask for the same spot, or come closer than 10 units, are spread apart around it in declaration order, and no pin sits on a corner. A port with no anchor keeps its usual side (inputs left, outputs right), spaced evenly along it.
-- **Pin names.** At full detail, each pin that an anchor names exactly is labelled with its port name, in small text just inside the drawing beside the pin. An anchor whose name matches no port of the module gets no label and no pin; NetCrux never matches anchors by order or position. A bus shows its port name only.
-- **Instance name.** The cell's instance name is drawn outside the drawing: centred below it, or above it when another cell or module port sits right below. It never covers the artwork.
+- **Pin names.** At full detail, each pin that an anchor names exactly is labeled with its port name, in small text just inside the drawing beside the pin. An anchor whose name matches no port of the module gets no label and no pin; NetCrux never matches anchors by order or position. A bus shows its port name only.
+- **Instance name.** The cell's instance name is drawn outside the drawing: centered below it, or above it when another cell or module port sits right below. It never covers the artwork.
 
-Cells without a custom symbol are laid out and labelled exactly as before.
+Cells without a custom symbol are laid out and labeled exactly as before.
 
 ## How the schematic updates {#repaint}
 

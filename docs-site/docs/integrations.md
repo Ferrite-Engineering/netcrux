@@ -85,7 +85,7 @@ says to start SimCrux.
 
 ### Slack overlay {#slack}
 
-<span class="tier tier-pro">Pro</span> NetCrux Pro can colour the registers of
+<span class="tier tier-pro">Pro</span> NetCrux Pro can color the registers of
 the open design by the slack an implementation run reports. See
 [Slack overlay](slack-overlay.md).
 

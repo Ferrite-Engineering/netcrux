@@ -276,7 +276,7 @@ From NetCrux 1.2 NetCrux also reads, for each cell, the few data-sheet attribute
 
 ### Standard cells as gate symbols (from 1.2) {#cell-symbols}
 
-From NetCrux 1.2, a cell from the project's cell libraries is drawn as the gate its Liberty description says it is, instead of a labelled box, so a gate-level or post-route netlist reads like a schematic without a symbol library made by hand. NetCrux works out each output's function from its truth table, so `!(A&B)`, `!A+!B` and `(A B)'` are all a NAND:
+From NetCrux 1.2, a cell from the project's cell libraries is drawn as the gate its Liberty description says it is, instead of a labeled box, so a gate-level or post-route netlist reads like a schematic without a symbol library made by hand. NetCrux works out each output's function from its truth table, so `!(A&B)`, `!A+!B` and `(A B)'` are all a NAND:
 
 | The cell's Liberty description | Drawn as |
 |---|---|
@@ -346,7 +346,7 @@ From NetCrux 1.2 the three segments read **Prompt**, **Auto** and **Off**, in th
 
 ## Sessions {#sessions}
 
-A `.netcrux` **session** saves your view of a design. `File → Save Session As…` (++cmd+s++ / ++ctrl+s++) writes one once a design is laid out; it records the source files and top module, the current scope, the zoom and pan, the selection and trace-overlay mode, the expanded hierarchy-tree nodes, and any annotations. `File → Open Session…` (++cmd+l++ / ++ctrl+l++) loads one back into the active tab; `File → Open Project…`, `netcrux --session <file>` and `netcrux <file>.netcrux` open it in a tab of its own. The format is documented in [Session file format](reference/session-format.md).
+A `.netcrux` **session** saves your view of a design. `File → Save Session As…` (++cmd+shift+s++ / ++ctrl+shift+s++) writes one once a design is laid out; it records the source files and top module, the current scope, the zoom and pan, the selection and trace-overlay mode, the expanded hierarchy-tree nodes, and any annotations. `File → Open Session…` (++cmd+l++ / ++ctrl+l++) loads one back into the active tab; `File → Open Project…`, `netcrux --session <file>` and `netcrux <file>.netcrux` open it in a tab of its own. The format is documented in [Session file format](reference/session-format.md).
 
 Opening a session re-elaborates its sources and waits for the design before putting the view back: the scope you were in, the expanded hierarchy rows, the selection, and the zoom and pan. If a saved scope no longer exists in the design, the tab opens at the top, fitted to the view.
 
