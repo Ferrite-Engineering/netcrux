@@ -439,7 +439,9 @@ class WorkspaceActionDispatcher {
             final l10n = L10N.of(context);
             showCruxInfoSnack(
               context,
-              l10n.actionRequiresPro(action.label(l10n)),
+              l10n.actionRequiresPro(
+                cruxFeatureNameInProse(action.label(l10n)),
+              ),
             );
           } else {
             toggle(context);
@@ -575,7 +577,9 @@ class WorkspaceActionDispatcher {
             final l10n = L10N.of(context);
             showCruxInfoSnack(
               context,
-              l10n.actionRequiresPro(action.label(l10n)),
+              l10n.actionRequiresPro(
+                cruxFeatureNameInProse(action.label(l10n)),
+              ),
             );
           } else {
             opener(context);
@@ -1049,7 +1053,10 @@ class WorkspaceActionDispatcher {
     if (container == null) return;
     if (container.read(transitiveConeResolverProvider) == null) {
       final l10n = L10N.of(context);
-      showCruxInfoSnack(context, l10n.actionRequiresPro(action.label(l10n)));
+      showCruxInfoSnack(
+        context,
+        l10n.actionRequiresPro(cruxFeatureNameInProse(action.label(l10n))),
+      );
       return;
     }
     ConeViewController(container.read).enter(transitive: true);

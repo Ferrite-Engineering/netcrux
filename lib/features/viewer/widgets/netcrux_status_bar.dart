@@ -5,7 +5,6 @@ import 'package:crux_license/crux_license.dart';
 import 'package:crux_status_bar/crux_status_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:netcrux/core/license/netcrux_edu_notice_strings.dart';
 import 'package:netcrux/core/license/netcrux_license_badge_strings.dart';
 import 'package:netcrux/core/providers/status_bar_trailing_widgets_provider.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
@@ -112,31 +111,18 @@ class NetcruxStatusBar extends ConsumerWidget {
   /// The educational-licence chip: the EDU badge, `Non-commercial use` and
   /// the holder's address, opening Settings > License on a click.
   ///
-  /// Mounted unconditionally: it renders nothing unless
+  /// Mounted unconditionally and bare: the shared chip renders nothing unless
   /// `licenseStatusProvider` resolves to the Educational tier, which only the
-  /// Pro overlay's licence service publishes. That provider lives in the root
-  /// container, so the idle bar can carry the chip without a per-tab read.
-  ///
-  /// The chip's own inset from the right edge, matching the segment strip's
-  /// on the left, is added only while it shows, so an idle slot stays
-  /// weightless.
+  /// Pro overlay's licence service publishes, and carries its own inset only
+  /// while it shows, so an idle slot stays weightless. That provider lives in
+  /// the root container, so the idle bar can carry the chip without a per-tab
+  /// read. Its words are the shared localized set for the interface locale.
   static Widget eduChip(BuildContext context) {
     final l10n = L10N.of(context);
-    return Consumer(
-      builder: (context, ref, _) {
-        if (!cruxIsEduLicense(ref.watch(licenseStatusProvider))) {
-          return const SizedBox.shrink();
-        }
-        return Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8, end: 8),
-          child: CruxEduStatusChip(
-            onTap: () => openLicenseSettings(context),
-            strings: NetCruxEduNoticeStrings(l10n),
-            badgeStrings: NetCruxLicenseBadgeStrings(l10n),
-            textStyle: CruxStatusBar.resolveTextStyle(context),
-          ),
-        );
-      },
+    return CruxEduStatusChip(
+      onTap: () => openLicenseSettings(context),
+      badgeStrings: NetCruxLicenseBadgeStrings(l10n),
+      textStyle: CruxStatusBar.resolveTextStyle(context),
     );
   }
 

@@ -396,6 +396,14 @@ void main() {
       'the Menu key',
       (tester) => tester.sendKeyEvent(LogicalKeyboardKey.contextMenu),
     ),
+    (
+      'Shift+Menu',
+      (tester) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      },
+    ),
   ]) {
     testWidgets('$name opens the element menu for the selection', (
       tester,

@@ -270,7 +270,7 @@ void main() {
       await tester.pump();
       expect(rig.tab.read(coneViewProvider), isNull);
       expect(
-        find.text('Cone View, All Levels requires NetCrux Pro.'),
+        find.text('“Cone View, All Levels” requires NetCrux Pro.'),
         findsOneWidget,
       );
     });
@@ -293,7 +293,7 @@ void main() {
       await tester.pump();
       expect(rig.tab.read(coneViewProvider), isNull);
       expect(
-        find.text('Cone View, All Levels requires NetCrux Pro.'),
+        find.text('“Cone View, All Levels” requires NetCrux Pro.'),
         findsOneWidget,
       );
     });

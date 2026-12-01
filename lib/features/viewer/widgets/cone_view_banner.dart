@@ -143,7 +143,10 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
     if (!allowProAction(context, ref, action)) return;
     if (ref.read(transitiveConeResolverProvider) == null) {
       final l10n = L10N.of(context);
-      showCruxInfoSnack(context, l10n.actionRequiresPro(action.label(l10n)));
+      showCruxInfoSnack(
+        context,
+        l10n.actionRequiresPro(cruxFeatureNameInProse(action.label(l10n))),
+      );
       return;
     }
     controller.setDepth(null);

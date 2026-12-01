@@ -203,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(coneViewProvider)?.depth, 2);
     expect(
-      find.text('Cone View, All Levels requires NetCrux Pro.'),
+      find.text('“Cone View, All Levels” requires NetCrux Pro.'),
       findsOneWidget,
     );
   });

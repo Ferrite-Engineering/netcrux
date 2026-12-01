@@ -739,11 +739,9 @@ class _SchematicGestureHandlerState
     // Everything the pointer does on an element has a key: Alt+Arrow selects
     // (the mouse click), Enter pushes into an instance (the double-click),
     // and Shift+F10 or the Menu key opens the element's menu (the
-    // right-click) — the only route to Copy Path and to Cross-probe to.
-    if (event is KeyDownEvent &&
-        (key == LogicalKeyboardKey.contextMenu ||
-            (key == LogicalKeyboardKey.f10 &&
-                HardwareKeyboard.instance.isShiftPressed))) {
+    // right-click), the only route to Copy Path and to Cross-probe to. The
+    // suite's one predicate: Menu with or without Shift, and Shift+F10.
+    if (event is KeyDownEvent && isCruxContextMenuKey(event)) {
       unawaited(_openContextMenuFromKeyboard());
       return KeyEventResult.handled;
     }

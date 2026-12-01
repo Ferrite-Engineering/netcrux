@@ -103,7 +103,10 @@ bool allowProAction(
   if (action.requiredTier != LicenseTier.openCore &&
       !ref.read(proOverlayInstalledProvider)) {
     final l10n = L10N.of(context);
-    showCruxInfoSnack(context, l10n.actionRequiresPro(action.label(l10n)));
+    showCruxInfoSnack(
+      context,
+      l10n.actionRequiresPro(cruxFeatureNameInProse(action.label(l10n))),
+    );
     return false;
   }
   return true;

@@ -337,6 +337,54 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('reads the shared words: no space after a Japanese full '
+          'stop', (tester) async {
+        await _pump(
+          tester,
+          locale: const Locale('ja'),
+          license: activeLicenseStatus(LicenseTier.edu),
+        );
+        final tooltip = tester.widget<Tooltip>(
+          find.descendant(
+            of: find.byType(CruxEduStatusChip),
+            matching: find.byType(Tooltip),
+          ),
+        );
+        // Hand-derived from the suite's Japanese wording: holder sentence and
+        // terms sentence joined with nothing between them.
+        const holder = 'の教育用ライセンス。';
+        const terms = '非商用の教育・学習・研究目的でのみ使用できます。';
+        expect(
+          tooltip.message,
+          startsWith('$kFixtureEduEmail $holder$terms'),
+        );
+        expect(tooltip.message, isNot(contains('。 ')));
+      });
+
+      testWidgets('is mounted bare: the chip keeps the one inset', (
+        tester,
+      ) async {
+        await _pump(tester, license: activeLicenseStatus(LicenseTier.edu));
+        final pads = tester
+            .widgetList<Padding>(
+              find.ancestor(
+                of: find.byType(CruxEduStatusChip),
+                matching: find.byType(Padding),
+              ),
+            )
+            .where((p) => p.padding == CruxEduStatusChip.inset);
+        expect(pads, isEmpty, reason: 'the chip pads itself');
+        expect(
+          find.descendant(
+            of: find.byType(CruxEduStatusChip),
+            matching: find.byWidgetPredicate(
+              (w) => w is Padding && w.padding == CruxEduStatusChip.inset,
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+
       Future<void> pumpIdle(
         WidgetTester tester,
         CruxLicenseStatus license,

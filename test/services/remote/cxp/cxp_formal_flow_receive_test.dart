@@ -339,7 +339,7 @@ void main() {
         '$kFormalFlowTopFile:20',
       );
       expect(ack.honored, isFalse);
-      expect(rig.notices, <String>['Property cone requires NetCrux Pro.']);
+      expect(rig.notices, <String>['“Property cone” requires NetCrux Pro.']);
       expect(rig.tab.read(traceOverlayProvider).isEmpty, isTrue);
     });
 
@@ -687,7 +687,7 @@ void main() {
       final ack = await open(rig, kCxpTimingReportArtifactKind, report);
       expect(ack.honored, isFalse);
       expect(rig.notices, <String>[
-        'Open implementation run requires NetCrux Pro.',
+        '“Open implementation run” requires NetCrux Pro.',
       ]);
     });
 

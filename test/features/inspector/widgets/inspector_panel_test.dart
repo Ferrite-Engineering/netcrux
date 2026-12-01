@@ -572,7 +572,7 @@ void main() {
       await tester.pump();
       expect(opened, 0);
       expect(
-        find.text('Show Source for this Element requires NetCrux Pro.'),
+        find.text('“Show Source for this Element” requires NetCrux Pro.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

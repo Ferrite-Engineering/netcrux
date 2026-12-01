@@ -602,7 +602,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('Export Review Minutes… requires NetCrux Pro.'),
+        find.text('“Export Review Minutes” requires NetCrux Pro.'),
         findsOneWidget,
       );
     });
@@ -621,7 +621,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('Export Review Minutes… requires NetCrux Pro.'),
+        find.text('“Export Review Minutes” requires NetCrux Pro.'),
         findsOneWidget,
       );
     });

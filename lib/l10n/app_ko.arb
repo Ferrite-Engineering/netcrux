@@ -1252,10 +1252,6 @@
   "@tierBadgeEduSemantic": {
     "description": "Accessibility / screen reader label expanding the abbreviated EDU edition badge."
   },
-  "eduNoticeStatusLabel": "비상업적 사용",
-  "eduNoticeTooltip": "교육용 라이선스입니다. 비상업적 교육, 학습 및 연구 목적으로만 사용할 수 있습니다.",
-  "eduNoticeTooltipFor": "{email}의 교육용 라이선스입니다. 비상업적 교육, 학습 및 연구 목적으로만 사용할 수 있습니다.",
-  "eduNoticeValidUntil": "{date}까지 유효합니다.",
   "menuItemTierSuffix": " ({tier})",
   "@menuItemTierSuffix": {
     "description": "Parenthetical license-tier suffix appended to a native menu-bar item's label for a Pro/Enterprise action (the platform menu bar can only render string labels, not badge widgets). The {tier} placeholder is the abbreviated tier badge text (e.g. PRO / ENT).",
@@ -1289,7 +1285,7 @@
   "@upgradeDialogTierNameEnterprise": {
     "description": "Product-tier name interpolated into upgradeDialogMessage for Enterprise-gated features. Brand name — identical in every locale."
   },
-  "actionRequiresPro": "{action}은(는) NetCrux Pro가 필요합니다.",
+  "actionRequiresPro": "“{action}”에는 NetCrux Pro가 필요합니다.",
   "@actionRequiresPro": {
     "description": "Snackbar shown when a Pro-tier action is invoked in an open-core build with no Pro overlay installed. The action placeholder is the action's own localized label. Matches SimCrux's and LintCrux's message.",
     "placeholders": {
