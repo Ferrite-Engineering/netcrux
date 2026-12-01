@@ -2157,7 +2157,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "개수와 형식 이름만, 파일 경로나 파일 내용은 포함되지 않습니다.",
+  "issueReporterCategorySessionDescription": "개수와 형식 이름만(파일 경로나 파일 내용은 포함되지 않음).",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },

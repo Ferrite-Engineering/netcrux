@@ -2157,7 +2157,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "件数と形式名のみで、ファイルパスやファイルの内容は含まれません。",
+  "issueReporterCategorySessionDescription": "件数と形式名のみ（ファイルパスやファイルの内容は含まれません）。",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },

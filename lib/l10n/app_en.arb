@@ -2292,7 +2292,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "Counts and format names only, never file paths or file contents.",
+  "issueReporterCategorySessionDescription": "Counts and format names only (never file paths or file contents).",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },

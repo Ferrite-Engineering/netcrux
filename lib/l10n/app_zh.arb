@@ -2157,7 +2157,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "仅包含数量和格式名称，绝不包含文件路径或文件内容。",
+  "issueReporterCategorySessionDescription": "仅包含数量和格式名称（绝不包含文件路径或文件内容）。",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },
