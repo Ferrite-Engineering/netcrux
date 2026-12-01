@@ -509,18 +509,18 @@ class WorkspaceActionDispatcher {
         }
         unawaited(AppDiagnosticsDialog.show(context));
       case NetcruxAction.zoomIn:
-        // Step-zoom 1.25× about the viewport centre, the same anchor the
+        // One step about the viewport centre: the same factor and anchor the
         // canvas's own `=` key uses. The pinch and wheel paths anchor on the
         // pointer instead (zoomAt in the gesture handler).
         _ref
             .activeTabContainerOrNull(context)
             ?.read(viewportTransformProvider.notifier)
-            .zoomAboutCenter(1.25);
+            .zoomAboutCenter(kZoomStepFactor);
       case NetcruxAction.zoomOut:
         _ref
             .activeTabContainerOrNull(context)
             ?.read(viewportTransformProvider.notifier)
-            .zoomAboutCenter(1 / 1.25);
+            .zoomAboutCenter(1 / kZoomStepFactor);
       case NetcruxAction.saveSession:
         unawaited(_saveSession(context));
       case NetcruxAction.saveProjectAs:

@@ -8,6 +8,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'viewport_transform_notifier.g.dart';
 
+/// What one Zoom In or Zoom Out step multiplies the zoom by (Zoom Out divides
+/// by it), wherever the command comes from: the canvas's own `=` and `-`
+/// keys, the View menu, the toolbar, the palette or a global shortcut. One
+/// constant, so the same command never steps by two different amounts.
+const double kZoomStepFactor = 1.25;
+
 /// Per-canvas pan / zoom state.
 ///
 /// Holds the current [ViewportTransform] (zoom + offset) the

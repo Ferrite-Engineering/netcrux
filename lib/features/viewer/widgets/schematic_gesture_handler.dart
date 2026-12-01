@@ -89,8 +89,9 @@ class SchematicGestureHandler extends ConsumerStatefulWidget {
   /// so a single notch produces about ±5% change.
   static const double wheelZoomCoefficient = 1.0015;
 
-  /// Keyboard zoom factor (the +/- shortcut).
-  static const double keyboardZoomFactor = 1.15;
+  /// Keyboard zoom factor (the +/- shortcut): the one step every Zoom In and
+  /// Zoom Out entry point uses, [kZoomStepFactor].
+  static const double keyboardZoomFactor = kZoomStepFactor;
 
   /// Whether the pointer entering the canvas may take keyboard focus from
   /// [primary], the node that holds it now.
