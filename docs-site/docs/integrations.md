@@ -36,7 +36,7 @@ exact message vocabulary is in the
 
 ### Receiving a property {#receive-property}
 
-When a formal property fails in SimCrux, **Show in NetCrux** sends the first
+When a formal property fails in SimCrux, **Open in NetCrux** sends the first
 signal the property reads. NetCrux finds it in the scope its path names, selects
 it, and draws its one-step fan-in, the logic that feeds it. The fan-in is drawn
 only when the message says the signal belongs to a formal property (it carries
