@@ -143,20 +143,17 @@ class InspectorPanel extends ConsumerWidget {
       headerActions: (context, element) => <Widget>[
         // Inside an editor the RTL is in the editor, not in a source pane of
         // NetCrux's own, so the action opens it there and carries no tier.
-        // The label is the short one: the dock is narrow.
+        // The label is the short one: the dock is narrow, and narrower than
+        // the label the button shrinks with it ellipsized (the whole label
+        // stays its screen-reader name and its hover text).
         if (editorHosted)
-          TextButton.icon(
+          _goToSourceButton(
+            l10n,
             onPressed: () => goToSourceInEditor(context, ref, element),
-            icon: const Icon(Icons.code, size: 14),
-            label: Text(l10n.inspectorGoToSource),
-            style: TextButton.styleFrom(
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            ),
           )
         else ...<Widget>[
-          TextButton.icon(
+          _goToSourceButton(
+            l10n,
             onPressed: () {
               if (!allowProAction(
                 context,
@@ -167,13 +164,6 @@ class InspectorPanel extends ConsumerWidget {
               }
               ref.read(openSourceForElementOpenerProvider)(context, ref);
             },
-            icon: const Icon(Icons.code, size: 14),
-            label: Text(l10n.inspectorGoToSource),
-            style: TextButton.styleFrom(
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            ),
           ),
           const SizedBox(width: 4),
           NetCruxFeatureTierBadge(
@@ -252,6 +242,34 @@ class InspectorPanel extends ConsumerWidget {
     );
   }
 }
+
+/// The header's Go to source button. Flexible, its label on one ellipsized
+/// line, so a narrow Inspector shrinks it instead of overflowing the header;
+/// the hover text gives the whole label back to the pointer, and the Text
+/// keeps it whole for a screen reader (so the tooltip stays out of the
+/// semantics tree, or the name would be read twice).
+Widget _goToSourceButton(L10N l10n, {required VoidCallback onPressed}) =>
+    Flexible(
+      child: Tooltip(
+        message: l10n.inspectorGoToSource,
+        excludeFromSemantics: true,
+        child: TextButton.icon(
+          onPressed: onPressed,
+          icon: const Icon(Icons.code, size: 14),
+          label: Text(
+            l10n.inspectorGoToSource,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+          style: TextButton.styleFrom(
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          ),
+        ),
+      ),
+    );
 
 /// The Inspector's heading for [element]: its kind and canvas id.
 String inspectorHeading(L10N l10n, SelectedElement element) =>

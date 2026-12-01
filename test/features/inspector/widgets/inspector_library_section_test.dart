@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -249,8 +250,7 @@ void main() {
     final longPath = LibertyCellIndex(<LibertyLibrary>[
       LibertyParser.parseString(_cells('cells_tt'), path: path),
     ]);
-    // Narrow, but wide enough for the Inspector's header actions, which
-    // overflow below about 271 px on their own.
+    // Narrow enough that the long file name wraps.
     const narrow = 280.0;
 
     testWidgets('shows the file name, never the directories', (tester) async {
@@ -316,4 +316,84 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('the header at the narrowest Inspector', () {
+    // NetCrux lets the Inspector shrink to 200 px (`rightMinSize` in the IDE
+    // layout). Open-core build: Go to source, a 4 px gap and the Pro badge.
+    const narrowest = 200.0;
+    // TextButton.icon builds a private subclass, so match by type test.
+    Finder buttonLabelled(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate((w) => w is TextButton),
+    );
+    Finder goToSource() => buttonLabelled('Go to source');
+
+    for (final locale in L10N.supportedLocales) {
+      testWidgets('fits in ${locale.toLanguageTag()}', (tester) async {
+        await _show(tester, 'u_nand', locale: locale, width: narrowest);
+        expect(tester.takeException(), isNull);
+        final l10n = await L10N.delegate.load(locale);
+        final button = buttonLabelled(l10n.inspectorGoToSource);
+        expect(button, findsOneWidget);
+        expect(tester.getTopRight(button).dx, lessThanOrEqualTo(narrowest));
+        // The heading keeps its half of the header.
+        expect(
+          tester
+              .getSize(
+                find.text(
+                  inspectorHeading(
+                    l10n,
+                    const SelectedElement.cell(cellId: 'u_nand'),
+                  ),
+                ),
+              )
+              .width,
+          greaterThan(60),
+        );
+      });
+    }
+
+    testWidgets('Go to source keeps its whole name for a screen reader and '
+        'the pointer', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, 'u_nand', width: narrowest);
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text('Go to source'),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(label.didExceedMaxLines, isTrue, reason: 'ellipsized at 200 px');
+      expect(find.bySemanticsLabel('Go to source'), findsOneWidget);
+      final tooltip = tester.widget<Tooltip>(
+        find.ancestor(
+          of: find.text('Go to source'),
+          matching: find.byType(Tooltip),
+        ),
+      );
+      expect(tooltip.message, 'Go to source');
+      expect(tooltip.excludeFromSemantics, isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('Go to source is a Tab stop', (tester) async {
+      await _show(tester, 'u_nand', width: narrowest);
+      var reached = false;
+      for (var i = 0; i < 8 && !reached; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final focused = FocusManager.instance.primaryFocus?.context;
+        reached =
+            focused != null &&
+            find
+                .ancestor(
+                  of: find.byWidget(focused.widget),
+                  matching: goToSource(),
+                )
+                .evaluate()
+                .isNotEmpty;
+      }
+      expect(reached, isTrue);
+    });
+  });
 }
