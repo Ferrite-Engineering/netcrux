@@ -33,10 +33,13 @@ const String kNetCruxMcpInstructions =
     'person to check, or with its source line.';
 
 /// The `--license-file` help of the open-core binary: its tools need no
-/// licence.
+/// license.
 const String kNetCruxOpenCoreLicenseHelp =
-    'A licence file for the tools that need one. The three tools of this '
+    'A license file for the tools that need one. The three tools of this '
     'binary are free and read none.';
+
+/// The name the open-core binary is run by, which its help and errors use.
+const String kNetCruxBinaryName = 'netcrux';
 
 /// The headless command line: `netcrux <command> ...`.
 class NetCruxCli {
@@ -47,12 +50,15 @@ class NetCruxCli {
   /// by default the one that sends under the consent the desktop app
   /// recorded (never when `CI` is set). [instructions] is the paragraph
   /// `initialize` returns and [licenseHelp] the `mcp --license-file` help:
-  /// another edition serving more commands gives its own. [mapProblem]
-  /// exists for the mutation proof only.
+  /// another edition serving more commands gives its own. [binaryName] is
+  /// what a person types to run this binary: help, errors and `--version`
+  /// say it, while the documents name [program]. [mapProblem] exists for the
+  /// mutation proof only.
   NetCruxCli({
     List<NetCommand>? commands,
     NetDesignReader? reader,
     this.program = kNetCruxProgram,
+    this.binaryName = kNetCruxBinaryName,
     this.instructions = kNetCruxMcpInstructions,
     this.licenseHelp = kNetCruxOpenCoreLicenseHelp,
     McpExitCodes? exitCodes,
@@ -75,6 +81,9 @@ class NetCruxCli {
   /// The program the documents name.
   final McpProgram program;
 
+  /// The binary's own name, which help, errors and `--version` say.
+  final String binaryName;
+
   /// The `instructions` paragraph the server's `initialize` returns.
   final String instructions;
 
@@ -88,6 +97,16 @@ class NetCruxCli {
   final NetCommandContext commandContext;
 
   final FutureOr<McpTelemetry?> Function() _telemetry;
+
+  /// [command]'s usage line, run by this binary's name: the open core's
+  /// commands spell theirs with `netcrux`.
+  String _invocation(NetCommand command) {
+    const core = '$kNetCruxBinaryName ';
+    final line = command.invocation;
+    return line.startsWith(core)
+        ? '$binaryName ${line.substring(core.length)}'
+        : line;
+  }
 
   NetCommand? _command(String name) {
     for (final c in commands) {
@@ -147,7 +166,7 @@ class NetCruxCli {
       return argv.isEmpty ? exitCodes.usageError : 0;
     }
     if (argv.first == '--version') {
-      out.writeln('${program.name} ${program.version}');
+      out.writeln('$binaryName ${program.version}');
       return 0;
     }
     final name = argv.first;
@@ -164,7 +183,7 @@ class NetCruxCli {
     final command = _command(name);
     if (command == null) {
       err
-        ..writeln('${program.name}: unknown command `$name`')
+        ..writeln('$binaryName: unknown command `$name`')
         ..write(usage());
       return exitCodes.usageError;
     }
@@ -172,7 +191,7 @@ class NetCruxCli {
       out
         ..writeln(command.summary)
         ..writeln()
-        ..writeln('Usage: ${command.invocation}')
+        ..writeln('Usage: ${_invocation(command)}')
         ..writeln(_parserFor(command).usage);
       return 0;
     }
@@ -189,7 +208,7 @@ class NetCruxCli {
         if (d.fix != null) err.writeln('  fix: ${d.fix}');
       }
       if (doc.outcome == McpOutcome.usageError) {
-        err.writeln('Usage: ${command.invocation}');
+        err.writeln('Usage: ${_invocation(command)}');
       }
     }
     return exitCodes.exitCodeFor(doc.outcome);
@@ -199,7 +218,7 @@ class NetCruxCli {
   String usage() {
     final b = StringBuffer()
       ..writeln(
-        '${program.name} ${program.version}: read an elaborated design from '
+        '$binaryName ${program.version}: read an elaborated design from '
         'the command line, or serve it to an agent over MCP.',
       )
       ..writeln()
@@ -218,7 +237,7 @@ class NetCruxCli {
         'one .crux-project.',
       )
       ..writeln(
-        'Add --json for the JSON document; `${program.name} <command> '
+        'Add --json for the JSON document; `$binaryName <command> '
         "--help` for a command's flags.",
       );
     return b.toString();
@@ -261,7 +280,7 @@ class NetCruxCli {
       parsed = parser.parse(args);
     } on FormatException catch (e) {
       err
-        ..writeln('${program.name} mcp: ${e.message}')
+        ..writeln('$binaryName mcp: ${e.message}')
         ..writeln(parser.usage);
       return exitCodes.usageError;
     }
@@ -273,14 +292,14 @@ class NetCruxCli {
         )
         ..writeln()
         ..writeln(
-          'Usage: ${program.name} mcp [--root <dir>] '
+          'Usage: $binaryName mcp [--root <dir>] '
           '[--license-file <path>]',
         )
         ..writeln(parser.usage);
       return 0;
     }
     if (parsed.rest.isNotEmpty) {
-      err.writeln('${program.name} mcp: unexpected `${parsed.rest.first}`');
+      err.writeln('$binaryName mcp: unexpected `${parsed.rest.first}`');
       return exitCodes.usageError;
     }
     final root = parsed.option('root')!;
@@ -288,7 +307,7 @@ class NetCruxCli {
     final server = this.server(root: root, telemetry: await _telemetry());
     final problem = server.confinement.rootProblem();
     if (problem != null) {
-      err.writeln('${program.name} mcp: $problem');
+      err.writeln('$binaryName mcp: $problem');
       return exitCodes.usageError;
     }
     await server.serve(input ?? stdin, output ?? stdout);

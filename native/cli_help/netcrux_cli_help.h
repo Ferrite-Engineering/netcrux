@@ -56,7 +56,7 @@ Options:
                       again. The installation ID is kept. The dialog is only
                       shown at all on a build where telemetry is live --
                       --dart-define=TELEMETRY_DEV=true, or BETA_PERIOD=false.
-  --reset-eula        Testing aid. Forget this installation's licence
+  --reset-eula        Testing aid. Forget this installation's license
                       agreement acceptance so the agreement is presented
                       again on this launch.
   -h, --help          Show this help and exit.

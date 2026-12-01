@@ -3,6 +3,7 @@
 
 import 'dart:math' as math;
 
+import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
@@ -44,6 +45,8 @@ import 'package:netcrux/services/layout/elk_layout_service.dart';
 // on the bank's west side, along the gap above its cell's row and down the
 // gap before its cell's column to its pin: the east side's fan-in, mirrored,
 // on lanes of its own so an input never runs on the same line as an output.
+
+final _log = Logger('netcrux.layout');
 
 /// The fewest cells that make a bank: below it, the column the layered
 /// layout draws is short enough to read.
@@ -490,8 +493,10 @@ List<SelectorBank> attachSelectorBankInputs(
 /// is empty.
 ///
 /// Throws [LayoutException] when the engine's result lacks a bank's node or
-/// one of its wires, since the bank's cells or their wires would then be
-/// missing from the drawing.
+/// its output wire, since the bank's cells or their wires would then be
+/// missing from the drawing. A result that lacks only a bank's input wire is
+/// drawn with the bank's cells in place and the wires into them unrouted, as
+/// before the bank had an input, and the gap is logged.
 NetlistLayout expandSelectorBanks(
   NetlistLayout layout,
   List<SelectorBank> banks,
@@ -546,9 +551,12 @@ NetlistLayout expandSelectorBanks(
       );
     }
     if (bank.input != null && !routedInputs.contains(bank.nodeId)) {
-      throw LayoutException(
-        'the layout engine returned no route for the wires into the cells '
-        'feeding ${bank.selectPortId}',
+      // The cells are placed; only the wires into them lack a route. Leave
+      // those wires unrouted, as every wire over the routing cap is, rather
+      // than fail the whole scope's layout.
+      _log.warning(
+        'The layout engine returned no route for the wires into the cells '
+        'feeding ${bank.selectPortId}; they are left unrouted.',
       );
     }
   }

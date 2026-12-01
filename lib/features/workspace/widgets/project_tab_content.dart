@@ -541,6 +541,9 @@ class _SchematicLayoutLoadingState
     final secondary = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final heading = inCone
+        ? l10n.coneViewLayoutInProgress
+        : l10n.schematicLayoutInProgress(cellCount);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 320),
@@ -548,30 +551,37 @@ class _SchematicLayoutLoadingState
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              inCone
-                  ? l10n.coneViewLayoutInProgress
-                  : l10n.schematicLayoutInProgress(cellCount),
+              heading,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
             ValueListenableBuilder<LayoutProgress?>(
               valueListenable: service.progress,
-              builder: (context, progress, _) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  LinearProgressIndicator(
-                    value: layoutBarValue(progress?.fraction),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${progress == null ? l10n.schematicLayoutPhasePreparing : layoutPhaseLabel(l10n, progress.phase)} · '
-                    '${l10n.schematicLayoutElapsed(seconds)}',
-                    textAlign: TextAlign.center,
-                    style: secondary,
-                  ),
-                ],
-              ),
+              builder: (context, progress, _) {
+                final phase = progress == null
+                    ? l10n.schematicLayoutPhasePreparing
+                    : layoutPhaseLabel(l10n, progress.phase);
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    // Named by what is being laid out, so a screen reader
+                    // says what the bar is; its value is the share done (a
+                    // progress bar's value must be a number), and the phase
+                    // is the line below it.
+                    LinearProgressIndicator(
+                      value: layoutBarValue(progress?.fraction),
+                      semanticsLabel: heading,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '$phase · ${l10n.schematicLayoutElapsed(seconds)}',
+                      textAlign: TextAlign.center,
+                      style: secondary,
+                    ),
+                  ],
+                );
+              },
             ),
             if (showConeHint) ...<Widget>[
               const SizedBox(height: 8),
@@ -612,12 +622,29 @@ String layoutPhaseLabel(L10N l10n, LayoutPhase phase) => switch (phase) {
 
 /// Shown in place of the schematic after the user cancelled its layout:
 /// says so, and lays the same scope out again on request. Moving to another
-/// scope or view works as usual.
-class _SchematicLayoutStopped extends ConsumerWidget {
+/// scope or view works as usual. "Layout stopped." is announced when it
+/// shows, since the view replaced the one that had focus.
+class _SchematicLayoutStopped extends ConsumerStatefulWidget {
   const _SchematicLayoutStopped();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SchematicLayoutStopped> createState() =>
+      _SchematicLayoutStoppedState();
+}
+
+class _SchematicLayoutStoppedState
+    extends ConsumerState<_SchematicLayoutStopped> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      announceCrux(context, L10N.of(context).schematicLayoutStopped);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = L10N.of(context);
     final theme = Theme.of(context);
     return Center(

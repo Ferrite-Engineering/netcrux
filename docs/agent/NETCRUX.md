@@ -40,9 +40,9 @@ netcrux_pro cone build/top.json top.u_core.alu_y --direction fanin --json
 netcrux_pro trace-x build/top.json top.u_core.result --json
 ```
 
-The two need a Pro licence, read on every call from `--license-file`, then
+The two need a Pro license, read on every call from `--license-file`, then
 the `NETCRUX_LICENSE_FILE` environment variable, then the `license` of the
-organisation's `.crux-policy.json`, and checked offline. Below Pro each
+organization's `.crux-policy.json`, and checked offline. Below Pro each
 answers `licence_error` and runs nothing; the three free tools answer at
 every tier.
 
@@ -62,7 +62,13 @@ is not read by the command line: give a design that uses one as a Yosys JSON
 netlist. A `.netcrux-project`, a session or a workspace is not read either.
 
 The server keeps the two designs it read last, so several calls about one
-design elaborate it once. A source that changes is elaborated again.
+design elaborate it once. It keeps them by the files' full paths and the
+include directories as well as their contents, so the same source in another
+directory, or with another `+incdir+`, is another design. A design is
+elaborated again when a source changes, or when any file Yosys read for it
+changes: a header pulled in with `` `include `` too. The `fingerprint` covers
+the sources, the top and the defines, not the headers, so it stays the same
+after a header edit even though the answer is the edited design's.
 
 ## When to call it
 
@@ -121,7 +127,7 @@ order:
 | `command` | The command or tool that ran |
 | `outcome` | `completed` when there is an answer; otherwise `usage_error`, `input_error`, `engine_error` or `licence_error` |
 | `engines` | `[{"name": "yosys", "version": ..., "path": ...}]` when Yosys ran; empty for a netlist read from disk |
-| `design` | `{"fingerprint": {"scheme": "netcrux-design-sha256/1", "value": ...}}`: the same value means the same design files, top and defines |
+| `design` | `{"fingerprint": {"scheme": "netcrux-design-sha256/1", "value": ...}}`: the same value means the same design files, top and defines (not the headers they include) |
 | `body` | The answer, or `null` when there is none |
 | `diagnostics` | Errors that say why there is no answer, and warnings that qualify one |
 
@@ -137,7 +143,7 @@ there is no answer.
 | `usage_error` | 64 | A bad or missing input, a path outside the root, a NetCrux project file |
 | `input_error` | 65 | No such file, a netlist that is not one, no such top module, no cell or net by that name |
 | `engine_error` | 3 | Yosys is missing, stopped with an error, or timed out |
-| `licence_error` | 77 | `cone` or `trace_x` below Pro (`licence.tier_required`), or a named licence file that cannot be read (`licence.unreadable`); the `fix` says where a licence is read from |
+| `licence_error` | 77 | `cone` or `trace_x` below Pro (`licence.tier_required`), or a named license file that cannot be read (`licence.unreadable`); the `fix` says where a license is read from |
 
 **Truncated lists say so.** `search` and `cone` carry `total`, `returned`
 and `truncated`; narrow the query or raise `limit` to see more. `info` and

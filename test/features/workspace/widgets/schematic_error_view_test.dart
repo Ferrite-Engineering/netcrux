@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_a11y/crux_a11y_testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -246,6 +247,41 @@ void main() {
         });
       }
     }
+
+    testWidgets('a layout failure is announced, title and message; an '
+        'elaboration failure is not', (tester) async {
+      final announced = AnnouncementRecorder.attach(tester);
+      final l10n = await L10N.delegate.load(const Locale('en'));
+      await _pump(
+        tester,
+        const LayoutException('elk rejected the layout input: bad port'),
+        locale: const Locale('en'),
+      );
+      final expected =
+          '${l10n.schematicLayoutErrorTitle}. '
+          '${l10n.schematicLayoutErrorGeneric}';
+      expect(announced.messages, <String>[expected]);
+      // The same error rebuilt says nothing more; a new one is announced.
+      await _pump(
+        tester,
+        const LayoutException('elk rejected the layout input: bad port'),
+        locale: const Locale('en'),
+      );
+      expect(announced.messages, hasLength(1));
+      await _pump(
+        tester,
+        const LayoutException(
+          'no elk_ffi',
+          kind: LayoutFailureKind.engineUnavailable,
+          engineFile: 'elk_ffi.dll',
+        ),
+        locale: const Locale('en'),
+      );
+      expect(announced.messages, hasLength(2));
+      expect(announced.messages.last, contains('elk_ffi.dll'));
+      await _pump(tester, _missingModule, locale: const Locale('en'));
+      expect(announced.messages, hasLength(2));
+    });
 
     testWidgets('the black-box action calls back once per tap', (tester) async {
       var taps = 0;

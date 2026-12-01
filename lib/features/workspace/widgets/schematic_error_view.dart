@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -28,7 +29,10 @@ import 'package:netcrux/services/yosys/yosys_unavailable_reason_text.dart';
 /// is given, unless yosys-slang stopped at it
 /// ([LoadedNetlistException.readBySlang]): that reader cannot draw a module
 /// nothing defines, so the message asks for a definition instead.
-class SchematicErrorView extends StatelessWidget {
+///
+/// A layout failure is announced, title and message, when the view shows or
+/// its error changes: it replaces the progress view a person was waiting on.
+class SchematicErrorView extends StatefulWidget {
   /// Creates an error view for [error].
   const SchematicErrorView({
     required this.error,
@@ -46,6 +50,9 @@ class SchematicErrorView extends StatelessWidget {
   /// [LoadedNetlistErrorKind.missingModule] failure the built-in reader
   /// reported.
   final VoidCallback? onShowMissingModulesAsBlackBoxes;
+
+  @override
+  State<SchematicErrorView> createState() => _SchematicErrorViewState();
 
   bool get _offersBlackBoxes =>
       onShowMissingModulesAsBlackBoxes != null &&
@@ -123,12 +130,37 @@ class SchematicErrorView extends StatelessWidget {
     }
     return (l10n.elaborationErrorGeneric, e.toString());
   }
+}
+
+class _SchematicErrorViewState extends State<SchematicErrorView> {
+  @override
+  void initState() {
+    super.initState();
+    _announceLayoutFailure();
+  }
+
+  @override
+  void didUpdateWidget(SchematicErrorView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.error != widget.error) _announceLayoutFailure();
+  }
+
+  void _announceLayoutFailure() {
+    if (widget.error is! LayoutException) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final (title, body, _) = widget._resolve(L10N.of(context));
+      announceCrux(context, '$title. $body', assertive: true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = L10N.of(context);
-    final (title, body, detail) = _resolve(l10n);
+    final (title, body, detail) = widget._resolve(l10n);
+    final onShowMissingModulesAsBlackBoxes =
+        widget.onShowMissingModulesAsBlackBoxes;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -156,7 +188,7 @@ class SchematicErrorView extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
-              if (_offersBlackBoxes) ...[
+              if (widget._offersBlackBoxes) ...[
                 const SizedBox(height: 16),
                 FilledButton(
                   key: const ValueKey<String>('showMissingModulesAsBlackBoxes'),

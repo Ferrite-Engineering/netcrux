@@ -194,6 +194,28 @@ void main() {
       }
     });
 
+    test('a stray quote or control character in the file name is not '
+        'echoed by any refusal', () {
+      const failures = [
+        NetCruxLinkFailure.notADesign,
+        NetCruxLinkFailure.fileNotFound,
+        NetCruxLinkFailure.loadFailed,
+      ];
+      for (final failure in failures) {
+        final refused = netCruxLinkOutcomeMessage(
+          l10n,
+          NetCruxLinkOutcome.failed(failure, fileName: 'a.json" \u0007\n'),
+        )!;
+        expect(refused.message, contains('a.json'), reason: '$failure');
+        expect(refused.message, isNot(contains('"')), reason: '$failure');
+        expect(
+          refused.message,
+          isNot(contains(RegExp(r'[\x00-\x1f]'))),
+          reason: '$failure',
+        );
+      }
+    });
+
     test('a clean open, an open in a cone and a cancel say nothing', () {
       expect(
         netCruxLinkOutcomeMessage(

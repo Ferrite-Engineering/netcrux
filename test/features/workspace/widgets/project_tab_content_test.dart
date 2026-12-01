@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crux_a11y/crux_a11y_testing.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:crux_yosys/crux_yosys.dart';
@@ -406,6 +407,8 @@ void main() {
         }
       }
 
+      final announced = AnnouncementRecorder.attach(tester);
+      final semantics = tester.ensureSemantics();
       await runFor(const Duration(milliseconds: 500));
       expect(layouts, 1);
       expect(find.textContaining('Reducing wire crossings'), findsOneWidget);
@@ -413,12 +416,25 @@ void main() {
         find.byType(LinearProgressIndicator),
       );
       expect(bar.value, 0.4);
+      // A screen reader hears what the bar is, how far it has got, and the
+      // phase on the line below it.
+      expect(bar.semanticsLabel, startsWith('Laying out the schematic'));
+      final barNode = tester.getSemantics(find.byType(LinearProgressIndicator));
+      expect(barNode.label, bar.semanticsLabel);
+      expect(barNode.value, '40');
+      expect(
+        find.bySemanticsLabel(RegExp('^Reducing wire crossings')),
+        findsOneWidget,
+      );
+      expect(announced.messages, isEmpty);
 
       await tester.tap(find.text('Cancel'));
       await runFor(const Duration(milliseconds: 200));
       expect(solver.cancels, 1);
       expect(find.text('Layout stopped.'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(announced.messages, <String>['Layout stopped.']);
+      semantics.dispose();
 
       await tester.tap(find.text('Lay out again'));
       await runFor(const Duration(milliseconds: 500));

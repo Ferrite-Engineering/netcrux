@@ -23,6 +23,7 @@ import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/services/file_open/crux_project_resolution.dart';
 import 'package:netcrux/services/filelist/filelist_reader.dart';
+import 'package:netcrux/services/host_bridge/element_source_location.dart';
 import 'package:netcrux/services/links/netcrux_link_target.dart';
 import 'package:netcrux/services/yosys/elaboration_request.dart';
 import 'package:netcrux/services/yosys/elaboration_timeout_provider.dart';
@@ -38,7 +39,9 @@ import 'package:path/path.dart' as p;
 /// directory, so a design keeps its fingerprint when it moves); then
 /// `top=<module>` and a newline, `<module>` empty when none was asked for;
 /// then `define <NAME>=<value>` and a newline for each define, sorted by
-/// name. Files a source pulls in with `include` are not covered.
+/// name. Files a source pulls in with `include` are not covered, so a
+/// header edit leaves the fingerprint as it was; the design is still
+/// elaborated again ([NetDesignReader.read]).
 const String kNetDesignFingerprintScheme = 'netcrux-design-sha256/1';
 
 /// The engine a document names when Yosys elaborated the design.
@@ -447,6 +450,67 @@ McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) {
   );
 }
 
+/// The key a [NetDesignReader] holds [input]'s design under: its
+/// [fingerprint] (the files' bytes, the top and the defines), and what the
+/// fingerprint leaves out because it would tie the design to a place: each
+/// file's full path and each include directory. Two copies of one source in
+/// different directories, which can include different headers, are two
+/// designs; so is one source read with another include directory.
+@visibleForTesting
+String netDesignHeldKey(
+  NetDesignInput input,
+  McpDesignFingerprint fingerprint,
+) {
+  final text = StringBuffer(fingerprint.value)..write('\n');
+  for (final file in input.files) {
+    text.write('file ${p.normalize(p.absolute(file))}\n');
+  }
+  for (final dir in input.project?.includePaths ?? const <String>[]) {
+    text.write('include ${p.normalize(p.absolute(dir))}\n');
+  }
+  return sha256.convert(utf8.encode(text.toString())).toString();
+}
+
+/// The size and modification time of every file [model]'s `src` attributes
+/// name that exists: the sources and every header Yosys read for them. A
+/// relative path is taken from the current directory, as Yosys, run there,
+/// wrote it.
+Map<String, (int, DateTime)> _sourceStamps(NetlistModel model) {
+  final paths = <String>{};
+  void add(String? src) {
+    for (final location in parseYosysSrc(src)) {
+      paths.add(p.normalize(p.absolute(location.filePath)));
+    }
+  }
+
+  for (final module in model.modules.values) {
+    add(module.attributes['src']);
+    for (final cell in module.cells.values) {
+      add(cell.attributes['src']);
+    }
+    for (final net in module.nets.values) {
+      add(net.attributes['src']);
+    }
+  }
+  return <String, (int, DateTime)>{
+    for (final path in paths) path: ?_stamp(path),
+  };
+}
+
+(int, DateTime)? _stamp(String path) {
+  final stat = FileStat.statSync(path);
+  if (stat.type != FileSystemEntityType.file) return null;
+  return (stat.size, stat.modified);
+}
+
+/// Whether every file in [stamps] is still the size and age it was.
+bool _stampsHold(Map<String, (int, DateTime)> stamps) {
+  for (final MapEntry(key: path, value: stamp) in stamps.entries) {
+    if (_stamp(path) != stamp) return false;
+  }
+  return true;
+}
+
 // ── elaboration ─────────────────────────────────────────────────────────────
 
 /// Runs Yosys for the headless commands. The default is the app's own
@@ -589,7 +653,7 @@ NetDesignFailure classifyNetDesignProblem(NetDesignProblem problem) {
             'Yosys did not finish elaborating in ${budget.inSeconds} s',
           );
         case YosysRunCancelled():
-          return engine('engine.cancelled', 'the elaboration was cancelled');
+          return engine('engine.cancelled', 'the elaboration was canceled');
         case YosysRunFailure(:final kind, :final exitCode, :final stderr):
           final detail = _firstErrorLine(stderr);
           switch (kind) {
@@ -707,6 +771,11 @@ class NetDesignReader {
 
   final Map<String, NetDesign> _held = <String, NetDesign>{};
 
+  /// For each design held that Yosys elaborated, the size and age of every
+  /// file its `src` attributes name, headers included.
+  final Map<String, Map<String, (int, DateTime)>> _stamps =
+      <String, Map<String, (int, DateTime)>>{};
+
   /// The keys of the designs held, oldest first. For tests.
   @visibleForTesting
   List<String> get heldKeys => List<String>.unmodifiable(_held.keys);
@@ -715,15 +784,24 @@ class NetDesignReader {
   /// being produced, and the engines that ran either way. Throws a
   /// [NetDesignException] when the design cannot be rooted at the top asked
   /// for.
+  ///
+  /// A design held is answered again only while every file Yosys read for
+  /// it (each one its `src` attributes name, so a header pulled in with
+  /// `include` too) keeps its size and modification time; otherwise it is
+  /// elaborated again.
   Future<(NetDesign?, NetDesignProblem?, List<McpEngine>)> read(
     NetDesignInput input,
   ) async {
     final fingerprint = netDesignFingerprint(input);
-    final key = fingerprint?.value;
+    final key = fingerprint == null
+        ? null
+        : netDesignHeldKey(input, fingerprint);
     if (key != null) {
       final held = _held.remove(key);
-      if (held != null) {
+      final stamps = _stamps.remove(key);
+      if (held != null && (stamps == null || _stampsHold(stamps))) {
         _held[key] = held;
+        if (stamps != null) _stamps[key] = stamps;
         return (held, null, held.engines);
       }
     }
@@ -767,8 +845,11 @@ class NetDesignReader {
     );
     if (key != null) {
       _held[key] = design;
+      if (netlist == null) _stamps[key] = _sourceStamps(model);
       while (_held.length > capacity) {
-        _held.remove(_held.keys.first);
+        final oldest = _held.keys.first;
+        _held.remove(oldest);
+        _stamps.remove(oldest);
       }
     }
     return (design, null, design.engines);

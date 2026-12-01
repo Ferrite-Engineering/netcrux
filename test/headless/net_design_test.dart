@@ -306,9 +306,8 @@ void main() {
         await reader.read(await resolveNetDesign(<String>[f]));
       }
       expect(reader.heldKeys, hasLength(2));
-      final first = netDesignFingerprint(
-        await resolveNetDesign(<String>[a]),
-      )!.value;
+      final input = await resolveNetDesign(<String>[a]);
+      final first = netDesignHeldKey(input, netDesignFingerprint(input)!);
       expect(reader.heldKeys, isNot(contains(first)));
     });
 
@@ -319,6 +318,80 @@ void main() {
       await reader.read(await resolveNetDesign(<String>[source]));
       File(source).writeAsStringSync('module top; wire w; endmodule\n');
       await reader.read(await resolveNetDesign(<String>[source]));
+      expect(yosys.requests, hasLength(2));
+    });
+
+    test('two same-bytes sources in different directories are two '
+        'designs, with one fingerprint', () async {
+      final yosys = FakeElaborator.writing(netlist);
+      final reader = NetDesignReader(elaborator: yosys);
+      final a = write(p.join('a', 'top.v'), 'module top; endmodule\n');
+      final b = write(p.join('b', 'top.v'), 'module top; endmodule\n');
+      final inA = await resolveNetDesign(<String>[a]);
+      final inB = await resolveNetDesign(<String>[b]);
+      // The fingerprint names files by base name, so a design keeps it when
+      // it moves; the key the reader holds it under does not.
+      expect(
+        netDesignFingerprint(inA)!.value,
+        netDesignFingerprint(inB)!.value,
+      );
+      expect(
+        netDesignHeldKey(inA, netDesignFingerprint(inA)!),
+        isNot(netDesignHeldKey(inB, netDesignFingerprint(inB)!)),
+      );
+      await reader.read(inA);
+      await reader.read(inB);
+      expect(yosys.requests, hasLength(2));
+      expect(reader.heldKeys, hasLength(2));
+    });
+
+    test('another include directory is another design', () async {
+      final yosys = FakeElaborator.writing(netlist);
+      final reader = NetDesignReader(elaborator: yosys);
+      final source = write('top.v', 'module top; endmodule\n');
+      final one = write('one.f', '+incdir+inc1\n$source\n');
+      final two = write('two.f', '+incdir+inc2\n$source\n');
+      final inOne = await resolveNetDesign(<String>[one]);
+      final inTwo = await resolveNetDesign(<String>[two]);
+      expect(
+        netDesignHeldKey(inOne, netDesignFingerprint(inOne)!),
+        isNot(netDesignHeldKey(inTwo, netDesignFingerprint(inTwo)!)),
+      );
+      await reader.read(inOne);
+      await reader.read(inOne);
+      expect(yosys.requests, hasLength(1));
+      await reader.read(inTwo);
+      expect(yosys.requests, hasLength(2));
+      expect(yosys.requests.last.includePaths, <String>[
+        p.join(dir.path, 'inc2'),
+      ]);
+    });
+
+    test('a header the design includes that changes is read again, though '
+        'the fingerprint stays', () async {
+      final header = write(p.join('inc', 'defs.vh'), '`define W 4\n');
+      final source = write('top.v', '`include "defs.vh"\nmodule top;\n');
+      // Yosys names the header it read in the `src` of what it declares.
+      final yosys = FakeElaborator.writing(
+        write(
+          'elaborated.json',
+          File(netlist).readAsStringSync().replaceAll('"inc.v:', '"$header:'),
+        ),
+      );
+      final reader = NetDesignReader(elaborator: yosys);
+      final input = await resolveNetDesign(<String>[source]);
+      final (first, _, _) = await reader.read(input);
+      final (again, _, _) = await reader.read(input);
+      expect(yosys.requests, hasLength(1));
+      expect(identical(first, again), isTrue);
+
+      File(header).writeAsStringSync('`define W 16\n');
+      final (edited, _, _) = await reader.read(input);
+      expect(yosys.requests, hasLength(2));
+      expect(identical(first, edited), isFalse);
+      expect(edited!.fingerprint!.value, first!.fingerprint!.value);
+      // Held again, against the edited header.
+      await reader.read(input);
       expect(yosys.requests, hasLength(2));
     });
   });

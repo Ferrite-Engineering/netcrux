@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
+import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/services/layout/elk_ffi_library_io.dart';
@@ -361,6 +362,49 @@ void main() {
         () => expandSelectorBanks(layout, banks),
         throwsA(isA<LayoutException>()),
       );
+    });
+
+    test('a result without the route into the bank draws the bank, with '
+        'the wires into it unrouted', () {
+      // 40 comparators all fed by `w`, which is over the cap: the bank has
+      // an input. The engine's result holds the bank's node and its output
+      // wire, but not the wire into it.
+      final bank = buildElkLayoutInput(
+        _selector(40, wideB: true),
+      ).banks.single;
+      final bankInput = bank.input!;
+      final layout = NetlistLayout(
+        nodes: [
+          NodePosition(
+            id: bank.nodeId,
+            bounds: BoundingBox(
+              x: 100,
+              y: 0,
+              width: bank.width.toDouble(),
+              height: bank.height.toDouble(),
+            ),
+          ),
+        ],
+        edges: [
+          EdgeRoute(
+            id: bank.wireId,
+            points: [
+              LayoutPoint(100.0 + bank.width, 40),
+              const LayoutPoint(2000, 40),
+            ],
+          ),
+        ],
+        bounds: const BoundingBox(x: 0, y: 0, width: 2100, height: 2000),
+      );
+      final drawn = expandSelectorBanks(layout, [bank]);
+      final nodeIds = {for (final node in drawn.nodes) node.id};
+      expect(nodeIds, containsAll([for (final cell in bank.cells) cell.id]));
+      expect(nodeIds, isNot(contains(bank.nodeId)));
+      final edgeIds = {for (final edge in drawn.edges) edge.id};
+      expect(edgeIds, containsAll([for (final wire in bank.wires) wire.id]));
+      for (final wire in bankInput.wires) {
+        expect(edgeIds, isNot(contains(wire.id)), reason: wire.id);
+      }
     });
   });
 
