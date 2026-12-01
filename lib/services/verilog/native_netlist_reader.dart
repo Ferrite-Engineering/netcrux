@@ -334,7 +334,7 @@ void _entry(List<Object?> args) {
     outcome ??
         const NativeReadFallbackOutcome(
           stop: NativeReaderStop.malformed,
-          message: 'the read was cancelled',
+          message: 'the read was canceled',
           path: '',
           line: 0,
         ),

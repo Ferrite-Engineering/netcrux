@@ -24,7 +24,7 @@ import 'package:netcrux/shared/widgets/netcrux_upgrade_dialog.dart';
 /// public beta ([betaPeriodProvider] `true`) the gate short-circuits to
 /// allow regardless of tier (badges stay visible; activation is never
 /// blocked). Post-beta ([betaPeriodProvider] `false`) an insufficient
-/// tier denies the dispatch and shows the [NetcruxUpgradeDialog] — the
+/// tier denies the dispatch and shows the [NetCruxUpgradeDialog] — the
 /// action stays discoverable and enabled in the menu / command palette,
 /// and activation explains which tier unlocks it, until a license whose
 /// [LicenseTier.featureEquivalent] satisfies the action's required tier
@@ -81,7 +81,7 @@ bool allowProAction(
     final feature = action.gatedFeature;
     final telemetry = ref.read(telemetryServiceProvider);
     unawaited(
-      NetcruxUpgradeDialog.show(
+      NetCruxUpgradeDialog.show(
         context,
         featureLabel: action.label(L10N.of(context)),
         requiredTier: action.requiredTier,

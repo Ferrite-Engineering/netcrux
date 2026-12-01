@@ -106,7 +106,7 @@ class EmptyCanvasContent extends ConsumerWidget {
                 context,
                 CruxRecentKind.workspaces,
               ),
-              icon: Icons.workspaces_outline,
+              icon: Icons.workspaces_outlined,
               onOpen: opening(recentWorkspaces, onPickRecentWorkspace),
             ),
           ],
@@ -115,7 +115,7 @@ class EmptyCanvasContent extends ConsumerWidget {
       primaryActions: <Widget>[
         FilledButton.icon(
           onPressed: onOpenProject,
-          icon: const Icon(Icons.folder_open),
+          icon: const Icon(Icons.folder_open_outlined),
           label: Text(l10n.actionOpenProject),
         ),
         OutlinedButton.icon(
@@ -125,7 +125,7 @@ class EmptyCanvasContent extends ConsumerWidget {
         ),
         OutlinedButton.icon(
           onPressed: onOpenWorkspace,
-          icon: const Icon(Icons.workspaces_outline),
+          icon: const Icon(Icons.folder_special_outlined),
           label: Text(l10n.workspaceOpenWorkspaceTitle),
         ),
       ],

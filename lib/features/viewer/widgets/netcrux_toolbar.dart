@@ -7,6 +7,7 @@ import 'package:crux_toolbar/crux_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/shortcuts/action_category.dart';
+import 'package:netcrux/core/shortcuts/action_tier_label.dart';
 import 'package:netcrux/core/shortcuts/netcrux_action.dart';
 import 'package:netcrux/core/shortcuts/netcrux_action_context.dart';
 import 'package:netcrux/core/shortcuts/netcrux_action_descriptor.dart';
@@ -43,29 +44,34 @@ class NetcruxToolbar extends ConsumerWidget {
     // descriptor comments explicitly wrestle with when they keep the panel
     // openable at zero peers.
     final peerCount = ref.watch(cruxCxpConnectedPeerCountProvider);
+    // A button whose action needs a higher tier says so in its tooltip, as
+    // its menu item does (" (PRO)"), so the toolbar never offers a Pro action
+    // that reads like an open-core one.
+    String tierTip(NetcruxAction action, String label) =>
+        label + tierLabelSuffix(action.requiredTier, l10n);
 
     return CruxToolbar<NetcruxAction>(
       common: _visibleItems(ctx, [
         CruxToolbarButtonItem(
           action: NetcruxAction.openProject,
           icon: Icons.folder_open_outlined,
-          tooltip: l10n.actionOpenProject,
+          tooltip: tierTip(NetcruxAction.openProject, l10n.actionOpenProject),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.saveSession,
           icon: Icons.save_outlined,
-          tooltip: l10n.actionSaveSession,
+          tooltip: tierTip(NetcruxAction.saveSession, l10n.actionSaveSession),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.closeProject,
           icon: Icons.close,
-          tooltip: l10n.actionCloseProject,
+          tooltip: tierTip(NetcruxAction.closeProject, l10n.actionCloseProject),
         ),
         const CruxToolbarSeparatorItem(),
         CruxToolbarButtonItem(
           action: NetcruxAction.openSearch,
           icon: Icons.search,
-          tooltip: l10n.actionOpenSearch,
+          tooltip: tierTip(NetcruxAction.openSearch, l10n.actionOpenSearch),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.showCrossProbePanel,
@@ -73,56 +79,68 @@ class NetcruxToolbar extends ConsumerWidget {
           selectedIcon: Icons.sensors,
           isSelected: crossProbeVisible,
           badgeCount: peerCount,
-          tooltip: l10n.toolbarToggleCrossProbe,
+          tooltip: tierTip(
+            NetcruxAction.showCrossProbePanel,
+            l10n.toolbarToggleCrossProbe,
+          ),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.openSettings,
           icon: Icons.settings_outlined,
-          tooltip: l10n.actionOpenSettings,
+          tooltip: tierTip(NetcruxAction.openSettings, l10n.actionOpenSettings),
         ),
       ]),
       specific: _visibleItems(ctx, [
         CruxToolbarButtonItem(
           action: NetcruxAction.openSourceFiles,
           icon: Icons.note_add_outlined,
-          tooltip: l10n.actionOpenSourceFiles,
+          tooltip: tierTip(
+            NetcruxAction.openSourceFiles,
+            l10n.actionOpenSourceFiles,
+          ),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.openNetlistJson,
           icon: Icons.data_object,
-          tooltip: l10n.actionOpenNetlistJson,
+          tooltip: tierTip(
+            NetcruxAction.openNetlistJson,
+            l10n.actionOpenNetlistJson,
+          ),
         ),
         const CruxToolbarSeparatorItem(),
         CruxToolbarButtonItem(
           action: NetcruxAction.zoomIn,
           icon: Icons.zoom_in,
-          tooltip: l10n.actionZoomIn,
+          tooltip: tierTip(NetcruxAction.zoomIn, l10n.actionZoomIn),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.zoomOut,
           icon: Icons.zoom_out,
-          tooltip: l10n.actionZoomOut,
+          tooltip: tierTip(NetcruxAction.zoomOut, l10n.actionZoomOut),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.zoomFitAll,
           icon: Icons.fit_screen_outlined,
-          tooltip: l10n.actionZoomFitAll,
+          tooltip: tierTip(NetcruxAction.zoomFitAll, l10n.actionZoomFitAll),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.zoomToSelection,
-          icon: Icons.center_focus_strong_outlined,
-          tooltip: l10n.actionZoomToSelection,
+          icon: Icons.crop_free,
+          tooltip: tierTip(
+            NetcruxAction.zoomToSelection,
+            l10n.actionZoomToSelection,
+          ),
         ),
         const CruxToolbarSeparatorItem(),
         CruxToolbarButtonItem(
           action: NetcruxAction.jumpToTop,
           icon: Icons.vertical_align_top,
-          tooltip: l10n.actionJumpToTop,
+          tooltip: tierTip(NetcruxAction.jumpToTop, l10n.actionJumpToTop),
         ),
         CruxToolbarButtonItem(
           action: NetcruxAction.popOutScope,
           icon: Icons.arrow_upward,
-          tooltip: l10n.actionPopOutScope,
+          tooltip: tierTip(NetcruxAction.popOutScope, l10n.actionPopOutScope),
         ),
         const CruxToolbarSeparatorItem(),
         // Fan-in / fan-out / clear are the core netlist-tracing verbs and were
@@ -141,17 +159,20 @@ class NetcruxToolbar extends ConsumerWidget {
             CruxToolbarButtonItem(
               action: NetcruxAction.showFanin,
               icon: Icons.call_received,
-              tooltip: l10n.actionShowFanin,
+              tooltip: tierTip(NetcruxAction.showFanin, l10n.actionShowFanin),
             ),
             CruxToolbarButtonItem(
               action: NetcruxAction.showFanout,
               icon: Icons.call_made,
-              tooltip: l10n.actionShowFanout,
+              tooltip: tierTip(NetcruxAction.showFanout, l10n.actionShowFanout),
             ),
             CruxToolbarButtonItem(
               action: NetcruxAction.clearOverlay,
               icon: Icons.layers_clear_outlined,
-              tooltip: l10n.actionClearOverlay,
+              tooltip: tierTip(
+                NetcruxAction.clearOverlay,
+                l10n.actionClearOverlay,
+              ),
             ),
           ],
         ),

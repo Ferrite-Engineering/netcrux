@@ -19,7 +19,7 @@ library;
 /// Which tier-gated feature a user reached for and was denied
 /// (`tier.gate_hit {feature}`, one of the commercial-group events).
 ///
-/// **This is not the dialog's `featureName`.** `NetcruxUpgradeDialog` takes a
+/// **This is not the dialog's `featureName`.** `NetCruxUpgradeDialog` takes a
 /// *localized display label* — "Show Cone of Influence (Fan-in)" in English and
 /// something else in each of the other four locales. Sending that would put a
 /// per-locale free-form string on the wire, which the ingestion Worker's

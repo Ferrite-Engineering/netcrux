@@ -83,9 +83,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    // The empty-canvas state renders its headline. (There is no in-window
-    // title AppBar — the OS window chrome carries the app name.)
-    expect(find.text('Welcome to NetCrux'), findsOneWidget);
+    // The empty-canvas state renders its instruction under the product name.
+    // (There is no in-window title AppBar — the OS window chrome carries the
+    // app name.)
+    expect(
+      find.text('Open a project, source files or a workspace to get started.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

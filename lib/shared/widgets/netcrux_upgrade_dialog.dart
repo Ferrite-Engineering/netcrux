@@ -21,14 +21,14 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 ///
 /// The dialog body, badge, and layout come from the shared
 /// [CruxUpgradeDialog]; this widget only supplies the NetCrux locale
-/// adapters ([NetcruxUpgradeDialogStrings] and [NetCruxLicenseBadgeStrings])
+/// adapters ([NetCruxUpgradeDialogStrings] and [NetCruxLicenseBadgeStrings])
 /// built from the nearest [L10N], mirroring how [NetCruxFeatureTierBadge] wraps the
 /// shared [FeatureTierBadge]. License-key entry / purchase flows live in the Pro
 /// overlay and are not referenced here.
-class NetcruxUpgradeDialog extends StatelessWidget {
+class NetCruxUpgradeDialog extends StatelessWidget {
   /// Creates the dialog. [featureLabel] is the localized label of the
   /// activated action; [requiredTier] is the tier that unlocks it.
-  const NetcruxUpgradeDialog({
+  const NetCruxUpgradeDialog({
     required this.featureLabel,
     required this.requiredTier,
     super.key,
@@ -71,7 +71,7 @@ class NetcruxUpgradeDialog extends StatelessWidget {
       featureName: featureLabel,
       requiredTier: requiredTier,
       strings: NetCruxLicenseBadgeStrings(l10n),
-      l10n: NetcruxUpgradeDialogStrings(l10n),
+      l10n: NetCruxUpgradeDialogStrings(l10n),
       // The dialog offers a way to act on what it just said.
       // Resolves to null in an open-core build, which has nothing to sell,
       // so the button is absent rather than dead.
@@ -86,7 +86,7 @@ class NetcruxUpgradeDialog extends StatelessWidget {
       featureName: featureLabel,
       requiredTier: requiredTier,
       strings: NetCruxLicenseBadgeStrings(l10n),
-      l10n: NetcruxUpgradeDialogStrings(l10n),
+      l10n: NetCruxUpgradeDialogStrings(l10n),
       onSeePricing: cruxSeePricingActionFor(context),
     );
   }

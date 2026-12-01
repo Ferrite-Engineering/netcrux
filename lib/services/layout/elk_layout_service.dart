@@ -135,7 +135,7 @@ LayoutException layoutExceptionFromMessage(
 /// input.
 class LayoutCancelledException extends LayoutException {
   /// Creates the cancel signal.
-  const LayoutCancelledException() : super('layout cancelled');
+  const LayoutCancelledException() : super('layout canceled');
 }
 
 /// The ELK Layered phase a running layout is in, in the order they run.

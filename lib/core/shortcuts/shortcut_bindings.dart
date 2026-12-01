@@ -124,7 +124,9 @@ Map<NetcruxAction, ShortcutActivator> defaultBindings() {
       LogicalKeyboardKey.keyJ,
       alt: true,
     ),
-    NetcruxAction.saveSession: mod(LogicalKeyboardKey.keyS),
+    // Save Session As… asks for a file every time, so it takes the suite's
+    // "…As…" chord, Cmd/Ctrl+Shift+S, as WaveCrux's Save Session As… does.
+    NetcruxAction.saveSession: mod(LogicalKeyboardKey.keyS, shift: true),
     NetcruxAction.openSession: mod(LogicalKeyboardKey.keyL),
     // ── file (project import) ────────────────────────────────────────────
     // Cmd/Ctrl+I — "I for Import", mirroring WaveCrux's importGtkwSession.

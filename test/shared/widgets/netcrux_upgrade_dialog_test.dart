@@ -23,7 +23,7 @@ class _Opener extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ElevatedButton(
-        onPressed: () => NetcruxUpgradeDialog.show(
+        onPressed: () => NetCruxUpgradeDialog.show(
           context,
           featureLabel: 'Run CDC Analysis',
           requiredTier: LicenseTier.pro,
@@ -69,7 +69,7 @@ void main() {
         localizationsDelegates: L10N.localizationsDelegates,
         supportedLocales: L10N.supportedLocales,
         home: Scaffold(
-          body: NetcruxUpgradeDialog(
+          body: NetCruxUpgradeDialog(
             featureLabel: 'Feature',
             requiredTier: LicenseTier.enterprise,
           ),
@@ -77,7 +77,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final l10n = L10N.of(tester.element(find.byType(NetcruxUpgradeDialog)));
+    final l10n = L10N.of(tester.element(find.byType(NetCruxUpgradeDialog)));
     expect(
       find.textContaining(l10n.upgradeDialogTierNameEnterprise),
       findsOneWidget,
@@ -96,7 +96,7 @@ void main() {
     final context = tester.element(find.byType(_Opener));
     for (var i = 0; i < 3; i++) {
       unawaited(
-        NetcruxUpgradeDialog.show(
+        NetCruxUpgradeDialog.show(
           context,
           featureLabel: 'Run CDC Analysis',
           requiredTier: LicenseTier.pro,

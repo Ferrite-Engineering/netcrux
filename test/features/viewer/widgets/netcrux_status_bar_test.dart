@@ -160,7 +160,7 @@ void main() {
       _injectedNetlist = _twoCellModel();
       await _pump(tester, sourceFiles: <String>['/designs/cpu_top.v']);
 
-      expect(find.text('File: cpu_top.v'), findsOneWidget);
+      expect(find.text('cpu_top.v'), findsOneWidget);
       expect(find.text('Top: top'), findsOneWidget);
       expect(find.text('2 cells'), findsOneWidget);
       // Mounts on the shared cross-suite chrome.
@@ -173,7 +173,7 @@ void main() {
         tester,
         sourceFiles: <String>['/Users/dev/proj/sub/picorv32.v'],
       );
-      expect(find.text('File: picorv32.v'), findsOneWidget);
+      expect(find.text('picorv32.v'), findsOneWidget);
     });
 
     testWidgets('uses the singular "1 cell" plural form', (tester) async {
@@ -221,7 +221,7 @@ void main() {
         );
         expect(find.text('Yosys not found'), findsOneWidget);
         // …alongside the design identity, not instead of it.
-        expect(find.text('File: soc.v'), findsOneWidget);
+        expect(find.text('soc.v'), findsOneWidget);
       });
 
       testWidgets('is not news in a build that never elaborates', (
@@ -235,7 +235,7 @@ void main() {
           browser: true,
         );
         expect(find.text('Yosys not found'), findsNothing);
-        expect(find.text('File: soc.json'), findsOneWidget);
+        expect(find.text('soc.json'), findsOneWidget);
       });
     });
 
@@ -250,7 +250,7 @@ void main() {
         ],
         browser: true,
       );
-      expect(find.text('File: my design.json'), findsOneWidget);
+      expect(find.text('my design.json'), findsOneWidget);
     });
 
     group('the idle bar', () {

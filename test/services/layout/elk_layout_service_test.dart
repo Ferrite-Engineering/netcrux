@@ -378,7 +378,7 @@ void main() {
           isA<LayoutException>().having(
             (e) => e.message,
             'message',
-            contains('cancelled'),
+            contains('canceled'),
           ),
         ),
       );

@@ -13,10 +13,10 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 /// from the product's active locale. NetCrux binds each member to its
 /// existing `upgradeDialog*` / `commonOk` ARB keys, so the shared dialog
 /// reads identically to the bespoke one it replaced.
-class NetcruxUpgradeDialogStrings extends CruxUpgradeDialogStrings {
+class NetCruxUpgradeDialogStrings extends CruxUpgradeDialogStrings {
   /// Wraps the supplied [L10N] so the shared dialog renders in the active
   /// locale.
-  const NetcruxUpgradeDialogStrings(this._l10n);
+  const NetCruxUpgradeDialogStrings(this._l10n);
 
   final L10N _l10n;
 

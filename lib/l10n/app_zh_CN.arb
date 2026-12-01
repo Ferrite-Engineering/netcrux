@@ -66,7 +66,7 @@
       }
     }
   },
-  "settingsShortcutConflictShadowed": "不会触发 —— 被 {winner} 屏蔽",
+  "settingsShortcutConflictShadowed": "不会触发：被 {winner} 屏蔽",
   "@settingsShortcutConflictShadowed": {
     "description": "Conflict warning on a shadowed row whose shortcut will not fire; names the winning action",
     "placeholders": {
@@ -1121,11 +1121,11 @@
   "@viewerTabBarScrollTabsRightTooltip": {
     "description": "Tooltip on the chevron that scrolls the workspace tab strip toward its end."
   },
-  "emptyCanvasTitle": "欢迎使用 NetCrux",
+  "emptyCanvasTitle": "NetCrux",
   "@emptyCanvasTitle": {
     "description": "Headline rendered on the empty-canvas startup state when the workspace has zero tabs."
   },
-  "emptyCanvasSubtitle": "看清你的设计。",
+  "emptyCanvasSubtitle": "打开项目、源文件或工作区以开始使用。",
   "@emptyCanvasSubtitle": {
     "description": "Subtitle rendered below the empty-canvas headline — the NetCrux tagline."
   },
@@ -1142,7 +1142,7 @@
       }
     }
   },
-  "emptyCanvasSuiteFooter": "EDACrux 产品套件成员之一 — edacrux.app",
+  "emptyCanvasSuiteFooter": "EDACrux 产品套件成员之一：edacrux.app",
   "@emptyCanvasSuiteFooter": {
     "description": "Suite-membership line at the foot of the empty-canvas (welcome) screen. The whole line is a link to the EDACrux suite site. \"edacrux.app\" must appear verbatim — the widget splits the sentence around it to underline the domain — but a translation that drops it still renders and is still followable, just without an underlined segment. \"EDACrux\" is one word and is never translated."
   },
@@ -1190,7 +1190,7 @@
   "@workspaceResetWorkspaceTitle": {
     "description": "Button / menu label for clearing every tab in the workspace and returning to the empty-canvas state."
   },
-  "workspaceResetWorkspaceConfirm": "所有打开的标签页将被关闭，自动保存的工作区将被替换为空工作区。此操作无法撤销。",
+  "workspaceResetWorkspaceConfirm": "所有打开的标签页将被关闭，自动保存的工作区将被替换为空工作区。此操作无法撤销。您的项目文件仍保留在磁盘上。",
   "@workspaceResetWorkspaceConfirm": {
     "description": "Confirmation prompt shown before Reset Workspace empties the workspace."
   },
@@ -1236,8 +1236,8 @@
   "@tierBadgeEnterpriseSemantic": {
     "description": "Accessibility / screen reader label expanding the abbreviated ENT tier badge."
   },
-  "editionMenuLine": "{edition} 版 — {identity}",
-  "editionMenuLineOrganization": "{edition} 版 — 由您的组织授权",
+  "editionMenuLine": "{edition} 版：{identity}",
+  "editionMenuLineOrganization": "{edition} 版：由您的组织授权",
   "editionNameEducational": "教育",
   "editionNamePro": "Pro",
   "editionNameEnterprise": "Enterprise",
@@ -1532,7 +1532,7 @@
   "@fsmBubbleDiagramTransitionsSection": {
     "description": "Section header above the list of FSM transitions in the open-core fallback bubble diagram view."
   },
-  "fsmBubbleDiagramHeader": "FSM：{registerName} — {stateCount} 个状态，{transitionCount} 个状态转移",
+  "fsmBubbleDiagramHeader": "FSM：{registerName}（{stateCount} 个状态，{transitionCount} 个状态转移）",
   "@fsmBubbleDiagramHeader": {
     "description": "Header line summarising the focused FSM in the open-core fallback bubble diagram view.",
     "placeholders": {
@@ -1802,8 +1802,8 @@
     }
   },
   "resetDomainAnalysisPaneUnresetSectionHeader": "无复位寄存器",
-  "resetDomainAnalysisPaneUnresetSubtitle": "寄存器从不复位 — 上电时为 X",
-  "resetDomainAnalysisPaneUnresetTooltip": "{registerName} 没有复位驱动 — 上电时其值未定义",
+  "resetDomainAnalysisPaneUnresetSubtitle": "寄存器从不复位：上电时为 X",
+  "resetDomainAnalysisPaneUnresetTooltip": "{registerName} 没有复位驱动：上电时其值未定义",
   "resetCrossingKindData": "数据跨越复位边界",
   "@resetCrossingKindData": {
     "description": "Label for reset crossing kind: data signal driven by a register reset by one domain is consumed by a register reset by a different domain."
@@ -1918,7 +1918,7 @@
       }
     }
   },
-  "activityHeatmapPaneNetLine": "{netPath} — {transitionCount} 次跳变，占空比 {dutyPercent}%",
+  "activityHeatmapPaneNetLine": "{netPath}：{transitionCount} 次跳变，占空比 {dutyPercent}%",
   "@activityHeatmapPaneNetLine": {
     "description": "Open-core fallback list line for a single net's activity record.",
     "placeholders": {
@@ -1952,15 +1952,6 @@
   "activityHeatmapLegendScale": "按跳变次数排序的线网，从活动最少到最多",
   "@activityHeatmapLegendScale": {
     "description": "Accessible label of the switching-activity color scale bar."
-  },
-  "statusBarFile": "文件：{fileName}",
-  "@statusBarFile": {
-    "description": "Status bar segment showing the primary source file of the loaded design (bare filename, no directory).",
-    "placeholders": {
-      "fileName": {
-        "type": "String"
-      }
-    }
   },
   "statusBarTopModule": "顶层模块：{moduleName}",
   "@statusBarTopModule": {
@@ -2166,7 +2157,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "仅包含数量和格式名称 — 绝不包含文件路径或文件内容。",
+  "issueReporterCategorySessionDescription": "仅包含数量和格式名称，绝不包含文件路径或文件内容。",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },
@@ -2198,11 +2189,11 @@
   "@issueReporterCancelButton": {
     "description": "Label of the issue reporter's cancel action."
   },
-  "issueReporterOpenedToast": "已打开 GitHub 问题页 — 请从剪贴板粘贴到正文，然后拖入屏幕截图。",
+  "issueReporterOpenedToast": "已打开 GitHub 问题页。请从剪贴板粘贴到正文，然后拖入屏幕截图。",
   "@issueReporterOpenedToast": {
     "description": "Toast shown after submission when the report did not fit in the GitHub URL and must be pasted from the clipboard."
   },
-  "issueReporterOpenedToastPrefilled": "已打开 GitHub 问题页并预填报告内容 — 如已截图，请拖入屏幕截图。",
+  "issueReporterOpenedToastPrefilled": "已打开 GitHub 问题页并预填报告内容。如已截图，请拖入屏幕截图。",
   "@issueReporterOpenedToastPrefilled": {
     "description": "Toast shown after submission when the report was pre-filled into the GitHub new-issue URL."
   },
@@ -2406,7 +2397,7 @@
   "statsSegmentJank": "丢帧",
   "statsSegmentJankTooltip": "本次会话中超出 16.7 毫秒预算的帧数。平均帧率会掩盖卡顿，此项不会。",
   "statsSegmentLayout": "布局",
-  "statsSegmentLayoutTooltip": "最近一次 ELK 布局的耗时 — 这是继详细化之后流水线中最慢的步骤。",
+  "statsSegmentLayoutTooltip": "最近一次 ELK 布局的耗时：这是继详细化之后流水线中最慢的步骤。",
   "statsSegmentPaint": "绘制",
   "statsSegmentPaintTooltip": "原理图画布绘制最近一帧所用的时间。",
   "statsSegmentViewport": "视口",
@@ -2426,7 +2417,7 @@
   "diagnosticsMetricJank": "超出预算的帧",
   "diagnosticsMetricLastFrame": "最近一帧",
   "diagnosticsMetricSampledFrames": "已采样帧数",
-  "diagnosticsPerTabNote": "这里是元素个数而非字节数——Dart VM 无法报告已展开设计占用的内存。",
+  "diagnosticsPerTabNote": "这里是元素个数而非字节数：Dart VM 无法报告已展开设计占用的内存。",
   "diagnosticsColumnTab": "标签",
   "diagnosticsColumnModules": "模块",
   "diagnosticsColumnCells": "单元",

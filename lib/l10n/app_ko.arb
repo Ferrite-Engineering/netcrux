@@ -1121,11 +1121,11 @@
   "@viewerTabBarScrollTabsRightTooltip": {
     "description": "Tooltip on the chevron that scrolls the workspace tab strip toward its end."
   },
-  "emptyCanvasTitle": "NetCrux에 오신 것을 환영합니다",
+  "emptyCanvasTitle": "NetCrux",
   "@emptyCanvasTitle": {
     "description": "Headline rendered on the empty-canvas startup state when the workspace has zero tabs."
   },
-  "emptyCanvasSubtitle": "설계를 한눈에.",
+  "emptyCanvasSubtitle": "프로젝트, 소스 파일 또는 워크스페이스를 열어 시작하세요.",
   "@emptyCanvasSubtitle": {
     "description": "Subtitle rendered below the empty-canvas headline — the NetCrux tagline."
   },
@@ -1142,7 +1142,7 @@
       }
     }
   },
-  "emptyCanvasSuiteFooter": "EDACrux 제품군의 일원 — edacrux.app",
+  "emptyCanvasSuiteFooter": "EDACrux 제품군의 일원: edacrux.app",
   "@emptyCanvasSuiteFooter": {
     "description": "Suite-membership line at the foot of the empty-canvas (welcome) screen. The whole line is a link to the EDACrux suite site. \"edacrux.app\" must appear verbatim — the widget splits the sentence around it to underline the domain — but a translation that drops it still renders and is still followable, just without an underlined segment. \"EDACrux\" is one word and is never translated."
   },
@@ -1190,7 +1190,7 @@
   "@workspaceResetWorkspaceTitle": {
     "description": "Button / menu label for clearing every tab in the workspace and returning to the empty-canvas state."
   },
-  "workspaceResetWorkspaceConfirm": "열려 있는 모든 탭이 닫히고 자동 저장된 워크스페이스가 빈 워크스페이스로 대체됩니다. 이 작업은 취소할 수 없습니다.",
+  "workspaceResetWorkspaceConfirm": "열려 있는 모든 탭이 닫히고 자동 저장된 워크스페이스가 빈 워크스페이스로 대체됩니다. 이 작업은 취소할 수 없습니다. 프로젝트 파일은 디스크에 그대로 남아 있습니다.",
   "@workspaceResetWorkspaceConfirm": {
     "description": "Confirmation prompt shown before Reset Workspace empties the workspace."
   },
@@ -1236,8 +1236,8 @@
   "@tierBadgeEnterpriseSemantic": {
     "description": "Accessibility / screen reader label expanding the abbreviated ENT tier badge."
   },
-  "editionMenuLine": "{edition} 에디션 — {identity}",
-  "editionMenuLineOrganization": "{edition} 에디션 — 조직에서 라이선스를 부여함",
+  "editionMenuLine": "{edition} 에디션: {identity}",
+  "editionMenuLineOrganization": "{edition} 에디션: 조직에서 라이선스를 부여함",
   "editionNameEducational": "교육용",
   "editionNamePro": "Pro",
   "editionNameEnterprise": "Enterprise",
@@ -1532,7 +1532,7 @@
   "@fsmBubbleDiagramTransitionsSection": {
     "description": "Section header above the list of FSM transitions in the open-core fallback bubble diagram view."
   },
-  "fsmBubbleDiagramHeader": "FSM: {registerName} — 상태 {stateCount}개, 전이 {transitionCount}개",
+  "fsmBubbleDiagramHeader": "FSM: {registerName} (상태 {stateCount}개, 전이 {transitionCount}개)",
   "@fsmBubbleDiagramHeader": {
     "description": "Header line summarising the focused FSM in the open-core fallback bubble diagram view.",
     "placeholders": {
@@ -1802,8 +1802,8 @@
     }
   },
   "resetDomainAnalysisPaneUnresetSectionHeader": "리셋 없는 레지스터",
-  "resetDomainAnalysisPaneUnresetSubtitle": "레지스터가 리셋되지 않음 — 전원 인가 시 X",
-  "resetDomainAnalysisPaneUnresetTooltip": "{registerName}에 리셋 드라이버가 없습니다 — 전원 인가 시 값이 정의되지 않음",
+  "resetDomainAnalysisPaneUnresetSubtitle": "레지스터가 리셋되지 않음: 전원 인가 시 X",
+  "resetDomainAnalysisPaneUnresetTooltip": "{registerName}에 리셋 드라이버가 없습니다: 전원 인가 시 값이 정의되지 않음",
   "resetCrossingKindData": "데이터가 리셋 경계를 넘음",
   "@resetCrossingKindData": {
     "description": "Label for reset crossing kind: data signal driven by a register reset by one domain is consumed by a register reset by a different domain."
@@ -1918,7 +1918,7 @@
       }
     }
   },
-  "activityHeatmapPaneNetLine": "{netPath} — 트랜지션 {transitionCount}개, 듀티 {dutyPercent}%",
+  "activityHeatmapPaneNetLine": "{netPath}: 트랜지션 {transitionCount}개, 듀티 {dutyPercent}%",
   "@activityHeatmapPaneNetLine": {
     "description": "Open-core fallback list line for a single net's activity record.",
     "placeholders": {
@@ -1952,15 +1952,6 @@
   "activityHeatmapLegendScale": "트랜지션 수로 순위를 매긴 넷, 활동 적음부터 많음까지",
   "@activityHeatmapLegendScale": {
     "description": "Accessible label of the switching-activity color scale bar."
-  },
-  "statusBarFile": "파일: {fileName}",
-  "@statusBarFile": {
-    "description": "Status bar segment showing the primary source file of the loaded design (bare filename, no directory).",
-    "placeholders": {
-      "fileName": {
-        "type": "String"
-      }
-    }
   },
   "statusBarTopModule": "최상위: {moduleName}",
   "@statusBarTopModule": {
@@ -2166,7 +2157,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "개수와 형식 이름만 — 파일 경로나 파일 내용은 포함되지 않습니다.",
+  "issueReporterCategorySessionDescription": "개수와 형식 이름만, 파일 경로나 파일 내용은 포함되지 않습니다.",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },
@@ -2198,11 +2189,11 @@
   "@issueReporterCancelButton": {
     "description": "Label of the issue reporter's cancel action."
   },
-  "issueReporterOpenedToast": "GitHub 이슈가 열렸습니다 — 클립보드에서 본문에 붙여넣은 다음 스크린샷을 끌어다 놓으세요.",
+  "issueReporterOpenedToast": "GitHub 이슈가 열렸습니다. 클립보드에서 본문에 붙여넣은 다음 스크린샷을 끌어다 놓으세요.",
   "@issueReporterOpenedToast": {
     "description": "Toast shown after submission when the report did not fit in the GitHub URL and must be pasted from the clipboard."
   },
-  "issueReporterOpenedToastPrefilled": "보고서가 미리 입력된 상태로 GitHub 이슈가 열렸습니다 — 캡처한 스크린샷이 있으면 끌어다 놓으세요.",
+  "issueReporterOpenedToastPrefilled": "보고서가 미리 입력된 상태로 GitHub 이슈가 열렸습니다. 캡처한 스크린샷이 있으면 끌어다 놓으세요.",
   "@issueReporterOpenedToastPrefilled": {
     "description": "Toast shown after submission when the report was pre-filled into the GitHub new-issue URL."
   },

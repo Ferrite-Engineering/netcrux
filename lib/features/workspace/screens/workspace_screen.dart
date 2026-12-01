@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart' show cruxCxpRuntimeProvider;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_window_chrome/crux_window_chrome.dart'
+    show windowChromeLeftResizeEdge;
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -498,6 +500,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         provider: netcruxWorkspaceProvider,
         tabs: scope.tabContainerManager,
         panes: scope.paneContainerManager,
+        // Clears the left window-resize edge on Linux (8 px; 0 elsewhere), so
+        // the first tab is not under the resize grip, as in WaveCrux.
+        tabBarLeadingInset: windowChromeLeftResizeEdge,
         // Each tab's content sits on its own navigator, so a dialog that
         // reads the tab's state is pushed there (`ActiveTab.navigatorFor`)
         // under the tab's one scope instead of a second scope over its

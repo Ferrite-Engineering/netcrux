@@ -66,7 +66,7 @@
       }
     }
   },
-  "settingsShortcutConflictShadowed": "Won''t fire — shadowed by {winner}",
+  "settingsShortcutConflictShadowed": "Won''t fire: shadowed by {winner}",
   "@settingsShortcutConflictShadowed": {
     "description": "Conflict warning on a shadowed row whose shortcut will not fire; names the winning action",
     "placeholders": {
@@ -1135,11 +1135,11 @@
   "@viewerTabBarScrollTabsRightTooltip": {
     "description": "Tooltip on the chevron that scrolls the workspace tab strip toward its end."
   },
-  "emptyCanvasTitle": "Welcome to NetCrux",
+  "emptyCanvasTitle": "NetCrux",
   "@emptyCanvasTitle": {
     "description": "Headline rendered on the empty-canvas startup state when the workspace has zero tabs."
   },
-  "emptyCanvasSubtitle": "See your design.",
+  "emptyCanvasSubtitle": "Open a project, source files or a workspace to get started.",
   "@emptyCanvasSubtitle": {
     "description": "Subtitle rendered below the empty-canvas headline — the NetCrux tagline."
   },
@@ -1156,7 +1156,7 @@
       }
     }
   },
-  "emptyCanvasSuiteFooter": "A member of the EDACrux suite of products — edacrux.app",
+  "emptyCanvasSuiteFooter": "A member of the EDACrux suite of products: edacrux.app",
   "@emptyCanvasSuiteFooter": {
     "description": "Suite-membership line at the foot of the empty-canvas (welcome) screen. The whole line is a link to the EDACrux suite site. \"edacrux.app\" must appear verbatim — the widget splits the sentence around it to underline the domain — but a translation that drops it still renders and is still followable, just without an underlined segment. \"EDACrux\" is one word and is never translated."
   },
@@ -1204,7 +1204,7 @@
   "@workspaceResetWorkspaceTitle": {
     "description": "Button / menu label for clearing every tab in the workspace and returning to the empty-canvas state."
   },
-  "workspaceResetWorkspaceConfirm": "All open tabs will be closed. The auto-saved workspace will be replaced with an empty workspace. This cannot be undone.",
+  "workspaceResetWorkspaceConfirm": "All open tabs will be closed. The auto-saved workspace will be replaced with an empty workspace. This cannot be undone. Your project files stay on disk.",
   "@workspaceResetWorkspaceConfirm": {
     "description": "Confirmation prompt shown before Reset Workspace empties the workspace."
   },
@@ -1256,7 +1256,7 @@
   "@tierBadgeEnterpriseSemantic": {
     "description": "Accessibility / screen reader label expanding the abbreviated ENT tier badge."
   },
-  "editionMenuLine": "{edition} edition — {identity}",
+  "editionMenuLine": "{edition} edition: {identity}",
   "@editionMenuLine": {
     "description": "macOS application-menu line stating the edition in force and who it is licensed to. Shown disabled above About.",
     "placeholders": {
@@ -1270,7 +1270,7 @@
       }
     }
   },
-  "editionMenuLineOrganization": "{edition} edition — licensed by your organization",
+  "editionMenuLineOrganization": "{edition} edition: licensed by your organization",
   "@editionMenuLineOrganization": {
     "description": "macOS application-menu line when the licence names no individual — an Enterprise seat licensed from a policy file has no user email by construction.",
     "placeholders": {
@@ -1625,7 +1625,7 @@
   "@fsmBubbleDiagramTransitionsSection": {
     "description": "Section header above the list of FSM transitions in the open-core fallback bubble diagram view."
   },
-  "fsmBubbleDiagramHeader": "FSM: {registerName} — {stateCount} states, {transitionCount} transitions",
+  "fsmBubbleDiagramHeader": "FSM: {registerName} ({stateCount} states, {transitionCount} transitions)",
   "@fsmBubbleDiagramHeader": {
     "description": "Header line summarising the focused FSM in the open-core fallback bubble diagram view.",
     "placeholders": {
@@ -1898,11 +1898,11 @@
   "@resetDomainAnalysisPaneUnresetSectionHeader": {
     "description": "Section header for the list of registers that have no reset (power up X)."
   },
-  "resetDomainAnalysisPaneUnresetSubtitle": "register never reset — powers up X",
+  "resetDomainAnalysisPaneUnresetSubtitle": "register never reset: powers up X",
   "@resetDomainAnalysisPaneUnresetSubtitle": {
     "description": "Subtitle on an unreset-register finding row explaining why it is flagged."
   },
-  "resetDomainAnalysisPaneUnresetTooltip": "{registerName} has no reset driver — its value is undefined at power-up",
+  "resetDomainAnalysisPaneUnresetTooltip": "{registerName} has no reset driver: its value is undefined at power-up",
   "@resetDomainAnalysisPaneUnresetTooltip": {
     "description": "Tooltip on an unreset-register finding row.",
     "placeholders": {
@@ -2053,7 +2053,7 @@
       }
     }
   },
-  "activityHeatmapPaneNetLine": "{netPath} — {transitionCount} transitions, {dutyPercent}% duty",
+  "activityHeatmapPaneNetLine": "{netPath}: {transitionCount} transitions, {dutyPercent}% duty",
   "@activityHeatmapPaneNetLine": {
     "description": "Open-core fallback list line for a single net's activity record.",
     "placeholders": {
@@ -2087,15 +2087,6 @@
   "activityHeatmapLegendScale": "Nets ranked by transition count, least to most active",
   "@activityHeatmapLegendScale": {
     "description": "Accessible label of the switching-activity color scale bar."
-  },
-  "statusBarFile": "File: {fileName}",
-  "@statusBarFile": {
-    "description": "Status bar segment showing the primary source file of the loaded design (bare filename, no directory).",
-    "placeholders": {
-      "fileName": {
-        "type": "String"
-      }
-    }
   },
   "statusBarTopModule": "Top: {moduleName}",
   "@statusBarTopModule": {
@@ -2301,7 +2292,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "Counts and format names only — never file paths or file contents.",
+  "issueReporterCategorySessionDescription": "Counts and format names only, never file paths or file contents.",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },
@@ -2333,11 +2324,11 @@
   "@issueReporterCancelButton": {
     "description": "Label of the issue reporter's cancel action."
   },
-  "issueReporterOpenedToast": "GitHub issue opened — paste the report from your clipboard into the body, then drag in the screenshot.",
+  "issueReporterOpenedToast": "GitHub issue opened. Paste the report from your clipboard into the body, then drag in the screenshot.",
   "@issueReporterOpenedToast": {
     "description": "Toast shown after submission when the report did not fit in the GitHub URL and must be pasted from the clipboard."
   },
-  "issueReporterOpenedToastPrefilled": "GitHub issue opened with the report pre-filled — drag in the screenshot if one was captured.",
+  "issueReporterOpenedToastPrefilled": "GitHub issue opened with the report pre-filled. Drag in the screenshot if one was captured.",
   "@issueReporterOpenedToastPrefilled": {
     "description": "Toast shown after submission when the report was pre-filled into the GitHub new-issue URL."
   },
@@ -2780,7 +2771,7 @@
   "@statsSegmentLayout": {
     "description": "Statistics strip segment: ELK layout pass duration."
   },
-  "statsSegmentLayoutTooltip": "Duration of the most recent ELK layout pass — the slowest step in the pipeline after elaboration.",
+  "statsSegmentLayoutTooltip": "Duration of the most recent ELK layout pass: the slowest step in the pipeline after elaboration.",
   "@statsSegmentLayoutTooltip": {
     "description": "Tooltip for the layout-time segment."
   },
@@ -2860,7 +2851,7 @@
   "@diagnosticsMetricSampledFrames": {
     "description": "Metric label for how many frames the rolling window has observed."
   },
-  "diagnosticsPerTabNote": "Counts, not bytes — the Dart VM cannot report what an elaborated design costs in memory.",
+  "diagnosticsPerTabNote": "Counts, not bytes: the Dart VM cannot report what an elaborated design costs in memory.",
   "@diagnosticsPerTabNote": {
     "description": "Footnote under the per-tab table explaining why it reports element counts instead of a byte figure."
   },

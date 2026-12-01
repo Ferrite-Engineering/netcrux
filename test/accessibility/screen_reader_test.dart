@@ -350,7 +350,7 @@ void main() {
       expectFocusAnnounced(tester, named: 'Open Project…', context: 'Shift+F6');
       expect(
         describeFocus(tester).line,
-        '[Welcome to NetCrux grouping] Open Project… button',
+        '[NetCrux grouping] Open Project… button',
       );
       handle.dispose();
     },

@@ -8,8 +8,8 @@ import 'package:netcrux/core/license/netcrux_upgrade_dialog_strings.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 
 void main() {
-  group('NetcruxUpgradeDialogStrings', () {
-    Future<NetcruxUpgradeDialogStrings> buildAdapter(
+  group('NetCruxUpgradeDialogStrings', () {
+    Future<NetCruxUpgradeDialogStrings> buildAdapter(
       WidgetTester tester,
       Locale locale,
     ) async {
@@ -32,7 +32,7 @@ void main() {
           ),
         ),
       );
-      return NetcruxUpgradeDialogStrings(captured);
+      return NetCruxUpgradeDialogStrings(captured);
     }
 
     testWidgets('English maps to the upgradeDialog ARB vocabulary', (

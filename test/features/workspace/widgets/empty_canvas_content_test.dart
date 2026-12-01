@@ -268,7 +268,9 @@ void main() {
         locale: const Locale('zh', 'CN'),
         child: _newContent(),
       );
-      expect(find.text('欢迎使用 NetCrux'), findsOneWidget);
+      // The title is the bare product name in every locale; the instruction
+      // under it is what is translated.
+      expect(find.text('打开项目、源文件或工作区以开始使用。'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -278,7 +280,10 @@ void main() {
         locale: const Locale('ja'),
         child: _newContent(),
       );
-      expect(find.text('NetCrux へようこそ'), findsOneWidget);
+      expect(
+        find.text('プロジェクト、ソースファイル、またはワークスペースを開いて始めてください。'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -288,7 +293,7 @@ void main() {
         locale: const Locale('ko'),
         child: _newContent(),
       );
-      expect(find.text('NetCrux에 오신 것을 환영합니다'), findsOneWidget);
+      expect(find.text('프로젝트, 소스 파일 또는 워크스페이스를 열어 시작하세요.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

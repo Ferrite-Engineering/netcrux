@@ -1121,11 +1121,11 @@
   "@viewerTabBarScrollTabsRightTooltip": {
     "description": "Tooltip on the chevron that scrolls the workspace tab strip toward its end."
   },
-  "emptyCanvasTitle": "NetCrux へようこそ",
+  "emptyCanvasTitle": "NetCrux",
   "@emptyCanvasTitle": {
     "description": "Headline rendered on the empty-canvas startup state when the workspace has zero tabs."
   },
-  "emptyCanvasSubtitle": "設計を、ひと目で。",
+  "emptyCanvasSubtitle": "プロジェクト、ソースファイル、またはワークスペースを開いて始めてください。",
   "@emptyCanvasSubtitle": {
     "description": "Subtitle rendered below the empty-canvas headline — the NetCrux tagline."
   },
@@ -1142,7 +1142,7 @@
       }
     }
   },
-  "emptyCanvasSuiteFooter": "EDACrux 製品スイートの一員 — edacrux.app",
+  "emptyCanvasSuiteFooter": "EDACrux 製品スイートの一員：edacrux.app",
   "@emptyCanvasSuiteFooter": {
     "description": "Suite-membership line at the foot of the empty-canvas (welcome) screen. The whole line is a link to the EDACrux suite site. \"edacrux.app\" must appear verbatim — the widget splits the sentence around it to underline the domain — but a translation that drops it still renders and is still followable, just without an underlined segment. \"EDACrux\" is one word and is never translated."
   },
@@ -1190,7 +1190,7 @@
   "@workspaceResetWorkspaceTitle": {
     "description": "Button / menu label for clearing every tab in the workspace and returning to the empty-canvas state."
   },
-  "workspaceResetWorkspaceConfirm": "開いているすべてのタブが閉じられ、自動保存されたワークスペースは空のワークスペースに置き換えられます。この操作は元に戻せません。",
+  "workspaceResetWorkspaceConfirm": "開いているすべてのタブが閉じられ、自動保存されたワークスペースは空のワークスペースに置き換えられます。この操作は元に戻せません。プロジェクトファイルはディスク上に残ります。",
   "@workspaceResetWorkspaceConfirm": {
     "description": "Confirmation prompt shown before Reset Workspace empties the workspace."
   },
@@ -1236,8 +1236,8 @@
   "@tierBadgeEnterpriseSemantic": {
     "description": "Accessibility / screen reader label expanding the abbreviated ENT tier badge."
   },
-  "editionMenuLine": "{edition} エディション — {identity}",
-  "editionMenuLineOrganization": "{edition} エディション — 組織によるライセンス",
+  "editionMenuLine": "{edition} エディション：{identity}",
+  "editionMenuLineOrganization": "{edition} エディション：組織によるライセンス",
   "editionNameEducational": "教育",
   "editionNamePro": "Pro",
   "editionNameEnterprise": "Enterprise",
@@ -1532,7 +1532,7 @@
   "@fsmBubbleDiagramTransitionsSection": {
     "description": "Section header above the list of FSM transitions in the open-core fallback bubble diagram view."
   },
-  "fsmBubbleDiagramHeader": "FSM: {registerName} — 状態 {stateCount}、遷移 {transitionCount}",
+  "fsmBubbleDiagramHeader": "FSM: {registerName}（状態 {stateCount}、遷移 {transitionCount}）",
   "@fsmBubbleDiagramHeader": {
     "description": "Header line summarising the focused FSM in the open-core fallback bubble diagram view.",
     "placeholders": {
@@ -1802,8 +1802,8 @@
     }
   },
   "resetDomainAnalysisPaneUnresetSectionHeader": "リセットなしレジスタ",
-  "resetDomainAnalysisPaneUnresetSubtitle": "レジスタがリセットされません — 電源投入時に X",
-  "resetDomainAnalysisPaneUnresetTooltip": "{registerName} にはリセットドライバがありません — 電源投入時の値は不定です",
+  "resetDomainAnalysisPaneUnresetSubtitle": "レジスタがリセットされません：電源投入時に X",
+  "resetDomainAnalysisPaneUnresetTooltip": "{registerName} にはリセットドライバがありません：電源投入時の値は不定です",
   "resetCrossingKindData": "データがリセット境界を越える",
   "@resetCrossingKindData": {
     "description": "Label for reset crossing kind: data signal driven by a register reset by one domain is consumed by a register reset by a different domain."
@@ -1918,7 +1918,7 @@
       }
     }
   },
-  "activityHeatmapPaneNetLine": "{netPath} — {transitionCount} トランジション、デューティ {dutyPercent}%",
+  "activityHeatmapPaneNetLine": "{netPath}：{transitionCount} トランジション、デューティ {dutyPercent}%",
   "@activityHeatmapPaneNetLine": {
     "description": "Open-core fallback list line for a single net's activity record.",
     "placeholders": {
@@ -1952,15 +1952,6 @@
   "activityHeatmapLegendScale": "トランジション数で順位付けしたネット（活動が少ない順から多い順）",
   "@activityHeatmapLegendScale": {
     "description": "Accessible label of the switching-activity color scale bar."
-  },
-  "statusBarFile": "ファイル: {fileName}",
-  "@statusBarFile": {
-    "description": "Status bar segment showing the primary source file of the loaded design (bare filename, no directory).",
-    "placeholders": {
-      "fileName": {
-        "type": "String"
-      }
-    }
   },
   "statusBarTopModule": "トップ: {moduleName}",
   "@statusBarTopModule": {
@@ -2166,7 +2157,7 @@
   "@issueReporterCategorySession": {
     "description": "Title of the Session State category tile in the issue reporter."
   },
-  "issueReporterCategorySessionDescription": "件数と形式名のみ — ファイルパスやファイルの内容は含まれません。",
+  "issueReporterCategorySessionDescription": "件数と形式名のみで、ファイルパスやファイルの内容は含まれません。",
   "@issueReporterCategorySessionDescription": {
     "description": "Summary of what the Session State category contributes to the report."
   },
@@ -2198,11 +2189,11 @@
   "@issueReporterCancelButton": {
     "description": "Label of the issue reporter's cancel action."
   },
-  "issueReporterOpenedToast": "GitHub の Issue を開きました — クリップボードから本文に貼り付け、スクリーンショットをドラッグしてください。",
+  "issueReporterOpenedToast": "GitHub の Issue を開きました。クリップボードから本文に貼り付け、スクリーンショットをドラッグしてください。",
   "@issueReporterOpenedToast": {
     "description": "Toast shown after submission when the report did not fit in the GitHub URL and must be pasted from the clipboard."
   },
-  "issueReporterOpenedToastPrefilled": "レポートを事前入力した状態で GitHub の Issue を開きました — スクリーンショットがある場合はドラッグして添付してください。",
+  "issueReporterOpenedToastPrefilled": "レポートを事前入力した状態で GitHub の Issue を開きました。スクリーンショットがある場合はドラッグして添付してください。",
   "@issueReporterOpenedToastPrefilled": {
     "description": "Toast shown after submission when the report was pre-filled into the GitHub new-issue URL."
   },
@@ -2406,7 +2397,7 @@
   "statsSegmentJank": "ドロップ",
   "statsSegmentJankTooltip": "このセッションで 16.7 ms の予算を超えたフレーム数。平均 FPS はカクつきを隠しますが、この値は隠しません。",
   "statsSegmentLayout": "レイアウト",
-  "statsSegmentLayoutTooltip": "直近の ELK レイアウト処理の所要時間 — エラボレーションに次いでパイプラインで最も遅い工程です。",
+  "statsSegmentLayoutTooltip": "直近の ELK レイアウト処理の所要時間：エラボレーションに次いでパイプラインで最も遅い工程です。",
   "statsSegmentPaint": "描画",
   "statsSegmentPaintTooltip": "回路図キャンバスが直近のフレームを描画するのに要した時間。",
   "statsSegmentViewport": "ビューポート",

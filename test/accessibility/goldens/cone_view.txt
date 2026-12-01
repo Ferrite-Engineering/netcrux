@@ -3,7 +3,7 @@
 2. [Panel dock grouping] Diagnostics button
 3. Statistics button collapsed
 4. [Toolbar grouping] Open Project… (Ctrl+O) button
-5. Save Session As… (Ctrl+S) button
+5. Save Session As… (Ctrl+Shift+S) button
 6. Close Project (Ctrl+Shift+W) button
 7. Search… (Ctrl+F) button
 8. Cross-Probe Panel (Ctrl+Shift+X) button

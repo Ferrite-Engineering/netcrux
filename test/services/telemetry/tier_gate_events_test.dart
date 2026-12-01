@@ -223,7 +223,7 @@ void main() {
       // held. The shared opener shows one dialog however often it is asked;
       // the funnel has to count the same way, or a held chord reads as a
       // dozen users asking to upgrade. MUTATION: recording before
-      // `NetcruxUpgradeDialog.show` rather than in its `onOpened` makes this
+      // `NetCruxUpgradeDialog.show` rather than in its `onOpened` makes this
       // count every repeat.
       final (_, context) = await pumpDispatcher(
         tester,

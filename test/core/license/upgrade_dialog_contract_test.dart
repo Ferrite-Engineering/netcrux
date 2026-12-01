@@ -27,7 +27,7 @@ const String _feature = 'Zephyr Probe';
 const String _tier = 'Quux Tier';
 
 Future<CruxUpgradeDialogStrings> _strings(Locale locale) async =>
-    NetcruxUpgradeDialogStrings(await L10N.delegate.load(locale));
+    NetCruxUpgradeDialogStrings(await L10N.delegate.load(locale));
 
 void main() {
   group('upgrade dialog copy contract', () {

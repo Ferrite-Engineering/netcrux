@@ -52,7 +52,7 @@ class NetcruxRightDock extends ConsumerWidget {
     final entries = <CruxDockEntry>[
       CruxDockEntry(
         id: kRightDockTabInspector,
-        icon: Icons.info_outline,
+        icon: Icons.tune,
         label: l10n.dockTabInspector,
         builder: (_) => const InspectorPanel(),
       ),
@@ -261,7 +261,7 @@ List<CruxDockEntry> _movableEntries(
     if (xTraceVisible && placedHere(kRightDockTabXTrace))
       CruxDockEntry(
         id: kRightDockTabXTrace,
-        icon: Icons.linear_scale,
+        icon: Icons.timeline,
         label: l10n.xTracePanelTitle,
         movable: true,
         actions: [
@@ -404,7 +404,7 @@ class NetcruxDockRestoreBars extends ConsumerWidget {
               entries: [
                 CruxDockRestoreEntry(
                   id: kRightDockTabInspector,
-                  icon: Icons.info_outline,
+                  icon: Icons.tune,
                   label: l10n.dockTabInspector,
                   onRestore: () => ref
                       .read(rightDockTabProvider.notifier)

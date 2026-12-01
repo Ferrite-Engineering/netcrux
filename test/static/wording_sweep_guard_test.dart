@@ -49,7 +49,8 @@ void main() {
     expect(
       en['workspaceResetWorkspaceConfirm'],
       'All open tabs will be closed. The auto-saved workspace will be '
-      'replaced with an empty workspace. This cannot be undone.',
+      'replaced with an empty workspace. This cannot be undone. Your project '
+      'files stay on disk.',
     );
   });
 

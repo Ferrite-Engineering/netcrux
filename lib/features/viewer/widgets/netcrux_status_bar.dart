@@ -72,7 +72,8 @@ class NetcruxStatusBar extends ConsumerWidget {
     );
 
     final labels = <String>[
-      if (fileName != null) l10n.statusBarFile(fileName),
+      // The bare file name, as WaveCrux's and SimCrux's file segment reads.
+      ?fileName,
       if (topName != null && topName.isNotEmpty)
         l10n.statusBarTopModule(topName),
       if (cellCount != null) l10n.statusBarCellCount(cellCount),
