@@ -250,7 +250,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
       request.metadata,
       frame: true,
     );
-    // The failing signal of a formal property (Formal's "Show in NetCrux"):
+    // The failing signal of a formal property (Formal's "Open in NetCrux"):
     // selected, and its single-step fanin shown, free at every tier. The
     // multi-step cone is the Pro cone-of-influence the user widens to.
     if (result.honored &&
