@@ -51,7 +51,7 @@ feature as the [cone of influence](analysis.md).
 
 ### Receiving timing paths {#receive-timing}
 
-When you select a timing path in SimCrux's Flow Runs, NetCrux highlights the
+When you cross-probe a timing path from SimCrux's Flow Runs, NetCrux highlights the
 path's registers together, in the scope of the path's endpoint, and the Inspector
 shows **Timing path from SimCrux**: how the registers were mapped, the start and
 end registers, which of them sit in another scope or are not in this design, and
