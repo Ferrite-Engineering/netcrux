@@ -91,18 +91,29 @@ class DesignSearchService {
 
   /// Runs [query] against [model] under [mode]. Empty query → empty
   /// result list.
+  ///
+  /// With [pathNames], a glob is also tried on each element's hierarchical
+  /// name ([pathMatcherFor]), so a name the command line prints matches
+  /// when it is pasted back.
   List<SearchResult> search({
     required NetlistModel model,
     required String query,
     SearchMode mode = SearchMode.substring,
     int maxResults = defaultMaxResults,
+    bool pathNames = false,
   }) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const <SearchResult>[];
-    final matcher = _matcherFor(trimmed, mode);
-    if (matcher == null) return const <SearchResult>[];
     final root = HierarchyNode.rootOf(model);
     if (root == null) return const <SearchResult>[];
+    final bool Function(String, String)? matcher;
+    if (pathNames) {
+      matcher = pathMatcherFor(trimmed, mode, root.canonicalPath(model));
+    } else {
+      final leaf = _matcherFor(trimmed, mode);
+      matcher = leaf == null ? null : (name, _) => leaf(name);
+    }
+    if (matcher == null) return const <SearchResult>[];
 
     final results = <SearchResult>[];
     _collect(root, model, matcher, results, maxResults);
@@ -121,7 +132,7 @@ class DesignSearchService {
   void _collect(
     HierarchyNode root,
     NetlistModel model,
-    bool Function(String) matches,
+    bool Function(String name, String scope) matches,
     List<SearchResult> results,
     int maxResults,
   ) {
@@ -141,7 +152,7 @@ class DesignSearchService {
       // Cells (instances of either primitives or user modules).
       for (final cellName in module.cells.keys) {
         if (results.length >= maxResults) return;
-        if (!matches(cellName)) continue;
+        if (!matches(cellName, scope)) continue;
         // A black-box module (a cell-library primitive) is not a scope, so
         // its instances are cells, the same way the hierarchy walks them.
         final isInstance =
@@ -161,7 +172,7 @@ class DesignSearchService {
       // Named nets.
       for (final netName in module.nets.keys) {
         if (results.length >= maxResults) return;
-        if (!matches(netName)) continue;
+        if (!matches(netName, scope)) continue;
         results.add(
           SearchResult(
             kind: SearchResultKind.net,
@@ -247,6 +258,34 @@ class DesignSearchService {
           return null;
         }
     }
+  }
+
+  /// The name test of [search] with `pathNames`, for an element named
+  /// `name` in the scope whose dotted path is `scope`: [matcherFor]'s test
+  /// on the name; and, for a glob that holds a `.`, also on the hierarchical
+  /// name `<scope>.<name>` (rooted at the top, whose path is [rootPath], as
+  /// the command line prints it) and on that name written from just below
+  /// the top, the two forms a link's name takes. A glob without a `.` cannot
+  /// name a hierarchical path, so it tests the name alone, as before: `top*`
+  /// stays a test of names, not a match of everything under the top.
+  /// `null` where [matcherFor] is.
+  static bool Function(String name, String scope)? pathMatcherFor(
+    String query,
+    SearchMode mode,
+    String rootPath,
+  ) {
+    final leaf = matcherFor(query, mode);
+    if (leaf == null) return null;
+    if (mode != SearchMode.glob || !query.contains('.')) {
+      return (name, _) => leaf(name);
+    }
+    final below = '$rootPath.';
+    return (name, scope) {
+      if (leaf(name)) return true;
+      final path = '$scope.$name';
+      if (leaf(path)) return true;
+      return path.startsWith(below) && leaf(path.substring(below.length));
+    };
   }
 
   static RegExp _globToRegex(String glob) {

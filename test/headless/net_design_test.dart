@@ -16,6 +16,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/headless/net_design.dart';
 import 'package:netcrux/headless/netcrux_cli.dart';
+import 'package:netcrux/services/links/netcrux_link.dart';
+import 'package:netcrux/services/links/netcrux_link_placement.dart';
 import 'package:path/path.dart' as p;
 
 import 'support/fake_elaborator.dart';
@@ -201,12 +203,49 @@ void main() {
       );
     });
 
-    test('two sources are cited by the first and carry no link, since that '
-        'file alone does not elaborate', () async {
+    test("a single source's search hits carry links the app opens: each "
+        'parses, names the source and the element, and is placed', () async {
+      final source = write(
+        'top.v',
+        File(p.join(fixtures, 'top.v')).readAsStringSync(),
+      );
+      final yosys = FakeElaborator.writing(netlist);
+      final d = await doc(<String>['search', source, 'a'], yosys: yosys);
+      final model = (await NetDesignReader(
+        elaborator: yosys,
+      ).read(await resolveNetDesign(<String>[source]))).$1!.model;
+      final hits =
+          (d['body']! as Map<String, Object?>)['hits']! as List<Object?>;
+      var linked = 0;
+      for (final h in hits.cast<Map<String, Object?>>()) {
+        final location = h['location']! as Map<String, Object?>;
+        final link = location['link'] as String?;
+        if (link == null) continue;
+        linked++;
+        final read = (parseNetCruxLink(link) as NetCruxLinkParsed).link;
+        expect(read.file, source);
+        expect(location['file'], source);
+        expect(read.name, h['path']);
+        expect(
+          findNetCruxLinkElement(model, read.kind!, read.name!),
+          isNotNull,
+          reason: link,
+        );
+      }
+      // top.a, top.u_inc.$add..., top.u_inc.a and the two ports; top.spare
+      // drives nothing the schematic draws.
+      expect(linked, 5);
+    });
+
+    test('two sources carry no link, since one file alone does not '
+        'elaborate, and each location names the file declaring its '
+        'element, not the first one given', () async {
+      // `top.u_inc` is declared in top.v (its `src`, `top.v:8.7-8.38`), the
+      // second file given; `top.u_inc.y` in inc.v (`inc.v:1.45-1.46`).
       final d = await doc(<String>[
         'connections',
-        p.join(fixtures, 'top.v'),
         p.join(fixtures, 'inc.v'),
+        p.join(fixtures, 'top.v'),
         'top.u_inc',
       ], yosys: FakeElaborator.writing(netlist));
       expect(d['outcome'], 'completed');
@@ -215,6 +254,48 @@ void main() {
               as Map<String, Object?>;
       expect(location['file'], p.join(fixtures, 'top.v'));
       expect(location['link'], isNull);
+      final y = await doc(<String>[
+        'connections',
+        p.join(fixtures, 'top.v'),
+        p.join(fixtures, 'inc.v'),
+        'top.u_inc.y',
+      ], yosys: FakeElaborator.writing(netlist));
+      final body = y['body']! as Map<String, Object?>;
+      expect(body['path'], 'top.u_inc.y');
+      expect(
+        (body['location']! as Map<String, Object?>)['file'],
+        p.join(fixtures, 'inc.v'),
+      );
+    });
+
+    test('a location names the declaring file by its path, by the trailing '
+        'segments of a relative `src` when one design file ends with them, '
+        'or an absolute header; else the first file', () async {
+      final a = write(p.join('a', 'top.v'), 'module top; endmodule\n');
+      final b = write(p.join('b', 'top.v'), 'module top; endmodule\n');
+      final inc = write(p.join('a', 'inc.v'), 'module inc; endmodule\n');
+      final input = await resolveNetDesign(<String>[a, inc]);
+      expect(input.citation, a);
+      expect(input.citesDeclaringFile, isTrue);
+      expect(input.declaringFile(inc), inc);
+      expect(input.declaringFile('inc.v'), inc);
+      expect(input.declaringFile(p.join('a', 'inc.v')), inc);
+      expect(input.declaringFile(p.join('b', 'inc.v')), isNull);
+      expect(input.declaringFile(p.join('..', 'inc.v')), isNull);
+      final header = p.join(dir.path, 'defs.vh');
+      expect(input.declaringFile(header), header);
+      expect(input.declaringFile('defs.vh'), isNull);
+      // Two design files end with `top.v`: neither is chosen.
+      final both = await resolveNetDesign(<String>[a, b]);
+      expect(both.declaringFile('top.v'), isNull);
+      expect(both.declaringFile(b), b);
+      // A filelist or a netlist is cited by that file.
+      final f = write('d.f', '$a\n$inc\n');
+      expect((await resolveNetDesign(<String>[f])).citesDeclaringFile, isFalse);
+      expect(
+        (await resolveNetDesign(<String>[netlist])).citesDeclaringFile,
+        isFalse,
+      );
     });
 
     test('a single source given a top carries no link', () async {
@@ -371,16 +452,28 @@ void main() {
         'the fingerprint stays', () async {
       final header = write(p.join('inc', 'defs.vh'), '`define W 4\n');
       final source = write('top.v', '`include "defs.vh"\nmodule top;\n');
-      // Yosys names the header it read in the `src` of what it declares.
+      // Yosys names the header it read in the `src` of what it declares, as
+      // a JSON string: on Windows every `\` of the path is written `\\`.
+      // Unescaped, `C:\Users\...\netcrux_design_...` is not JSON (`\U`) or
+      // reads as another path (`\n`), and no design is held.
+      final quoted = jsonEncode(header);
+      final opening = quoted.substring(0, quoted.length - 1);
       final yosys = FakeElaborator.writing(
         write(
           'elaborated.json',
-          File(netlist).readAsStringSync().replaceAll('"inc.v:', '"$header:'),
+          File(
+            netlist,
+          ).readAsStringSync().replaceAll('"inc.v:', '$opening:'),
         ),
       );
       final reader = NetDesignReader(elaborator: yosys);
       final input = await resolveNetDesign(<String>[source]);
       final (first, _, _) = await reader.read(input);
+      // The header's path reaches the model as written on disk.
+      expect(
+        first!.model.modules['inc']!.attributes['src'],
+        '$header:1.1-4.10',
+      );
       final (again, _, _) = await reader.read(input);
       expect(yosys.requests, hasLength(1));
       expect(identical(first, again), isTrue);
@@ -389,7 +482,7 @@ void main() {
       final (edited, _, _) = await reader.read(input);
       expect(yosys.requests, hasLength(2));
       expect(identical(first, edited), isFalse);
-      expect(edited!.fingerprint!.value, first!.fingerprint!.value);
+      expect(edited!.fingerprint!.value, first.fingerprint!.value);
       // Held again, against the edited header.
       await reader.read(input);
       expect(yosys.requests, hasLength(2));

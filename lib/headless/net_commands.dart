@@ -269,7 +269,9 @@ class NetLocations {
   /// declared at [src]. It carries a link when the design's file can be
   /// opened by one and the app finds the element under that name
   /// ([findNetCruxLinkElement]), so no location carries a link that does
-  /// not open.
+  /// not open. A location with a link names the file the link opens; one
+  /// without names the source file declaring the element when the design is
+  /// source files ([NetDesign.fileDeclaring]).
   McpElementLocation element(
     McpElementKind kind,
     String path,
@@ -310,7 +312,7 @@ class NetLocations {
       }
     }
     return McpElementLocation(
-      file: design.file,
+      file: design.fileDeclaring(source),
       kind: kind,
       name: path,
       module: module,
@@ -538,6 +540,12 @@ class SearchCommand extends NetCommand {
     if (failed != null) return failed;
     final model = design!.model;
     final matches = DesignSearchService.matcherFor(query.trim(), mode)!;
+    // A name as the hits print it, pasted back as a glob, finds its element.
+    final matchesIn = DesignSearchService.pathMatcherFor(
+      query.trim(),
+      mode,
+      HierarchyNode.rootOf(model)?.canonicalPath(model) ?? '',
+    )!;
     final locations = NetLocations(design);
     final hits = <Map<String, Object?>>[];
     var total = 0;
@@ -553,6 +561,7 @@ class SearchCommand extends NetCommand {
         query: query,
         mode: mode,
         maxResults: kSearchCountCap,
+        pathNames: true,
       );
       capped = found.length >= kSearchCountCap;
       for (final r in found) {
@@ -599,8 +608,9 @@ class SearchCommand extends NetCommand {
       for (final scope in netScopes(model)) {
         final module = scope.resolve(model);
         if (module == null) continue;
+        final scopePath = scope.canonicalPath(model);
         for (final port in module.ports.values) {
-          if (!matches(port.name)) continue;
+          if (!matchesIn(port.name, scopePath)) continue;
           final path = netPath(model, scope, port.name);
           hit(
             () => _hit(

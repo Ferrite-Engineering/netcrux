@@ -91,6 +91,78 @@ void main() {
       expect(hits, hasLength(2));
     });
 
+    test('with pathNames, a glob holding a dot also matches the name as the '
+        'command line prints it, from the top or from just below it', () {
+      // A flattened netlist: the hierarchy lives in the names of the top's
+      // nets, which the command line prints as `top.u_core.u_fifo.mem_0`.
+      final model = _modelWith(
+        topCells: const <String, Cell>{},
+        topNets: const <String, Net>{
+          'u_core.u_fifo.mem_0': Net(
+            name: 'u_core.u_fifo.mem_0',
+            bits: [],
+            attributes: <String, String>{},
+          ),
+          'u_core.u_fifo.wr_ptr': Net(
+            name: 'u_core.u_fifo.wr_ptr',
+            bits: [],
+            attributes: <String, String>{},
+          ),
+        },
+      );
+      List<String> names(String query, {bool pathNames = true}) => <String>[
+        for (final hit in service.search(
+          model: model,
+          query: query,
+          mode: SearchMode.glob,
+          pathNames: pathNames,
+        ))
+          hit.name,
+      ];
+      for (final query in <String>[
+        'top.u_core.u_fifo.mem_*',
+        'u_core.u_fifo.mem_*',
+        'TOP.U_CORE.U_FIFO.MEM_0',
+        '*.mem_0',
+      ]) {
+        expect(names(query), <String>['u_core.u_fifo.mem_0'], reason: query);
+      }
+      // Without pathNames (the app's search dialog), the name alone.
+      expect(names('top.u_core.u_fifo.mem_*', pathNames: false), isEmpty);
+      expect(names('u_core.u_fifo.mem_*', pathNames: false), <String>[
+        'u_core.u_fifo.mem_0',
+      ]);
+      // A glob without a dot tests the name alone: `top*` names no net.
+      expect(names('top*'), isEmpty);
+      // Not a prefix match: the whole name, as before.
+      expect(names('top.u_core'), isEmpty);
+    });
+
+    test('pathMatcherFor, on a hierarchical name', () {
+      final m = DesignSearchService.pathMatcherFor(
+        'top.u_rx.u_fifo.mem_?',
+        SearchMode.glob,
+        'top',
+      )!;
+      expect(m('mem_0', 'top.u_rx.u_fifo'), isTrue);
+      expect(m('mem_0', 'top.u_rx'), isFalse);
+      final below = DesignSearchService.pathMatcherFor(
+        'u_rx.u_fifo.mem_?',
+        SearchMode.glob,
+        'top',
+      )!;
+      expect(below('mem_0', 'top.u_rx.u_fifo'), isTrue);
+      // The top's path is removed only as a whole first segment.
+      expect(below('mem_0', 'topx.u_rx.u_fifo'), isFalse);
+      // Substring mode is unchanged: the name alone.
+      final sub = DesignSearchService.pathMatcherFor(
+        'u_rx.u_fifo',
+        SearchMode.substring,
+        'top',
+      )!;
+      expect(sub('mem_0', 'top.u_rx.u_fifo'), isFalse);
+    });
+
     test('regex match', () {
       final model = _modelWith(
         topCells: const <String, Cell>{},

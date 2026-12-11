@@ -83,7 +83,10 @@ Start with `info` (the top module and the instance hierarchy), then `search`
 to find the full name of each cell, net, port or module you need. Names in
 `connections` are hierarchical, dot-separated and rooted at the top module
 (`top.u_core.alu_y`), as `search` returns them; a name written from just
-below the top (`u_core.alu_y`) is read the same way.
+below the top (`u_core.alu_y`) is read the same way. A `search` glob that
+holds a `.` matches the full name the same two ways, so a name `search`
+printed finds its element again; a glob without one, and a plain query,
+match the element's own name in its module (`alu_y`).
 
 ## The tools
 
@@ -184,8 +187,10 @@ a `top` (a link opens one file alone, and that file alone may not elaborate),
 the schematic does not draw the element (a net nothing is connected to), or the
 netlist marks no top module. Give a Yosys JSON netlist or a single source file
 when you want links. The location still names the file and the element, and `src` the
-source line. A module found by `search` is located at its declaration, a
-source location with no link.
+source line; for a design given as source files, `file` is the source that
+declares the element (`src`'s file), not the first file you passed. A design
+given as a filelist or a manifest is named by that file. A module found by
+`search` is located at its declaration, a source location with no link.
 
 Report what the document says. Every answer is the elaborated design's, as
 Yosys wrote it; NetCrux adds no interpretation of its own.

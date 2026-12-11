@@ -229,6 +229,42 @@ void main() {
     });
   });
 
+  test('search --glob finds a name as the hits print it, from the top or '
+      'from just below it', () async {
+    Future<List<String>> found(String glob) async {
+      final (_, out, _) = await run(<String>[
+        'search',
+        netlist,
+        glob,
+        '--glob',
+        '--json',
+      ]);
+      final body = json(out)['body']! as Map<String, Object?>;
+      return <String>[
+        for (final h
+            in (body['hits']! as List<Object?>).cast<Map<String, Object?>>())
+          '${h['kind']} ${h['path']}',
+      ];
+    }
+
+    // counter.json: u_inc (inc) has the nets a and y, both ports.
+    const both = <String>[
+      'net top.u_inc.a',
+      'net top.u_inc.y',
+      'port top.u_inc.a',
+      'port top.u_inc.y',
+    ];
+    expect(await found('top.u_inc.?'), both);
+    expect(await found('u_inc.?'), both);
+    // Each printed name, pasted back, finds its element.
+    for (final printed in both) {
+      final name = printed.split(' ').last;
+      expect(await found(name), contains(printed), reason: name);
+    }
+    // A glob without a dot matches names alone, as before: only the module.
+    expect(await found('top*'), <String>['module top']);
+  });
+
   test('search --kind outside the four is a usage_error', () async {
     final (_, out, _) = await run(<String>[
       'search',

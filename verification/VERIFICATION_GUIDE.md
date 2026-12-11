@@ -1250,10 +1250,12 @@ This section covers the project/session file formats, filelist import, VHDL (and
 - **Setup.** Build the binary: `tool/build_cli.sh <out>` (the executable is `<out>/bundle/bin/netcrux`). Yosys on `PATH` for the source cases.
 - **Steps and expected behavior.**
   1. `netcrux info spec/fixtures/counter.json --json`. Expected: `outcome` `completed`, top `top`, two modules, the instances `top` and `top.u_inc`; exit code 0.
-  2. `netcrux connections spec/fixtures/top.v spec/fixtures/inc.v top.n --json`. Expected: Yosys in `engines`; `top.u_inc` pin `y` drives the net and a flip-flop's `D` loads it; every location carries a `netcrux://` link to `top.v` and its `src` line.
-  3. Open one of those links with NetCrux installed (§5.9). Expected: the design opens with the net or cell selected.
-  4. `netcrux search spec/fixtures/design.f q --json`. Expected: every location names `design.f` and carries `link: null`.
-  5. `netcrux info spec/fixtures/missing.json --json`. Expected: `input_error`, exit code 65. With Yosys off `PATH`, step 2 gives `engine_error`, exit code 3.
+  2. `netcrux connections spec/fixtures/top.v spec/fixtures/inc.v top.n --json`. Expected: Yosys in `engines`; `top.u_inc` pin `y` drives the net and a flip-flop's `D` loads it; every location carries its `src` line and `link: null` (two sources do not elaborate alone, so no link can open them).
+  3. `netcrux search spec/fixtures/inc.v spec/fixtures/top.v a --json`. Expected: `top.a` names `top.v` and `top.u_inc.a` names `inc.v` in `file`, the source declaring each, though `inc.v` is given first.
+  4. `netcrux search spec/fixtures/counter.json a --json`, then the same on one Verilog file that elaborates alone, with no `--top`. Expected: each placed location carries a `netcrux://` link; open one with NetCrux installed (§5.9): the design opens with the net or cell selected.
+  5. `netcrux search spec/fixtures/counter.json 'top.u_inc.?' --glob --json`, then `'u_inc.?'`. Expected: both give the nets and the ports `top.u_inc.a` and `top.u_inc.y`; a path printed in the hits, given back as the glob, finds its element.
+  6. `netcrux search spec/fixtures/design.f q --json`. Expected: every location names `design.f` and carries `link: null`.
+  7. `netcrux info spec/fixtures/missing.json --json`. Expected: `input_error`, exit code 65. With Yosys off `PATH`, step 2 gives `engine_error`, exit code 3.
 - **Automation Assessment.**
 
   | Test | Coverage |
@@ -1261,10 +1263,11 @@ This section covers the project/session file formats, filelist import, VHDL (and
   | Every tool's golden for each outcome, both doors byte for byte, the schemas, every link parsed and placed | `[Coverage: UNIT]` (`test/headless/spec_goldens_test.dart`) |
   | No Yosys or netlist failure becomes an answer, with the permanent mutation proof | `[Coverage: UNIT]` (`test/headless/design_failure_test.dart`) |
   | Definitions, budget, instructions, confinement of every path a design names | `[Coverage: UNIT]` (`test/headless/mcp_server_test.dart`) |
-  | Design kinds, the Yosys request, the top module, the fingerprint, the two designs held | `[Coverage: UNIT]` (`test/headless/net_design_test.dart`) |
+  | Design kinds, the Yosys request, the top module, the fingerprint, the two designs held, the declaring file a location names, a single source's links parsed and placed | `[Coverage: UNIT]` (`test/headless/net_design_test.dart`) |
+  | A glob matches a printed name, rooted at the top or from just below it | `[Coverage: UNIT]` (`test/headless/netcrux_cli_test.dart`, `test/services/search/design_search_service_test.dart`) |
   | No Flutter and no model client in the binary's imports | `[Coverage: UNIT]` (`test/static/headless_cli_closure_test.dart`) |
   | The built binary over stdio, and the suite's protocol transcripts | `[Coverage: MANUAL]`: `test/headless/cli_binary_live_test.dart` with `CRUX_MCP_SERVER_BIN` set; Linux and Windows builds are unverified until CI builds the binary. |
-  | Steps 2 and 3 with a real Yosys and an installed app | `[Coverage: MANUAL]` |
+  | Steps 2 to 4 with a real Yosys and an installed app | `[Coverage: MANUAL]` |
 
 ## 6. Cross-Probing & CXP Protocol
 

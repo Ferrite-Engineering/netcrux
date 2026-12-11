@@ -146,6 +146,7 @@ class NetDesignInput {
     this.top,
     this.netlist,
     this.project,
+    this.citesDeclaringFile = false,
   });
 
   /// The top module asked for: `--top`, or the one a manifest declares;
@@ -157,8 +158,41 @@ class NetDesignInput {
   /// covers these.
   final List<String> files;
 
-  /// The file every location in the answer names.
+  /// The file every location in the answer names, unless
+  /// [citesDeclaringFile] names another for a location without a link.
   final String citation;
+
+  /// Whether a location without a link names the source file that declares
+  /// its element ([declaringFile]) rather than [citation]: true for a design
+  /// given as source files on the command line, where the first of them says
+  /// nothing about the element. A netlist, a filelist or a manifest is
+  /// cited by that file.
+  final bool citesDeclaringFile;
+
+  /// The file a location names for an element whose Yosys `src` attribute
+  /// names [srcFile]: the design file it is, matched as a path or, for a
+  /// relative `src`, by its trailing path segments when exactly one design
+  /// file ends with them; else [srcFile] itself when it is absolute (a header
+  /// a source includes); else null, and the location names [citation].
+  String? declaringFile(String srcFile) {
+    for (final file in files) {
+      if (p.equals(file, srcFile)) return file;
+    }
+    if (p.isAbsolute(srcFile)) return srcFile;
+    final tail = p.split(p.normalize(srcFile));
+    if (tail.contains('..')) return null;
+    final ending = files.where((file) {
+      final parts = p.split(p.normalize(file));
+      if (parts.length < tail.length) return false;
+      for (var i = 1; i <= tail.length; i++) {
+        if (!p.equals(parts[parts.length - i], tail[tail.length - i])) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+    return ending.length == 1 ? ending.single : null;
+  }
 
   /// Whether a NetCrux link can open [citation]: a design file a link may
   /// name. A manifest or a filelist names further files a link's
@@ -411,6 +445,7 @@ Future<NetDesignInput> _fromSources(
     files: List<String>.unmodifiable(sources),
     citation: citation,
     linked: opensAlone && isNetCruxLinkExtension(citation),
+    citesDeclaringFile: firstFilelist == null,
     top: top,
     project: NetcruxProject.create(
       sourceFiles: sources,
@@ -751,8 +786,16 @@ class NetDesign {
   /// Warnings every document about this design carries.
   final List<McpDiagnostic> warnings;
 
-  /// The file every location names.
+  /// The file every location with a link names: the one its link opens.
   String get file => input.citation;
+
+  /// The file a location without a link names for an element declared at
+  /// [src]: the declaring source file where the design is source files
+  /// ([NetDesignInput.citesDeclaringFile]), else [file].
+  String fileDeclaring(McpSourceLocation? src) {
+    if (src == null || !input.citesDeclaringFile) return file;
+    return input.declaringFile(src.file) ?? file;
+  }
 }
 
 /// Reads designs, holding the two most recently read for the life of the
