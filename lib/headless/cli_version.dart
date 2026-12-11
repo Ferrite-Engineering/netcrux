@@ -5,4 +5,4 @@
 /// number. A plain constant because the binary has no Flutter and so no
 /// `package_info_plus`; `test/headless/cli_version_test.dart` fails when it
 /// and the pubspec disagree.
-const String kNetCruxCliVersion = '2.0.0-beta.1';
+const String kNetCruxCliVersion = '2.0.0-beta.2';

@@ -8,4 +8,4 @@
 /// may not import `headless/` (ARCHITECTURE.md §6.2);
 /// `test/core/app_info/app_version_test.dart` fails when it and the pubspec
 /// disagree.
-const String kNetCruxAppVersion = '2.0.0-beta.1';
+const String kNetCruxAppVersion = '2.0.0-beta.2';
