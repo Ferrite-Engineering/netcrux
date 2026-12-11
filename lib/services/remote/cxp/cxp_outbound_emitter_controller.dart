@@ -30,6 +30,10 @@ import 'package:netcrux/services/remote/cxp/cxp_workspace_link.dart';
 ///   avoids churn from canvas background clicks.
 /// - Multi-select emits only the primary element. A future protocol
 ///   extension may broadcast the full list.
+/// - A selection applied for a peer (written through
+///   `SelectedElementNotifier.selectFromPeer` or `replaceFromPeer` by the
+///   inbound handler) is not re-broadcast: only the user's own selections go
+///   out.
 /// - Emission is gated on the shared runtime: with the server off, or the
 ///   "Broadcast selection" setting off, `broadcastCruxCxpSelection` sends
 ///   nothing.
@@ -56,6 +60,16 @@ class CxpOutboundEmitterController {
     if (kIsWeb) return;
     final element = next.primary;
     if (element is SelectedElementNone) return;
+    // A selection applied because a peer asked for it (an inbound
+    // `notify_selection`, including a timing path's registers, or a
+    // `request_highlight`) is not NetCrux's own and is not sent back out. Two
+    // apps that both echoed what they received kept a multi-register
+    // selection bouncing between them without end. The check is the write's
+    // origin mark, not a comparison with the last inbound value, so a user
+    // pick of the same element afterwards still goes out.
+    if (_container.read(selectedElementProvider.notifier).appliedFromPeer) {
+      return;
+    }
 
     final tree = _container.read(hierarchyTreeProvider);
     final resolved = resolveCxpSelection(

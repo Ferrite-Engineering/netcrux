@@ -377,7 +377,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     if (selection == null) {
       return (honored: false, reason: 'the property reads no signal here');
     }
-    tab.read(selectedElementProvider.notifier).replace(selection);
+    tab.read(selectedElementProvider.notifier).replaceFromPeer(selection);
     _whenScopeLaidOut(tab, (laidOut) {
       unawaited(
         cone.unionCone(laidOut, seeds).then((overlay) {
@@ -477,7 +477,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
       }
       _showScope(tab, shown);
       if (selection != null) {
-        tab.read(selectedElementProvider.notifier).replace(selection);
+        tab.read(selectedElementProvider.notifier).replaceFromPeer(selection);
         _revealElement(tab, selection.primary);
         _appliedPath = _AppliedTimingPath(
           tab: tab,
@@ -537,7 +537,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
       },
       primary: end.primary,
     );
-    tab.read(selectedElementProvider.notifier).replace(kept);
+    tab.read(selectedElementProvider.notifier).replaceFromPeer(kept);
     applied.selection = kept;
     _revealElement(tab, end.primary);
     _frameWhenReady(tab, only: end.elements);
@@ -822,7 +822,9 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
       // looking the name up in the current scope's module.
       final selection = _resolveNetSelection(tabContainer, local);
       if (selection != null) {
-        tabContainer.read(selectedElementProvider.notifier).replace(selection);
+        tabContainer
+            .read(selectedElementProvider.notifier)
+            .replaceFromPeer(selection);
         return (honored: true, reason: null);
       }
     } else {
@@ -834,7 +836,9 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
         // schematic graph: a scope held back for its size must not be walked
         // whole to answer whether one element is there.
         if (_selectionExists(tabContainer, element)) {
-          tabContainer.read(selectedElementProvider.notifier).select(element);
+          tabContainer
+              .read(selectedElementProvider.notifier)
+              .selectFromPeer(element);
           _revealElement(tabContainer, element);
           return (honored: true, reason: null);
         }
@@ -882,7 +886,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
       return (honored: false, reason: 'the element is not drawn in its scope');
     }
     _showScope(tab, scoped.scope);
-    tab.read(selectedElementProvider.notifier).replace(selection);
+    tab.read(selectedElementProvider.notifier).replaceFromPeer(selection);
     _revealElement(tab, selection.primary);
     return (honored: true, reason: null);
   }
@@ -910,7 +914,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     _showScope(tab, scoped.scope);
     tab
         .read(selectedElementProvider.notifier)
-        .select(SelectedElement.cell(cellId: scoped.leaf));
+        .selectFromPeer(SelectedElement.cell(cellId: scoped.leaf));
     tab.read(revealRequestProvider.notifier).request(scoped.leaf);
     return (honored: true, reason: null);
   }
@@ -1000,7 +1004,9 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     if (net != null) {
       final selection = wholeNetWireSelection(module, net);
       if (selection != null) {
-        tabContainer.read(selectedElementProvider.notifier).replace(selection);
+        tabContainer
+            .read(selectedElementProvider.notifier)
+            .replaceFromPeer(selection);
         return true;
       }
     }
@@ -1008,7 +1014,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     if (schematicDrawsBoundaryPort(module, leaf)) {
       tabContainer
           .read(selectedElementProvider.notifier)
-          .select(
+          .selectFromPeer(
             SelectedElement.boundaryPort(portId: 'port:$leaf', portName: leaf),
           );
       return true;
@@ -1017,7 +1023,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     if (schematicDrawsCell(module, leaf)) {
       tabContainer
           .read(selectedElementProvider.notifier)
-          .select(SelectedElement.cell(cellId: leaf));
+          .selectFromPeer(SelectedElement.cell(cellId: leaf));
       tabContainer.read(revealRequestProvider.notifier).request(leaf);
       return true;
     }
