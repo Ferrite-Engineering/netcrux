@@ -54,10 +54,7 @@ void main() {
     final main = _code(_read('linux/runner/main.cc'));
     final help = main.indexOf('NetCruxHelpRequested(');
     expect(help, isNonNegative, reason: 'main never checks for help');
-    for (final started in const [
-      'my_application_new(',
-      'g_application_run(',
-    ]) {
+    for (final started in const ['my_application_new(', 'g_application_run(']) {
       final at = main.indexOf(started);
       expect(at, isNonNegative, reason: 'main no longer calls $started');
       expect(help, lessThan(at), reason: 'help is checked after $started');
@@ -83,15 +80,24 @@ void main() {
     },
   );
 
+  test('the Windows runner keeps a redirected stdout for help (#92)', () {
+    // Under cmd, AttachConsole swaps a redirected stdout for the console, so
+    // `--help > file` and `--help | findstr` got nothing.
+    final main = _code(_read('windows/runner/main.cpp'));
+    final saved = main.indexOf(
+      'GetStdHandle(STD_OUTPUT_HANDLE)',
+      main.indexOf('wWinMain('),
+    );
+    final attach = main.indexOf('AttachConsole(ATTACH_PARENT_PROCESS)');
+    expect(saved, isNonNegative, reason: 'wWinMain never reads stdout');
+    expect(attach, isNonNegative, reason: 'wWinMain no longer attaches');
+    expect(saved, lessThan(attach), reason: 'stdout is read after attaching');
+    expect(main, contains('PrintHelp(initial_stdout)'));
+  });
+
   test('both runners can find the shared header', () {
-    expect(
-      _read('linux/runner/CMakeLists.txt'),
-      contains('native/cli_help'),
-    );
-    expect(
-      _read('windows/runner/CMakeLists.txt'),
-      contains('native/cli_help'),
-    );
+    expect(_read('linux/runner/CMakeLists.txt'), contains('native/cli_help'));
+    expect(_read('windows/runner/CMakeLists.txt'), contains('native/cli_help'));
   });
 
   test('bootstrap prints help before the single-instance claim or binding', () {

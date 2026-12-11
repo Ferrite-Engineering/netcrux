@@ -9,11 +9,24 @@
 #include "netcrux_cli_help.h"
 #include "utils.h"
 
-// Writes the `--help` text to standard output. A GUI-subsystem process gets no
-// standard handle when started from a console without redirection, so fall
-// back to the attached console itself.
-static int PrintHelp() {
-  HANDLE out = ::GetStdHandle(STD_OUTPUT_HANDLE);
+// True when `handle` is a file or a pipe the parent redirected us to.
+static bool IsRedirected(HANDLE handle) {
+  if (handle == nullptr || handle == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  const DWORD type = ::GetFileType(handle);
+  return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
+}
+
+// Writes the `--help` text to standard output. `redirected` is the standard
+// output handle as the process received it, read before AttachConsole: when
+// cmd is the parent, attaching to its console replaces a redirected handle
+// with the console, so `netcrux --help > help.txt` or `| findstr` would get
+// nothing (#92). A GUI-subsystem process gets no standard handle when started
+// from a console without redirection, so fall back to the attached console.
+static int PrintHelp(HANDLE redirected) {
+  HANDLE out = IsRedirected(redirected) ? redirected
+                                        : ::GetStdHandle(STD_OUTPUT_HANDLE);
   bool opened = false;
   if (out == nullptr || out == INVALID_HANDLE_VALUE) {
     out = ::CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr,
@@ -37,6 +50,9 @@ static int PrintHelp() {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Read before AttachConsole, which can replace a redirected handle (#92).
+  const HANDLE initial_stdout = ::GetStdHandle(STD_OUTPUT_HANDLE);
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -48,7 +64,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // check for embedders that do not use this runner.
   std::vector<std::string> arguments = GetCommandLineArguments();
   if (NetCruxHelpRequested(arguments)) {
-    return PrintHelp();
+    return PrintHelp(initial_stdout);
   }
 
   // Initialize COM, so that it is available for use in the library and/or
