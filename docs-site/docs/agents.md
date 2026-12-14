@@ -9,11 +9,19 @@ Every answer is also a command, with the same output.
 
 The server is started with `netcrux mcp --root <project directory>`. It speaks
 MCP over standard input and output, runs on your machine, writes nothing into
-your tree and makes no network call of its own. Every path a tool receives must
+your tree and opens no listening socket. Every path a tool receives must
 be inside `--root` (the working directory when omitted), and so must every file
 a `.crux-project` manifest or a `.f` filelist names; a path outside it, a
 symbolic link that leads outside it, or a network path is refused and never
 opened.
+
+Its only network traffic is a usage count: for each tool call, the tool's
+name, its outcome and how long it took, never an argument, a path or a name
+from your design. The count is sent only when usage sharing is on in the
+NetCrux desktop app on that machine
+(`Settings → Privacy → Send anonymous usage statistics`), and never when the
+`CI` environment variable is set. See
+[Updates, issues & privacy](user-guide/updates-and-feedback.md#usage-statistics).
 
 Every tool takes `design`: Verilog, SystemVerilog or VHDL sources and `.f`
 filelists, which NetCrux elaborates with the Yosys on `PATH`; or one Yosys JSON

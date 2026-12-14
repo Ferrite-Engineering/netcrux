@@ -115,8 +115,8 @@ esac
 | `--root <dir>` | Every path a tool receives must be inside this directory, and so must every file a `.crux-project` or `.f` filelist names. The default is the working directory. A path outside it, a symbolic link that leads outside it or a network path is refused and never opened. |
 | `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The three tools here read no license. |
 
-The server writes nothing into the directory and makes no network call of its own. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
+The server writes nothing into the directory and opens no listening socket. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
 
-The server counts tool calls as usage statistics only under the consent recorded by the desktop app on the same machine, and never when the `CI` environment variable is set. See [Updates, issues & privacy](../user-guide/updates-and-feedback.md).
+Its only network traffic is a usage count: for each tool call, the tool's name, its outcome and how long it took, never an argument, a path or a name from your design. The count is sent only when usage sharing is on in the NetCrux desktop app on that machine (`Settings → Privacy → Send anonymous usage statistics`), and never when the `CI` environment variable is set. See [Updates, issues & privacy](../user-guide/updates-and-feedback.md).
 
 For what to configure in a client, how an assistant should cite what it finds and how to read a document, see the NetCrux agent page in the EDACrux documentation.
