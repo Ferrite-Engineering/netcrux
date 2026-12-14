@@ -20,6 +20,7 @@ class FakeElaborator implements NetElaborator {
     this.result, {
     this.available = true,
     this.executablePath = kFakeYosysPath,
+    this._byTop = const <String?, YosysRunResult>{},
   });
 
   /// A Yosys that elaborates every design into the netlist in [jsonFile].
@@ -35,6 +36,23 @@ class FakeElaborator implements NetElaborator {
     executablePath: executablePath,
   );
 
+  /// A Yosys that elaborates a design into the Yosys JSON text [jsonByTop]
+  /// gives for the request's top module (the key `null` for a request with
+  /// none), as Yosys elaborates one file of several modules differently at
+  /// each top; a request at any other top fails as [FakeElaborator.failing].
+  factory FakeElaborator.writingByTop(Map<String?, String> jsonByTop) =>
+      FakeElaborator(
+        FakeElaborator.failing().result,
+        byTop: <String?, YosysRunResult>{
+          for (final entry in jsonByTop.entries)
+            entry.key: YosysRunSuccess(
+              rawJson: entry.value,
+              stdout: '',
+              stderr: '',
+            ),
+        },
+      );
+
   /// A Yosys that stops with exit code 1 and a syntax error.
   factory FakeElaborator.failing() => FakeElaborator(
     const YosysRunFailure(
@@ -47,8 +65,10 @@ class FakeElaborator implements NetElaborator {
     ),
   );
 
-  /// The run's answer.
+  /// The run's answer, unless [_byTop] has one for the request's top.
   final YosysRunResult result;
+
+  final Map<String?, YosysRunResult> _byTop;
 
   /// Whether the probe finds it.
   final bool available;
@@ -78,6 +98,6 @@ class FakeElaborator implements NetElaborator {
     Future<void>? cancelSignal,
   }) async {
     requests.add(request);
-    return result;
+    return _byTop[request.topModule] ?? result;
   }
 }

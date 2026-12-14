@@ -33,6 +33,11 @@ const McpProgram kNetCruxProgram = McpProgram(
 const String kNetDesignDescription =
     'Source files, one Yosys JSON netlist, or one .crux-project.';
 
+/// The description of every tool's `top` property: the default, so a caller
+/// with no other top in mind leaves it out.
+const String kNetTopDescription =
+    'The top module. Omit it to use the one the design marks or Yosys picks.';
+
 /// `search --limit`: the default.
 const int kSearchLimitDefault = 50;
 
@@ -138,6 +143,7 @@ const McpField kNetTopField = McpField(
   'top',
   kind: McpFieldKind.text,
   flag: '--top',
+  description: kNetTopDescription,
 );
 
 /// The check every tool runs before its command: the files a manifest or a

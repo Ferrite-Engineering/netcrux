@@ -189,10 +189,11 @@ answer; do not build them.
 
 `link` is `null` when NetCrux could not open it: the design was given as a
 filelist, a manifest, or two or more source files, or as one source file with
-a `top` (a link opens one file alone, and that file alone may not elaborate),
-the schematic does not draw the element (a net nothing is connected to), or the
+a `top` other than the one Yosys picks for that file by itself (a link opens
+one file alone and names no top, so it would show another design), the
+schematic does not draw the element (a net nothing is connected to), or the
 netlist marks no top module. Give a Yosys JSON netlist or a single source file
-when you want links. The location still names the file and the element, and `src` the
+when you want links, and leave out `top` unless you need another module. The location still names the file and the element, and `src` the
 source line; for a design given as source files, `file` is the source that
 declares the element (`src`'s file), not the first file you passed. A design
 given as a filelist or a manifest is named by that file. A module found by
