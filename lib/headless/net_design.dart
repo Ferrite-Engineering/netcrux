@@ -147,6 +147,7 @@ class NetDesignInput {
     this.netlist,
     this.project,
     this.citesDeclaringFile = false,
+    this.linkedAtItsOwnTop = false,
   });
 
   /// The top module asked for: `--top`, or the one a manifest declares;
@@ -198,6 +199,12 @@ class NetDesignInput {
   /// name. A manifest or a filelist names further files a link's
   /// confirmation never shows, so a location on one carries no link.
   final bool linked;
+
+  /// Whether [citation], one source file given a [top], carries a link once
+  /// [top] is shown to be the top that file elaborates to with no top given:
+  /// what a link opens, since a link names no top. Then the link reproduces
+  /// the elaboration the answer came from; with any other top it would not.
+  final bool linkedAtItsOwnTop;
 
   /// The Yosys JSON netlist to read, when the design is one.
   final String? netlist;
@@ -435,16 +442,19 @@ Future<NetDesignInput> _fromSources(
   }
   final citation = firstFilelist ?? sources.first;
   // A link opens its file alone in a new tab, where the app picks the top
-  // module itself. So only a design that one file elaborates by itself, with
-  // no top that could differ from that choice, earns a link.
-  final opensAlone =
+  // module itself. So only a design that one file elaborates by itself earns
+  // a link: with no top, or with the top that file elaborates to without one,
+  // which the reader checks once the design is read.
+  final oneFile =
       firstFilelist == null &&
       sources.length == 1 &&
-      (top == null || top.isEmpty);
+      isNetCruxLinkExtension(citation);
+  final hasTop = top != null && top.isNotEmpty;
   return NetDesignInput._(
     files: List<String>.unmodifiable(sources),
     citation: citation,
-    linked: opensAlone && isNetCruxLinkExtension(citation),
+    linked: oneFile && !hasTop,
+    linkedAtItsOwnTop: oneFile && hasTop,
     citesDeclaringFile: firstFilelist == null,
     top: top,
     project: NetcruxProject.create(
@@ -798,16 +808,34 @@ class NetDesign {
   }
 }
 
+/// Decides whether one source file given [top] carries links, from [autoTop],
+/// the top that file elaborates to with no top given (null when it does not).
+typedef NetLinksAtTop = bool Function(String top, String? autoTop);
+
+/// Whether one source file given [top] carries links: only when [autoTop],
+/// the top a link's elaboration of that file picks, is [top]. Then opening
+/// the link reproduces the elaboration the answer came from.
+bool netLinksAtTop(String top, String? autoTop) => autoTop == top;
+
 /// Reads designs, holding the two most recently read for the life of the
 /// process (an `mcp` server answers several calls about one design), keyed
 /// by the fingerprint and the top.
 class NetDesignReader {
   /// A reader running Yosys through [elaborator].
-  NetDesignReader({NetElaborator? elaborator, this.capacity = 2})
-    : elaborator = elaborator ?? SystemNetElaborator();
+  ///
+  /// [linksAtTop] decides whether one source file given a top carries links,
+  /// from that top and the one the file elaborates to without it; it is
+  /// replaceable for the mutation proof only.
+  NetDesignReader({
+    NetElaborator? elaborator,
+    this.capacity = 2,
+    @visibleForTesting this._linksAtTop = netLinksAtTop,
+  }) : elaborator = elaborator ?? SystemNetElaborator();
 
   /// Runs Yosys.
   final NetElaborator elaborator;
+
+  final NetLinksAtTop _linksAtTop;
 
   /// How many designs are held.
   final int capacity;
@@ -871,12 +899,21 @@ class NetDesignReader {
       engines = ran;
     }
     final NetlistModel rooted;
-    final bool linked;
+    bool linked;
     final List<McpDiagnostic> warnings;
     try {
       (rooted, linked, warnings) = _rootAt(model, input.top, input);
     } on NetDesignException catch (e) {
       throw NetDesignException(e.outcome, e.diagnostic, engines: engines);
+    }
+    final top = input.top;
+    final project = input.project;
+    if (input.linkedAtItsOwnTop &&
+        top != null &&
+        project != null &&
+        rooted.topModule?.name == top) {
+      // What a link opens: the same file, elaborated with no top.
+      linked = _linksAtTop(top, await _autoTop(project));
     }
     final design = NetDesign(
       model: rooted,
@@ -896,6 +933,19 @@ class NetDesignReader {
       }
     }
     return (design, null, design.engines);
+  }
+
+  /// The top [project]'s sources elaborate to with no top given, as the app
+  /// elaborates a file a link opens; null when they do not elaborate that
+  /// way. Neither held nor counted among the engines: it decides only whether
+  /// the answer's locations carry links.
+  Future<String?> _autoTop(NetcruxProject project) async {
+    try {
+      final (model, _, _) = await _elaborate(project.copyWith(topModule: ''));
+      return model?.topModule?.name;
+    } on Object {
+      return null;
+    }
   }
 
   Future<(NetlistModel?, McpEngine?, NetDesignProblem?)> _elaborate(

@@ -297,23 +297,207 @@ void main() {
         isFalse,
       );
     });
+  });
 
-    test('a single source given a top carries no link', () async {
-      final source = write(
-        'top.v',
-        File(p.join(fixtures, 'top.v')).readAsStringSync(),
-      );
-      final d = await doc(<String>[
-        'connections',
-        source,
-        'top.u_inc',
-        '--top',
-        'top',
-      ], yosys: FakeElaborator.writing(netlist));
-      final location =
-          (d['body']! as Map<String, Object?>)['location']!
+  group('a top given with one source file', () {
+    // A link names no top: the app elaborates the one file it opens with no
+    // top, as Yosys's `hierarchy -auto-top` picks it. So a link is kept only
+    // where that elaboration has the top the answer was read at.
+    //
+    // `pair.v` is top.v and inc.v in one file. With no top, Yosys picks
+    // `top`, the module nothing instantiates (counter.json, which marks
+    // `top`); at `--top inc` it keeps `inc` alone and marks it.
+    String incAlone() {
+      final json =
+          jsonDecode(File(netlist).readAsStringSync()) as Map<String, Object?>;
+      final inc =
+          (json['modules']! as Map<String, Object?>)['inc']!
               as Map<String, Object?>;
-      expect(location['link'], isNull);
+      return jsonEncode(<String, Object?>{
+        'modules': <String, Object?>{
+          'inc': <String, Object?>{
+            ...inc,
+            'attributes': <String, Object?>{
+              ...inc['attributes']! as Map<String, Object?>,
+              'top': '00000000000000000000000000000001',
+            },
+          },
+        },
+      });
+    }
+
+    String pair() => write(
+      'pair.v',
+      '${File(p.join(fixtures, 'top.v')).readAsStringSync()}'
+          '${File(p.join(fixtures, 'inc.v')).readAsStringSync()}',
+    );
+
+    Future<(Map<String, Object?>, List<String?>)> location(
+      List<String> argv,
+      FakeElaborator yosys,
+      NetLinksAtTop linksAtTop,
+    ) async {
+      final out = StringBuffer();
+      await NetCruxCli(
+        reader: NetDesignReader(elaborator: yosys, linksAtTop: linksAtTop),
+        telemetry: () => null,
+      ).run(<String>[...argv, '--json'], out: out, err: StringBuffer());
+      final d = jsonDecode(out.toString()) as Map<String, Object?>;
+      expect(d['outcome'], 'completed', reason: '$argv');
+      return (
+        (d['body']! as Map<String, Object?>)['location']!
+            as Map<String, Object?>,
+        <String?>[for (final r in yosys.requests) r.topModule],
+      );
+    }
+
+    /// Every case of the rule, each answer checked against what the rule
+    /// says; the problems found, empty when every case holds.
+    Future<List<String>> problems(NetLinksAtTop linksAtTop) async {
+      final found = <String>[];
+      final counter = File(netlist).readAsStringSync();
+      final source = pair();
+
+      // The top Yosys would pick anyway: linked, as with no top.
+      final (same, sameRuns) = await location(
+        <String>['connections', source, 'top.u_inc', '--top', 'top'],
+        FakeElaborator.writingByTop(<String?, String>{
+          'top': counter,
+          null: counter,
+        }),
+        linksAtTop,
+      );
+      final sameLink = netCruxLink(
+        source,
+        kind: McpElementKind.cell,
+        name: 'top.u_inc',
+      );
+      if (same['link'] != sameLink) {
+        found.add('same top: link ${same['link']}, not $sameLink');
+      }
+      if (same['file'] != source) found.add('same top: file ${same['file']}');
+      // The answer is the one at the top given; the run with none only
+      // decides the link.
+      if (sameRuns.join(',') != 'top,null') {
+        found.add('same top: Yosys ran at $sameRuns');
+      }
+
+      // Another top than the one Yosys picks: a link would open the design
+      // at `top`, not the `inc` this answer is about.
+      final (other, otherRuns) = await location(
+        <String>['connections', source, 'inc.y', '--top', 'inc'],
+        FakeElaborator.writingByTop(<String?, String>{
+          'inc': incAlone(),
+          null: counter,
+        }),
+        linksAtTop,
+      );
+      if (other['link'] != null) {
+        found.add('another top: link ${other['link']}');
+      }
+      if (otherRuns.join(',') != 'inc,null') {
+        found.add('another top: Yosys ran at $otherRuns');
+      }
+
+      // A filelist of that one file: no link, and nothing more run.
+      final f = write('pair.f', '$source\n');
+      final (listed, listedRuns) = await location(
+        <String>['connections', f, 'top.u_inc', '--top', 'top'],
+        FakeElaborator.writingByTop(<String?, String>{
+          'top': counter,
+          null: counter,
+        }),
+        linksAtTop,
+      );
+      if (listed['link'] != null) {
+        found.add('filelist: link ${listed['link']}');
+      }
+      if (listedRuns.join(',') != 'top') {
+        found.add('filelist: Yosys ran at $listedRuns');
+      }
+
+      // A Yosys JSON netlist at the top it marks: linked, Yosys not run.
+      final (json, jsonRuns) = await location(
+        <String>['connections', netlist, 'top.u_inc', '--top', 'top'],
+        FakeElaborator.failing(),
+        linksAtTop,
+      );
+      final jsonLink = netCruxLink(
+        netlist,
+        kind: McpElementKind.cell,
+        name: 'top.u_inc',
+      );
+      if (json['link'] != jsonLink) {
+        found.add('netlist: link ${json['link']}, not $jsonLink');
+      }
+      if (jsonRuns.isNotEmpty) found.add('netlist: Yosys ran at $jsonRuns');
+      return found;
+    }
+
+    test('linked only at the top the file elaborates to without one; a '
+        'filelist or a netlist as before', () async {
+      expect(await problems(netLinksAtTop), isEmpty);
+    });
+
+    test('a top Yosys cannot elaborate the file at without one gives no '
+        'link', () async {
+      // The run with no top fails: nothing shows what a link would open.
+      final source = pair();
+      final (loc, runs) = await location(
+        <String>['connections', source, 'top.u_inc', '--top', 'top'],
+        FakeElaborator.writingByTop(<String?, String>{
+          'top': File(netlist).readAsStringSync(),
+        }),
+        netLinksAtTop,
+      );
+      expect(loc['link'], isNull);
+      expect(runs, <String?>['top', null]);
+    });
+
+    test('the run with no top is not held: the next call is answered from '
+        'the design held, linked', () async {
+      final counter = File(netlist).readAsStringSync();
+      final yosys = FakeElaborator.writingByTop(<String?, String>{
+        'top': counter,
+        null: counter,
+      });
+      final cli = NetCruxCli(
+        reader: NetDesignReader(elaborator: yosys),
+        telemetry: () => null,
+      );
+      final source = pair();
+      final args = <String>[source, 'top.u_inc', '--top', 'top', '--json'];
+      await cli.document('connections', args);
+      final again = await cli.document('connections', args);
+      expect(yosys.requests.map((r) => r.topModule), <String?>['top', null]);
+      final body =
+          (jsonDecode(again.render()) as Map<String, Object?>)['body']!
+              as Map<String, Object?>;
+      expect(
+        (body['location']! as Map<String, Object?>)['link'],
+        netCruxLink(source, kind: McpElementKind.cell, name: 'top.u_inc'),
+      );
+    });
+
+    test('netLinksAtTop: the same top, and nothing else', () {
+      expect(netLinksAtTop('top', 'top'), isTrue);
+      expect(netLinksAtTop('inc', 'top'), isFalse);
+      expect(netLinksAtTop('top', null), isFalse);
+      expect(netLinksAtTop('Top', 'top'), isFalse);
+    });
+
+    test('mutation proof: a rule that links at any top is caught', () async {
+      final link = netCruxLink(pair(), kind: McpElementKind.net, name: 'inc.y');
+      expect(await problems((top, autoTop) => true), <String>[
+        'another top: link $link',
+      ]);
+    });
+
+    test('mutation proof: the rule before, no link at any top, is '
+        'caught', () async {
+      final found = await problems((top, autoTop) => false);
+      expect(found, hasLength(1));
+      expect(found.single, startsWith('same top: link null, not '));
     });
   });
 

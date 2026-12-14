@@ -35,7 +35,12 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
           'description':
               'Source files, one Yosys JSON netlist, or one .crux-project.',
         },
-        'top': <String, Object?>{'type': 'string'},
+        'top': <String, Object?>{
+          'type': 'string',
+          'description':
+              'The top module. Omit it to use the one the design marks or '
+              'Yosys picks.',
+        },
       },
       'required': <String>['design'],
     },
@@ -54,7 +59,12 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
           'description':
               'Source files, one Yosys JSON netlist, or one .crux-project.',
         },
-        'top': <String, Object?>{'type': 'string'},
+        'top': <String, Object?>{
+          'type': 'string',
+          'description':
+              'The top module. Omit it to use the one the design marks or '
+              'Yosys picks.',
+        },
         'query': <String, Object?>{'type': 'string'},
         'kind': <String, Object?>{
           'type': 'string',
@@ -84,7 +94,12 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
           'description':
               'Source files, one Yosys JSON netlist, or one .crux-project.',
         },
-        'top': <String, Object?>{'type': 'string'},
+        'top': <String, Object?>{
+          'type': 'string',
+          'description':
+              'The top module. Omit it to use the one the design marks or '
+              'Yosys picks.',
+        },
         'name': <String, Object?>{
           'type': 'string',
           'description': 'Hierarchical cell or net name.',
@@ -146,9 +161,11 @@ void main() {
       };
       // Measured; the suite's definition budget records these sizes.
       expect(sizes, <String, int>{
-        'info': 333,
-        'search': 547,
-        'connections': 480,
+        // Each 88 more since `top` has a description (#93): the 71
+        // characters of its text and the 17 of `,"description":""`.
+        'info': 421,
+        'search': 635,
+        'connections': 568,
       });
       expect(kNetCruxMcpInstructions.length, 515);
     });
