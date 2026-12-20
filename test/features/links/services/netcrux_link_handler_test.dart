@@ -202,18 +202,16 @@ Future<_Harness> _harness({
 /// folder for a moment after the container is disposed; the delete then fails
 /// with errno 32 until the handle closes.
 Future<void> _deleteWithRetry(Directory dir) async {
-  for (var attempt = 0;; attempt++) {
+  for (var attempt = 0; attempt < 10; attempt++) {
     try {
       dir.deleteSync(recursive: true);
       return;
     } on FileSystemException {
-      if (attempt >= 9 || !dir.existsSync()) {
-        if (!dir.existsSync()) return;
-        rethrow;
-      }
+      if (!dir.existsSync()) return;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
   }
+  dir.deleteSync(recursive: true);
 }
 
 String _link(String file, {String? cell, String? net}) {
