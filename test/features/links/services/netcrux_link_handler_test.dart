@@ -191,9 +191,29 @@ Future<_Harness> _harness({
     await Future<void>.delayed(const Duration(milliseconds: 30));
     tabs.dispose();
     root.dispose();
-    dir.deleteSync(recursive: true);
+    await _deleteWithRetry(dir);
   });
   return _Harness(root, tabs, dir, recording);
+}
+
+/// Deletes [dir], retrying while Windows reports a sharing violation.
+///
+/// A debounced workspace write can still hold a handle on a file in the
+/// folder for a moment after the container is disposed; the delete then fails
+/// with errno 32 until the handle closes.
+Future<void> _deleteWithRetry(Directory dir) async {
+  for (var attempt = 0;; attempt++) {
+    try {
+      dir.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (attempt >= 9 || !dir.existsSync()) {
+        if (!dir.existsSync()) return;
+        rethrow;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
 }
 
 String _link(String file, {String? cell, String? net}) {
