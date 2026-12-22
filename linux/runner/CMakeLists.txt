@@ -45,3 +45,7 @@ target_include_directories(${BINARY_NAME} PRIVATE
 # engine exists.
 target_include_directories(${BINARY_NAME} PRIVATE
   "${CMAKE_SOURCE_DIR}/../native/cli_help")
+# The version `netcrux --version` prints from main.cc. FLUTTER_VERSION is set
+# by the Flutter tool's generated_config.cmake (pubspec.yaml's version).
+target_compile_definitions(${BINARY_NAME} PRIVATE
+  "NETCRUX_BUILD_VERSION=\"${FLUTTER_VERSION}\"")

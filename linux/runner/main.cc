@@ -6,7 +6,7 @@
 #include "netcrux_cli_help.h"
 
 int main(int argc, char** argv) {
-  // `--help` is answered here, before GTK, the display check or the Flutter
+  // `--help` and `--version` are answered here, before GTK, the display check or the Flutter
   // engine exist, so it works with no display and logs nothing on stderr. The
   // Dart side keeps its own check for embedders that do not use this runner.
   std::vector<std::string> args;
@@ -16,6 +16,10 @@ int main(int argc, char** argv) {
   if (NetCruxHelpRequested(args)) {
     std::fputs(kNetCruxHelpText, stdout);
     std::fputc('\n', stdout);
+    return std::fflush(stdout) == 0 ? 0 : 1;
+  }
+  if (NetCruxVersionRequested(args)) {
+    std::fputs(NetCruxVersionLine(NETCRUX_BUILD_VERSION).c_str(), stdout);
     return std::fflush(stdout) == 0 ? 0 : 1;
   }
 

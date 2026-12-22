@@ -89,6 +89,7 @@ import 'package:netcrux/services/yosys/netlist_reader_provider.dart';
 import 'package:netcrux/services/yosys/yosys_executable_provider.dart';
 import 'package:netcrux/shared/widgets/workspace_managers_scope.dart';
 import 'package:netcrux/shared/widgets/yosys_process_reaper.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 /// Root-scope overrides that every host of [NetcruxApp] must install.
 ///
@@ -241,6 +242,20 @@ Future<void> bootstrap({
     // Returning is not enough: a desktop runner creates its window at launch
     // and keeps its event loop running after `main` returns, so the process
     // would never end. Flush the usage text, then exit.
+    await stdout.flush();
+    exitProcess(0);
+    return;
+  }
+
+  // `--version` is answered the same way. The desktop runners on Linux and
+  // Windows print it themselves before the engine starts, so this branch is
+  // the macOS answer and the fallback for any other embedder. The version is
+  // the running bundle's own (the Pro build's, under the Pro entry point).
+  if (argv.contains('--version')) {
+    WidgetsFlutterBinding.ensureInitialized();
+    final info = await PackageInfo.fromPlatform();
+    // ignore: avoid_print, intentional CLI version output
+    print(cliVersionLine(info.version));
     await stdout.flush();
     exitProcess(0);
     return;

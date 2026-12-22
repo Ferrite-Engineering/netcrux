@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-// `netcrux --help`, answered by the desktop runner before it creates a window
-// or starts the Flutter engine. The Dart side (`bootstrap` in lib/app.dart)
+// `netcrux --help` and `netcrux --version`, answered by the desktop runner
+// before it creates a window or starts the Flutter engine. The Dart side (`bootstrap` in lib/app.dart)
 // keeps its own `--help` branch as the fallback for an embedder that does not
 // use these runners.
 //
@@ -59,6 +59,7 @@ Options:
   --reset-eula        Testing aid. Forget this installation's license
                       agreement acceptance so the agreement is presented
                       again on this launch.
+  --version           Print the NetCrux version and exit.
   -h, --help          Show this help and exit.
 
 Bare positional arguments are auto-routed by name:
@@ -110,6 +111,35 @@ inline bool NetCruxHelpRequested(const std::vector<std::string>& args) {
     }
   }
   return help;
+}
+
+// True when the command line asks for the version and is not a link launch,
+// under the same rule as NetCruxHelpRequested. `--help` wins when both are
+// given, as in bootstrap.
+inline bool NetCruxVersionRequested(const std::vector<std::string>& args) {
+  bool version = false;
+  for (const std::string& arg : args) {
+    if (NetCruxArgIsLink(arg)) {
+      return false;
+    }
+    if (arg == "--version") {
+      version = true;
+    }
+  }
+  return version;
+}
+
+// The `--version` line: "netcrux " and [build_version] without its "+build"
+// suffix. [build_version] is the FLUTTER_VERSION the Flutter tool hands CMake
+// (pubspec.yaml's version, or --build-name/--build-number), the same version
+// package_info_plus reports to cliVersionLine() in lib/services/cli/cli_args.dart.
+inline std::string NetCruxVersionLine(const char* build_version) {
+  std::string version(build_version == nullptr ? "" : build_version);
+  const std::size_t plus = version.find('+');
+  if (plus != std::string::npos) {
+    version.resize(plus);
+  }
+  return "netcrux " + version + "\n";
 }
 
 #endif  // NETCRUX_CLI_HELP_H_

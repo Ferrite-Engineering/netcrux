@@ -20,10 +20,7 @@ library;
 /// ([noRestore]).
 class CliArgs {
   /// Creates a parsed flag set; defaults describe a normal launch.
-  const CliArgs({
-    this.reset = false,
-    this.noRestore = false,
-  });
+  const CliArgs({this.reset = false, this.noRestore = false});
 
   /// `--reset` flag — clear all persisted restore state (the auto-managed
   /// `workspace.json` and every per-tab session sidecar) before launching
@@ -70,6 +67,15 @@ CliArgs parseCliArgs(List<String> args) {
 List<String> stripLaunchFlags(List<String> args) => List<String>.unmodifiable(
   args.where((a) => a != '--reset' && a != '--no-restore'),
 );
+
+/// `netcrux --version`: the binary name and [version] without a build number,
+/// the shape every headless crux CLI prints. The desktop runners print the same
+/// line themselves (`NetCruxVersionLine` in
+/// `native/cli_help/netcrux_cli_help.h`), from the version the build was given.
+String cliVersionLine(String version) {
+  final plus = version.indexOf('+');
+  return 'netcrux ${plus < 0 ? version : version.substring(0, plus)}';
+}
 
 /// One-line `--help` blurb listing every supported CLI flag and bare
 /// positional argument. Surfaced by `netcrux --help` on stdout before the
@@ -118,6 +124,7 @@ Options:
   --reset-eula        Testing aid. Forget this installation's license
                       agreement acceptance so the agreement is presented
                       again on this launch.
+  --version           Print the NetCrux version and exit.
   -h, --help          Show this help and exit.
 
 Bare positional arguments are auto-routed by name:

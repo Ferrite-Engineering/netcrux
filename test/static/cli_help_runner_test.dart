@@ -115,4 +115,40 @@ void main() {
       expect(help, lessThan(at), reason: 'help is checked after $started');
     }
   });
+
+  test('both runners answer --version before anything starts', () {
+    final linux = _code(_read('linux/runner/main.cc'));
+    final windows = _code(_read('windows/runner/main.cpp'));
+    for (final (name, main, first) in [
+      ('linux', linux, 'my_application_new('),
+      ('windows', windows, 'CoInitializeEx('),
+    ]) {
+      final version = main.indexOf('NetCruxVersionRequested(');
+      expect(version, isNonNegative, reason: '$name never checks --version');
+      expect(
+        version,
+        lessThan(main.indexOf(first)),
+        reason: '$name checks --version after $first',
+      );
+    }
+    expect(windows, contains('PrintVersion(initial_stdout)'));
+    // Linux gets the version from CMake; Windows' runner already has it.
+    expect(
+      _read('linux/runner/CMakeLists.txt'),
+      contains(r'NETCRUX_BUILD_VERSION=\"${FLUTTER_VERSION}\"'),
+    );
+    expect(
+      _read('windows/runner/CMakeLists.txt'),
+      contains(r'FLUTTER_VERSION=\"${FLUTTER_VERSION}\"'),
+    );
+  });
+
+  test('the runners print the line cliVersionLine prints', () {
+    // NetCruxVersionLine strips "+build" and prefixes "netcrux "; so does
+    // cliVersionLine, for the same version string.
+    expect(cliVersionLine('2.0.0-rc.3+20'), 'netcrux 2.0.0-rc.3');
+    expect(cliVersionLine('1.2.0'), 'netcrux 1.2.0');
+    expect(header, contains('"netcrux " + version'));
+    expect(header, contains("version.find('+')"));
+  });
 }

@@ -18,13 +18,13 @@ static bool IsRedirected(HANDLE handle) {
   return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
 }
 
-// Writes the `--help` text to standard output. `redirected` is the standard
-// output handle as the process received it, read before AttachConsole: when
+// Writes [text] to standard output. `redirected` is the standard output
+// handle as the process received it, read before AttachConsole: when
 // cmd is the parent, attaching to its console replaces a redirected handle
 // with the console, so `netcrux --help > help.txt` or `| findstr` would get
 // nothing (#92). A GUI-subsystem process gets no standard handle when started
 // from a console without redirection, so fall back to the attached console.
-static int PrintHelp(HANDLE redirected) {
+static int PrintToStdout(HANDLE redirected, const std::string &text) {
   HANDLE out = IsRedirected(redirected) ? redirected
                                         : ::GetStdHandle(STD_OUTPUT_HANDLE);
   bool opened = false;
@@ -37,8 +37,6 @@ static int PrintHelp(HANDLE redirected) {
     // No console and no redirection: nowhere to print.
     return EXIT_SUCCESS;
   }
-  std::string text(kNetCruxHelpText);
-  text += "\n";
   DWORD written = 0;
   const BOOL ok = ::WriteFile(out, text.data(), static_cast<DWORD>(text.size()),
                               &written, nullptr);
@@ -46,6 +44,19 @@ static int PrintHelp(HANDLE redirected) {
     ::CloseHandle(out);
   }
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+// The `--help` text, through PrintToStdout.
+static int PrintHelp(HANDLE redirected) {
+  std::string text(kNetCruxHelpText);
+  text += "\n";
+  return PrintToStdout(redirected, text);
+}
+
+// The `--version` line, through PrintToStdout. FLUTTER_VERSION is the version
+// the Flutter tool hands CMake (runner/CMakeLists.txt).
+static int PrintVersion(HANDLE redirected) {
+  return PrintToStdout(redirected, NetCruxVersionLine(FLUTTER_VERSION));
 }
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -59,12 +70,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
-  // `--help` is answered before COM, the window or the Flutter engine exist,
-  // so nothing from the renderer reaches stderr. The Dart side keeps its own
-  // check for embedders that do not use this runner.
+  // `--help` and `--version` are answered before COM, the window or the
+  // Flutter engine exist, so nothing from the renderer reaches stderr. The
+  // Dart side keeps its own check for embedders that do not use this runner.
   std::vector<std::string> arguments = GetCommandLineArguments();
   if (NetCruxHelpRequested(arguments)) {
     return PrintHelp(initial_stdout);
+  }
+  if (NetCruxVersionRequested(arguments)) {
+    return PrintVersion(initial_stdout);
   }
 
   // Initialize COM, so that it is available for use in the library and/or
