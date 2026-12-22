@@ -23,6 +23,6 @@ void main() {
     addTearDown(container.dispose);
     expect(container.read(cruxCxpTransportAvailableProvider), isFalse);
     expect(await container.read(cruxCxpRuntimeProvider.future), isNull);
-    expect(container.exists(cruxCxpManifestDirectoryProvider), isFalse);
+    expect(container.read(cruxCxpManifestDirectoryProvider.exists), isFalse);
   });
 }
