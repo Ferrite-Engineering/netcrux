@@ -2369,6 +2369,8 @@
   "dockTabSlack": "スラック",
   "dockTabAnnotations": "注釈",
   "dockCollapseTooltip": "パネルを隠す",
+  "dockMaximizeTooltip": "パネルを最大化",
+  "dockRestoreTooltip": "パネルサイズを元に戻す",
   "accessibilityRightDockRegion": "詳細ドック",
   "accessibilityLeftDockRegion": "ブラウザードック",
   "accessibilityBottomDockRegion": "パネルドック",

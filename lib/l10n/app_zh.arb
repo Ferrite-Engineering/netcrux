@@ -2369,6 +2369,8 @@
   "dockTabSlack": "时序裕量",
   "dockTabAnnotations": "注释",
   "dockCollapseTooltip": "隐藏面板",
+  "dockMaximizeTooltip": "最大化面板",
+  "dockRestoreTooltip": "恢复面板大小",
   "accessibilityRightDockRegion": "详情停靠区",
   "accessibilityLeftDockRegion": "浏览器停靠区",
   "accessibilityBottomDockRegion": "面板停靠区",

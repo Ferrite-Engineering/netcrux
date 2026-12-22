@@ -15,6 +15,7 @@ import 'package:netcrux/features/project/providers/elaboration_diagnostics_provi
 import 'package:netcrux/features/remote/providers/cross_probe_visible_provider.dart';
 import 'package:netcrux/features/remote/widgets/cross_probe_panel.dart';
 import 'package:netcrux/features/viewer/providers/analysis_dock_provider.dart';
+import 'package:netcrux/features/viewer/providers/bottom_dock_maximized_provider.dart';
 import 'package:netcrux/features/viewer/providers/panel_layout_provider.dart';
 import 'package:netcrux/features/viewer/providers/right_dock_provider.dart';
 import 'package:netcrux/features/viewer/providers/x_trace_panel_visible_provider.dart';
@@ -196,10 +197,22 @@ class NetcruxBottomDock extends ConsumerWidget {
       onAutoReveal: ref.read(bottomDockTabProvider.notifier).reveal,
       dockId: kDockRegionBottom,
       onTabMovedIn: (id, _) => _moveTab(ref, id, kDockRegionBottom),
-      onCollapse: () => ref
-          .read(panelLayoutProvider.notifier)
-          .setDiagnosticsVisible(visible: false),
+      onCollapse: () {
+        ref.read(bottomDockMaximizedProvider.notifier).clear();
+        unawaited(
+          ref
+              .read(panelLayoutProvider.notifier)
+              .setDiagnosticsVisible(visible: false),
+        );
+      },
       collapseTooltip: l10n.dockCollapseTooltip,
+      // Maximize, as in WaveCrux's bottom dock: the dock takes the window's
+      // height down to the canvas floor, and restoring returns to the stored
+      // height.
+      onMaximize: ref.read(bottomDockMaximizedProvider.notifier).toggle,
+      isMaximized: ref.watch(bottomDockMaximizedProvider),
+      maximizeTooltip: l10n.dockMaximizeTooltip,
+      restoreTooltip: l10n.dockRestoreTooltip,
       semanticsLabel: l10n.accessibilityBottomDockRegion,
     );
   }

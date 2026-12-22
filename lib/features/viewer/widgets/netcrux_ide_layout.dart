@@ -7,6 +7,7 @@ import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/panel_layout_state.dart';
+import 'package:netcrux/features/viewer/providers/bottom_dock_maximized_provider.dart';
 import 'package:netcrux/features/viewer/providers/panel_layout_provider.dart';
 
 /// The NetCrux four-region IDE layout.
@@ -66,6 +67,8 @@ class NetcruxIdeLayout extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(panelLayoutProvider);
     final notifier = ref.read(panelLayoutProvider.notifier);
+    final maximized = ref.watch(bottomDockMaximizedProvider);
+    final maximizedNotifier = ref.read(bottomDockMaximizedProvider.notifier);
     // No analysis-dock special case anymore: the right region is a tabbed
     // dock (NetcruxRightDock), `inspectorVisible` is its one visibility
     // flag, and drag-to-collapse hides the region — a docked analysis stays
@@ -73,8 +76,11 @@ class NetcruxIdeLayout extends ConsumerWidget {
     // "drag closes the dock, not the inspector" guesswork dissolved with
     // the priority chain that needed it.
     return CruxIdeLayout(
-      layout: _NetcruxIdePanelLayout(state),
-      sink: _NetcruxIdePanelLayoutSink(notifier),
+      layout: _NetcruxIdePanelLayout(state, bottomMaximized: maximized),
+      sink: _NetcruxIdePanelLayoutSink(
+        notifier,
+        clearBottomMaximized: maximizedNotifier.clear,
+      ),
       // Floors for every region, matching WaveCrux's and SimCrux's. NetCrux
       // passed none, so any divider could be dragged clear across the window
       // and the region behind it had no way to say no — the diagnostics
@@ -97,9 +103,14 @@ class NetcruxIdeLayout extends ConsumerWidget {
 /// Read-side adapter: NetCrux's [PanelLayoutState] → [IdePanelLayout]
 /// (hierarchy→left, inspector→right, diagnostics→bottom; pixel sizes).
 class _NetcruxIdePanelLayout implements IdePanelLayout {
-  const _NetcruxIdePanelLayout(this._state);
+  const _NetcruxIdePanelLayout(this._state, {required this.bottomMaximized});
 
   final PanelLayoutState _state;
+
+  /// [bottomDockMaximizedProvider]: the bottom region asks for the whole
+  /// height and the layout's fit clamp caps it at the window minus the center
+  /// floor. The stored height is untouched, so restoring is clearing the flag.
+  final bool bottomMaximized;
 
   @override
   bool get leftVisible => _state.hierarchyTreeVisible;
@@ -121,7 +132,9 @@ class _NetcruxIdePanelLayout implements IdePanelLayout {
   bool get bottomVisible => _state.diagnosticsVisible;
 
   @override
-  PaneSize? get bottomSize => _state.diagnosticsHeight != null
+  PaneSize? get bottomSize => bottomMaximized
+      ? PaneSize.pixel(100000)
+      : _state.diagnosticsHeight != null
       ? PaneSize.pixel(_state.diagnosticsHeight!)
       : null;
 }
@@ -129,9 +142,16 @@ class _NetcruxIdePanelLayout implements IdePanelLayout {
 /// Write-side adapter: drag-to-collapse / drag-to-resize → the NetCrux
 /// [PanelLayoutNotifier], which persists via the settings codec.
 class _NetcruxIdePanelLayoutSink implements IdePanelLayoutSink {
-  const _NetcruxIdePanelLayoutSink(this._notifier);
+  const _NetcruxIdePanelLayoutSink(
+    this._notifier, {
+    required this.clearBottomMaximized,
+  });
 
   final PanelLayoutNotifier _notifier;
+
+  /// Restores a maximized bottom dock: a drag on its divider or a collapse is
+  /// the user choosing a real size again.
+  final void Function() clearBottomMaximized;
 
   @override
   void setLeftVisible({required bool visible}) =>
@@ -142,8 +162,10 @@ class _NetcruxIdePanelLayoutSink implements IdePanelLayoutSink {
       unawaited(_notifier.setInspectorVisible(visible: visible));
 
   @override
-  void setBottomVisible({required bool visible}) =>
-      unawaited(_notifier.setDiagnosticsVisible(visible: visible));
+  void setBottomVisible({required bool visible}) {
+    if (!visible) clearBottomMaximized();
+    unawaited(_notifier.setDiagnosticsVisible(visible: visible));
+  }
 
   @override
   void setLeftSize(double pixels) =>
@@ -154,6 +176,8 @@ class _NetcruxIdePanelLayoutSink implements IdePanelLayoutSink {
       unawaited(_notifier.setInspectorWidth(pixels));
 
   @override
-  void setBottomSize(double pixels) =>
-      unawaited(_notifier.setDiagnosticsHeight(pixels));
+  void setBottomSize(double pixels) {
+    clearBottomMaximized();
+    unawaited(_notifier.setDiagnosticsHeight(pixels));
+  }
 }
