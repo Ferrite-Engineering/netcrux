@@ -216,7 +216,7 @@
   "@actionZoomOut": {
     "description": "Command palette / menu label for zooming the schematic canvas out."
   },
-  "actionZoomFitAll": "Zoom to Fit",
+  "actionZoomFitAll": "Fit All",
   "@actionZoomFitAll": {
     "description": "Command palette / menu label for fitting the entire schematic in the viewport."
   },

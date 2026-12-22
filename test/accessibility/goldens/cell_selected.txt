@@ -12,7 +12,7 @@
 11. Open Netlist JSON… button
 12. Zoom In (Ctrl+=) button
 13. Zoom Out (Ctrl+−) button
-14. Zoom to Fit (Ctrl+0) button
+14. Fit All (Ctrl+0) button
 15. Zoom to Selection (Z) button
 16. Jump to Top (Ctrl+Home) button
 17. Pop Out of Scope (Ctrl+[) button

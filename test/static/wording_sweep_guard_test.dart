@@ -5,7 +5,8 @@
 // differently across the four products (D44, D51, D52). The Reset Workspace
 // confirmation uses the suite wording; "Cross-Probe Selection…" is hyphenated
 // and capitalised like the other Title Case cross-probe labels; "license" is
-// the spelling in every English string.
+// the spelling in every English string; fitting the whole view is "Fit All",
+// WaveCrux's label.
 
 import 'dart:convert';
 import 'dart:io';
@@ -52,6 +53,18 @@ void main() {
       'replaced with an empty workspace. This cannot be undone. Your project '
       'files stay on disk.',
     );
+  });
+
+  test('en: fitting the whole view reads "Fit All", as in WaveCrux', () {
+    expect(en['actionZoomFitAll'], 'Fit All');
+    final offenders = <String>[
+      for (final e in en.entries)
+        if (!e.key.startsWith('@') &&
+            e.value is String &&
+            (e.value as String).contains('Zoom to Fit'))
+          e.key,
+    ];
+    expect(offenders, isEmpty);
   });
 
   test('en: the About issue button reads as the Help menu item does', () {

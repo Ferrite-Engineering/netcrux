@@ -56,7 +56,7 @@ class ZoomToSelectionController {
   }
 
   /// The canvas' live on-screen size, read off the per-tab canvas render
-  /// object (the same key the PNG export and Zoom to Fit use). Null while
+  /// object (the same key the PNG export and Fit All use). Null while
   /// the canvas is not mounted or laid out.
   Size? _liveCanvasSize() {
     final box = _container

@@ -157,7 +157,7 @@ Map<NetcruxAction, ShortcutActivator> defaultBindings() {
 /// and most Nordic and European layouts `=` is Shift+0 and `+` has a key of
 /// its own. So Zoom In also answers to Cmd/Ctrl plus `+` (with or without
 /// Shift, which is how a US layout types it) and to Cmd/Ctrl plus numpad `+`,
-/// the way browsers and VS Code accept them. Zoom Out and Zoom to Fit take
+/// the way browsers and VS Code accept them. Zoom Out and Fit All take
 /// their numpad keys the same way.
 ///
 /// Aliases are not bindings: they are not persisted, not listed in

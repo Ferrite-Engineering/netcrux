@@ -174,7 +174,7 @@ class AnalysisSelectionProbe {
   /// false when no instance of the module is in the hierarchy.
   ///
   /// When the module is already the shown scope there is nothing to
-  /// navigate to, so the view is fitted to it the way Zoom to Fit does;
+  /// navigate to, so the view is fitted to it the way Fit All does;
   /// without that, choosing the module left the previous element selected
   /// and nothing visibly happened. A scope change fits on its own.
   bool enterModule(String moduleName) {
