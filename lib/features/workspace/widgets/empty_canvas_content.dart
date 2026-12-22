@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/features/workspace/providers/recent_lists.dart';
+import 'package:netcrux/features/workspace/widgets/empty_canvas_docs_hint.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/shared/widgets/glowing_app_icon.dart';
 import 'package:netcrux/shared/widgets/netcrux_suite_footer.dart';
@@ -134,7 +135,17 @@ class EmptyCanvasContent extends ConsumerWidget {
       // What the other three products do for someone who is here,
       // reading a schematic. Above the suite line, which is the quieter
       // version of the same statement.
-      peers: const NetCruxSuitePeers(),
+      peers: const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Where to read more, as on WaveCrux's welcome screen: after the
+          // actions, above what the other products do.
+          EmptyCanvasDocsHint(),
+          SizedBox(height: 24),
+          NetCruxSuitePeers(),
+        ],
+      ),
       footer: const NetCruxSuiteFooter(),
     );
   }

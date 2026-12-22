@@ -121,9 +121,14 @@ void main() {
 
     testWidgets('a row lands on that product\u2019s card', (tester) async {
       await _pump(tester, _desktopCanvas);
-      await tester.tap(
-        find.byKey(CruxSuitePeers.rowKeyFor(CruxSuiteProduct.simCrux)),
+      // The welcome screen scrolls; the docs hint above the peers can push
+      // the last row below the fold.
+      final row = find.byKey(
+        CruxSuitePeers.rowKeyFor(CruxSuiteProduct.simCrux),
       );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
       await tester.pumpAndSettle();
 
       // Same attributable path as the footer, plus a fragment the site's
