@@ -21,6 +21,7 @@ import 'package:netcrux/features/viewer/services/x_trace_controller.dart';
 import 'package:netcrux/features/viewer/widgets/x_trace_result_panel.dart';
 import 'package:netcrux/features/workspace/widgets/netcrux_docks.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/cxp_test_overrides.dart';
 
@@ -34,6 +35,13 @@ XTraceResult _chain() => const XTraceResult(
 );
 
 void main() {
+  // RightDockTabNotifier.reveal reads the panel layout, which loads the app
+  // settings through SharedPreferences. Without the in-memory store that load
+  // fails with a MissingPluginException, and under load the error can arrive
+  // after the test has completed and fail it: seen once in a sharded 3.50.1
+  // run, on the 'crossProbeShowingProvider' test.
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
   Widget harness(ProviderContainer container, {Locale? locale}) {
     return UncontrolledProviderScope(
       container: container,
