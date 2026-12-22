@@ -7,9 +7,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/help_urls.dart';
 import 'package:netcrux/core/theme/netcrux_theme_appearance_strings.dart';

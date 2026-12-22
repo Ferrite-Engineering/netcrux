@@ -12,10 +12,10 @@
 // command palette and shortcut dispatch run.
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -137,9 +137,9 @@ Future<_Host> _pumpHost(
           localizationsDelegates: const <LocalizationsDelegate<Object?>>[
             L10N.delegate,
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: _locales,
           home: Scaffold(

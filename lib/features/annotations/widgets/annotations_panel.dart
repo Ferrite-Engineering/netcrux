@@ -3,7 +3,7 @@
 
 import 'package:crux_annotations/crux_annotations.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation.dart';

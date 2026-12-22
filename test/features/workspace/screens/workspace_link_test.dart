@@ -4,8 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart' show kTelemetryConsentKey;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';

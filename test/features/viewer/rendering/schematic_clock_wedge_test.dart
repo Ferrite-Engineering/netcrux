@@ -5,7 +5,7 @@
 // wedge at each, where the layout put the pin, and none at the fixed place a
 // Yosys flip-flop has it. A cell drawn with a custom symbol gets none.
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';

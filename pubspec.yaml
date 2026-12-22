@@ -124,6 +124,11 @@ dependencies:
   # bootstrap(); it is inert off Linux and off AppImage.
   crux_linux_integration:
     path: ./crux-shared/packages/crux_linux_integration
+  # Flutter's in-SDK Material library, re-exported behind the one documented
+  # ignore of 3.50's deprecation, so every file imports Material from here and
+  # renders as before. The move to package:material_ui is a change there.
+  crux_material:
+    path: ./crux-shared/packages/crux_material
   # Cross-suite desktop menu bar: one declarative CruxMenuLayout rendered as
   # the native macOS PlatformMenuBar or the in-window VS Code-style menu bar on
   # Windows/Linux, with shared separator grouping, platform-idiomatic

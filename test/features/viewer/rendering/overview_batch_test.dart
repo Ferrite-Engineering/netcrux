@@ -3,7 +3,7 @@
 
 import 'dart:ui' show PointMode;
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/features/viewer/rendering/overview_batch.dart';

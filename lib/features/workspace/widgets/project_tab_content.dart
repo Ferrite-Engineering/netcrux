@@ -5,8 +5,8 @@ import 'dart:async';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart' show cruxCxpServerStatusProvider;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/providers/workspace_banner_widgets_provider.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';

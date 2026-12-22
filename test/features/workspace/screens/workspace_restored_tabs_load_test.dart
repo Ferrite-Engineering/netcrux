@@ -3,8 +3,8 @@
 
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/cli/cli_launch_intent.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';

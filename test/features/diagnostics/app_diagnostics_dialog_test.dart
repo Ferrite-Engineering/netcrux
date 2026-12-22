@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_issue_reporter/crux_issue_reporter.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_stats_strip/crux_stats_strip.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/features/diagnostics/providers/diagnostics_providers.dart';

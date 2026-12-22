@@ -6,7 +6,7 @@
 // design uses and every library that defines it; a selected instance of a
 // module of the design shows the area of the cells inside it.
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';

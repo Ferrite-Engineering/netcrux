@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:netcrux/core/theme/netcrux_colors.dart';
 
 /// Builders for the NetCrux themes: seed, canvas colours, and the choice of

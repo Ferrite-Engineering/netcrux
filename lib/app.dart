@@ -18,6 +18,8 @@ import 'package:crux_keybindings/crux_keybindings.dart'
     show installLinuxKeyEventRepair;
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_linux_integration/crux_linux_integration.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart'
     show CruxPolicyLockScope, kCruxPolicyLockNoteEn;
 import 'package:crux_single_instance/crux_single_instance.dart'
@@ -28,8 +30,6 @@ import 'package:crux_updates/crux_updates.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:netcrux/app_router.dart';
@@ -590,9 +590,9 @@ class NetcruxApp extends ConsumerWidget {
           themeMode: themeMode,
           localizationsDelegates: [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
             ...extraDelegates,
           ],
           supportedLocales: L10N.supportedLocales,

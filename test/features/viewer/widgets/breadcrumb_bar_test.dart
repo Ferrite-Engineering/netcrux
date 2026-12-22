@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
@@ -15,6 +15,7 @@ import 'package:netcrux/domain/models/netlist/port_direction.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/viewer/widgets/breadcrumb_bar.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+
 import '../../../helpers/telemetry_test_overrides.dart';
 
 Cell _emptyCell(String name, String type) {
@@ -79,9 +80,9 @@ Future<void> _pump(
         locale: locale ?? const Locale('en'),
         localizationsDelegates: const [
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: const Scaffold(body: BreadcrumbBar()),

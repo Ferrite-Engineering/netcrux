@@ -5,9 +5,9 @@ import 'package:crux_annotations/crux_annotations_core.dart'
     show CruxCalloutPlacement;
 import 'package:crux_dock/crux_dock.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart' show announceCrux;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart' show CruxFormRow;
 import 'package:crux_telemetry/crux_telemetry.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';

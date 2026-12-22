@@ -5,7 +5,7 @@
 // libraries, and says "partial" when some cell under it has no area; a design
 // without cell libraries shows no area at all.
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';

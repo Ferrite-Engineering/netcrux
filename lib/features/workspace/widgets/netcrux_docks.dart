@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:crux_dock/crux_dock.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/analysis/analysis_panel_kind.dart';
 import 'package:netcrux/features/diagnostics/widgets/tab_diagnostics_drawer.dart';

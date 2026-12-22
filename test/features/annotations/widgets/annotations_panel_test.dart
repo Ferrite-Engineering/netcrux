@@ -1,8 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/annotation.dart';
@@ -37,9 +37,9 @@ Widget _wrap(Widget child, Locale locale) {
       localizationsDelegates: const [
         L10N.delegate,
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
       ],
       supportedLocales: const [
         Locale('en'),
@@ -81,9 +81,9 @@ void main() {
             localizationsDelegates: const [
               L10N.delegate,
               L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
+              cruxMaterialLocalizationsDelegate,
               GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
             ],
             supportedLocales: const [Locale('en')],
             home: Consumer(
@@ -142,9 +142,9 @@ void main() {
               localizationsDelegates: const [
                 L10N.delegate,
                 L10N.delegate,
-                GlobalMaterialLocalizations.delegate,
+                cruxMaterialLocalizationsDelegate,
                 GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
+                cruxCupertinoLocalizationsDelegate,
               ],
               supportedLocales: const [Locale('en')],
               home: Consumer(

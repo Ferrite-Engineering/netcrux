@@ -9,7 +9,7 @@
 // `canvasFitTargetProvider` — the seam the chrome-level dispatcher reads.
 // This test pins both halves: the published target carries the measured
 // canvas size + bounds, and fitting with it frames them (not the identity).
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
