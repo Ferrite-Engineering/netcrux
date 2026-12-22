@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_io/crux_io.dart';
@@ -17,7 +18,7 @@ class EditorOpenResult {
 
   /// Successful invocation — the configured editor was launched (no
   /// guarantee the editor actually opened, but the shell-out returned
-  /// without error).
+  /// without error, or was still running at [kEditorLaunchDeadline]).
   static const EditorOpenResult ok = EditorOpenResult(honored: true);
 
   /// True when the configured editor was launched successfully.
@@ -56,11 +57,17 @@ class EditorOpenResult {
 ///     choice, never a peer's.
 class EditorOpenService {
   /// Creates a service. [processRunner] is overridable for tests so the
-  /// service can be exercised without forking real subprocesses.
-  EditorOpenService({ProcessRunner? processRunner})
-    : _runner = processRunner ?? resolvingProcessRunner(Process.run);
+  /// service can be exercised without forking real subprocesses;
+  /// [launchDeadline] is how long the editor command is waited for.
+  EditorOpenService({
+    ProcessRunner? processRunner,
+    this.launchDeadline = kEditorLaunchDeadline,
+  }) : _runner = processRunner ?? resolvingProcessRunner(Process.run);
 
   final ProcessRunner _runner;
+
+  /// How long the editor command is waited for before the peer is answered.
+  final Duration launchDeadline;
 
   /// Launches the configured editor for [filePath]:[line]:[column].
   ///
@@ -131,12 +138,18 @@ class EditorOpenService {
     final executable = substituted.first;
     final args = substituted.skip(1).toList(growable: false);
     try {
-      final result = await _runner(executable, args);
+      final result = await _runner(executable, args).timeout(launchDeadline);
       if (result.exitCode == 0) return EditorOpenResult.ok;
       return EditorOpenResult(
         honored: false,
         reason: 'Editor exited with code ${result.exitCode}.',
       );
+    } on TimeoutException {
+      // Still running at the deadline: the launch succeeded (a failed one
+      // throws at once) and the editor is waiting for its file to close, as
+      // `code --wait` or `subl -w` do. It stays open; the peer is answered now
+      // rather than when the user closes the file.
+      return EditorOpenResult.ok;
     } on ProcessException {
       // The exception names the executable and every argument, the file path
       // among them, so a fixed phrase goes on the wire.
@@ -147,6 +160,12 @@ class EditorOpenService {
     }
   }
 }
+
+/// How long [EditorOpenService] waits for the editor command to return before
+/// it answers the peer. Most editor commands hand the file to a running editor
+/// and return at once; one that is still running at the deadline is an editor
+/// that waits for the file to close, and the request counts as honored.
+const Duration kEditorLaunchDeadline = Duration(seconds: 10);
 
 /// The substitution tokens [`EditorOpenService`] replaces. Matched against
 /// the first command token so none of them can choose the executable.
