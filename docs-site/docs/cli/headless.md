@@ -44,6 +44,8 @@ The command line does not read everything the app does. These are refused with a
 
 `netcrux search <design>... <query>` finds cells, nets, ports and modules whose name contains the query, ignoring case. Each hit carries its path, module, type (a cell's type, a port's direction), width and location. The query is always the last argument.
 
+Without `--json`, each hit is one line: its kind, path, type and width, then, for a hit declared at a source line, two spaces and `<file>:<line>` (for example `net  uart_tx.tx_start  [1]  t.v:2`). The file is relative to the current directory when it lies under it, and absolute otherwise. A hit with no source line has no suffix. The `--json` document is unchanged.
+
 | Flag | Effect |
 | --- | --- |
 | `--kind <kind>` | Only this kind of element: `cell`, `net`, `port` or `module`. Any other value is a usage error. |
