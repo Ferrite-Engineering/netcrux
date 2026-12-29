@@ -350,6 +350,114 @@ jobs:
           PY
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # The built command line, spoken to over stdio. The `reference-live` test
+  # declares no test unless CRUX_MCP_SERVER_BIN names a binary, so the Test job
+  # never exercises the compiled `netcrux`; this job builds it and sets the
+  # variable. Linux only: the frequent push trigger runs the Linux slice, and
+  # the macOS and Windows binaries stay unverified until they have a job.
+  # No Yosys: the test reads the JSON fixture netlist, so nothing elaborates HDL.
+  # ─────────────────────────────────────────────────────────────────────────────
+  cli-binary:
+    name: Test / CLI binary (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_PAT || github.token }}
+
+      - name: Install Flutter (pinned)
+        id: flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      - name: Cache pub dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # `.dart_tool/build` is deliberately NOT cached; see the analyze job.
+          path: |
+            ${{ steps.flutter.outputs.pub-cache-path }}
+            .dart_tool/
+            !.dart_tool/build
+          key: pub-ubuntu-latest-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-ubuntu-latest-
+
+      # See the analyze job: the restored cache carries the asset graph.
+      - name: Drop the restored build_runner asset graph
+        shell: bash
+        run: rm -rf .dart_tool/build
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Riverpod codegen
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate l10n
+        run: flutter gen-l10n
+
+      # `dart build cli` plus its own smoke test (--version, --help, info on
+      # the fixture netlist).
+      - name: Build the command line
+        run: bash tool/build_cli.sh build/cli
+
+      - name: MCP binary tests against the built binary
+        env:
+          CRUX_MCP_SERVER_BIN: ${{ github.workspace }}/build/cli/bundle/bin/netcrux
+        run: flutter test test/headless/cli_binary_live_test.dart --file-reporter json:build/cli-live.json
+
+      # With the variable unset the test file declares nothing and the run is
+      # green with zero tests, which is how this gate went unnoticed before.
+      # Same parser as 'Test count did not shrink': the JSON report, never the
+      # console. One test must run and none may skip.
+      - name: CLI binary tests ran
+        env:
+          TEST_REPORT: build/cli-live.json
+          MIN_TESTS: '1'
+          MAX_SKIPPED: '0'
+        run: |
+          python3 - "$TEST_REPORT" <<'PY'
+          import json, os, sys
+          floor, ceiling = int(os.environ["MIN_TESTS"]), int(os.environ["MAX_SKIPPED"])
+          names, reasons, skipped, ran, done = {}, {}, [], 0, None
+          try:
+              lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          except OSError as err:
+              sys.exit(f"::error::no JSON test report at {sys.argv[1]} ({err})")
+          for line in lines:
+              if not line.startswith("{"):
+                  continue
+              e = json.loads(line)
+              kind = e.get("type")
+              if kind == "testStart":
+                  t = e["test"]
+                  names[t["id"]] = t["name"]
+                  reasons[t["id"]] = t.get("metadata", {}).get("skipReason") or ""
+              elif kind == "print" and e.get("messageType") == "skip":
+                  reasons[e["testID"]] = e["message"]
+              elif kind == "testDone" and not e["hidden"]:
+                  if e["skipped"]:
+                      skipped.append(e["testID"])
+                  else:
+                      ran += 1
+              elif kind == "done":
+                  done = e
+          print(f"{ran} tests ran (floor {floor}), {len(skipped)} skipped (ceiling {ceiling})")
+          for tid in skipped:
+              print(f"  skipped: {names.get(tid, tid)} -- {reasons.get(tid, '')}")
+          if done is None:
+              sys.exit("::error::the JSON report has no 'done' event; the run did not finish")
+          if ran < floor:
+              sys.exit(f"::error::{ran} tests ran, below the floor of {floor}. CRUX_MCP_SERVER_BIN unset or the test file lost declares no test.")
+          if len(skipped) > ceiling:
+              sys.exit(f"::error::{len(skipped)} tests skipped, above the ceiling of {ceiling}.")
+          PY
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Release builds — informational; surfaces build breakage early.
   # Artifacts retained for 7 days for manual smoke-testing.
   # ─────────────────────────────────────────────────────────────────────────────

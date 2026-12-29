@@ -7,8 +7,10 @@
 //
 // `CRUX_MCP_SERVER_BIN` names the binary `tool/build_cli.sh` built
 // (`<out>/bundle/bin/netcrux`); the same variable points `crux_mcp`'s
-// conformance transcripts at it. Unset, which is every CI run of this suite,
-// no test is declared rather than a skipped one: CI holds a ceiling on skips.
+// conformance transcripts at it. Unset, which is every run of the main Test
+// job, no test is declared rather than a skipped one: CI holds a ceiling on
+// skips. The CI job "Test / CLI binary (Linux)" builds the binary and sets
+// the variable, and fails when fewer than one test runs.
 
 @TestOn('vm')
 @Tags(<String>['reference-live'])

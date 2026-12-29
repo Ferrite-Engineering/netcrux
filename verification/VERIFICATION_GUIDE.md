@@ -1290,7 +1290,7 @@ This section covers the project/session file formats, filelist import, VHDL (and
   | Design kinds, the Yosys request, the top module, the fingerprint, the two designs held, the declaring file a location names, a single source's links parsed and placed, a top given with one source file linked only when it is the one Yosys picks, with the permanent mutation proof | `[Coverage: UNIT]` (`test/headless/net_design_test.dart`) |
   | A glob matches a printed name, rooted at the top or from just below it | `[Coverage: UNIT]` (`test/headless/netcrux_cli_test.dart`, `test/services/search/design_search_service_test.dart`) |
   | No Flutter and no model client in the binary's imports | `[Coverage: UNIT]` (`test/static/headless_cli_closure_test.dart`) |
-  | The built binary over stdio, and the suite's protocol transcripts | `[Coverage: MANUAL]`: `test/headless/cli_binary_live_test.dart` with `CRUX_MCP_SERVER_BIN` set; Linux and Windows builds are unverified until CI builds the binary. |
+  | The built binary over stdio, and the suite's protocol transcripts | `[Coverage: INTEGRATION_TEST]` on Linux: the CI job "Test / CLI binary (Linux)" builds the binary with `tool/build_cli.sh` and runs `test/headless/cli_binary_live_test.dart` with `CRUX_MCP_SERVER_BIN` set, failing when no test runs. The macOS and Windows binaries are unverified, and `crux_mcp`'s protocol transcripts (same variable) are not run against the binary yet. |
   | Steps 2 to 4 with a real Yosys and an installed app | `[Coverage: MANUAL]` |
 
 ## 6. Cross-Probing & CXP Protocol
