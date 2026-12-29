@@ -1250,11 +1250,11 @@ This section covers the project/session file formats, filelist import, VHDL (and
 - **Setup.** Build the binary: `tool/build_cli.sh <out>` (the executable is `<out>/bundle/bin/netcrux`). Yosys on `PATH` for the source cases.
 - **Steps and expected behavior.**
   1. `netcrux info spec/fixtures/counter.json --json`. Expected: `outcome` `completed`, top `top`, two modules, the instances `top` and `top.u_inc`; exit code 0.
-  2. `netcrux connections spec/fixtures/top.v spec/fixtures/inc.v top.n --json`. Expected: Yosys in `engines`; `top.u_inc` pin `y` drives the net and a flip-flop's `D` loads it; every location carries its `src` line and `link: null` (two sources do not elaborate alone, so no link can open them).
+  2. `netcrux connections spec/fixtures/top.v spec/fixtures/inc.v top.n --json`. Expected: Yosys in `engines`; `top.u_inc` pin `y` drives the net and a flip-flop's `D` loads it; every location carries its `src` line and `link: null` (two sources do not elaborate alone, so no link can open them), and the answer carries one `link.unavailable` warning that says so and names the fix.
   3. `netcrux search spec/fixtures/inc.v spec/fixtures/top.v a --json`. Expected: `top.a` names `top.v` and `top.u_inc.a` names `inc.v` in `file`, the source declaring each, though `inc.v` is given first.
   4. `netcrux search spec/fixtures/counter.json a --json`, then the same on one Verilog file that elaborates alone, with no `--top`, and again with `--top` naming the module Yosys picks for it. Expected: each placed location carries a `netcrux://` link, the same in both runs; open one with NetCrux installed (§5.9): the design opens with the net or cell selected. With `--top` naming another module of that file, every location carries `link: null`.
   5. `netcrux search spec/fixtures/counter.json 'top.u_inc.?' --glob --json`, then `'u_inc.?'`. Expected: both give the nets and the ports `top.u_inc.a` and `top.u_inc.y`; a path printed in the hits, given back as the glob, finds its element.
-  6. `netcrux search spec/fixtures/design.f q --json`. Expected: every location names `design.f` and carries `link: null`.
+  6. `netcrux search spec/fixtures/design.f q --json`. Expected: every location names `design.f` and carries `link: null`, and the answer carries one `link.unavailable` warning naming the filelist.
   7. `netcrux info spec/fixtures/missing.json --json`. Expected: `input_error`, exit code 65. With Yosys off `PATH`, step 2 gives `engine_error`, exit code 3.
 - **Automation Assessment.**
 

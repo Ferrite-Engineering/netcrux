@@ -192,9 +192,13 @@ filelist, a manifest, or two or more source files, or as one source file with
 a `top` other than the one Yosys picks for that file by itself (a link opens
 one file alone and names no top, so it would show another design), the
 schematic does not draw the element (a net nothing is connected to), or the
-netlist marks no top module. Give a Yosys JSON netlist or a single source file
-when you want links, and leave out `top` unless you need another module. The location still names the file and the element, and `src` the
-source line; for a design given as source files, `file` is the source that
+netlist marks no top module. When the cause is the design's shape (several
+sources, a filelist, a manifest, or another `top`), the answer carries one
+`link.unavailable` warning that says which, with the fix. Give a Yosys JSON
+netlist (`yosys -p 'read_verilog -sv a.sv b.sv; prep -top t; write_json
+design.json'`) or a single source file when you want links, and leave out
+`top` unless you need another module. The location still names the file and
+the element, and `src` the source line; for a design given as source files, `file` is the source that
 declares the element (`src`'s file), not the first file you passed. A design
 given as a filelist or a manifest is named by that file. A module found by
 `search` is located at its declaration, a source location with no link.

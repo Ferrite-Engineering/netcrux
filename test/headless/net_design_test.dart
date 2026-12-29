@@ -501,6 +501,121 @@ void main() {
     });
   });
 
+  group('why a design has no links', () {
+    // One `link.unavailable` warning per answer says why, once, for each
+    // reason; a design that gets links gets no warning.
+    final counter = File(netlist).readAsStringSync();
+
+    Future<List<Map<String, Object?>>> links(
+      List<String> argv, {
+      FakeElaborator? yosys,
+    }) async {
+      final d = await doc(
+        argv,
+        yosys: yosys ?? FakeElaborator.writing(netlist),
+      );
+      expect(d['outcome'], 'completed', reason: '$argv');
+      return <Map<String, Object?>>[
+        for (final x in d['diagnostics']! as List<Object?>)
+          if ((x! as Map<String, Object?>)['code'] == 'link.unavailable')
+            x as Map<String, Object?>,
+      ];
+    }
+
+    test(
+      'several sources: one warning, naming the reason and the fix',
+      () async {
+        final w = await links(<String>[
+          'search',
+          p.join(fixtures, 'top.v'),
+          p.join(fixtures, 'inc.v'),
+          'q_reg',
+        ]);
+        expect(w, hasLength(1));
+        expect(w.single['severity'], 'warning');
+        expect(w.single['message'], contains('several source files'));
+        expect(w.single['fix'], contains('write_json'));
+      },
+    );
+
+    test('a filelist: one warning', () async {
+      final f = write(
+        'd.f',
+        '${p.join(fixtures, 'top.v')}\n${p.join(fixtures, 'inc.v')}\n',
+      );
+      final w = await links(<String>['info', f]);
+      expect(w, hasLength(1));
+      expect(w.single['message'], contains('filelist'));
+    });
+
+    test('a manifest of sources: one warning', () async {
+      final m = write(
+        'd.crux-project',
+        'version: 1\ndesign:\n  top: top\n  sources:\n'
+            '    - ${p.join(fixtures, 'top.v')}\n'
+            '    - ${p.join(fixtures, 'inc.v')}\n',
+      );
+      final w = await links(<String>['search', m, 'u_inc']);
+      expect(w, hasLength(1));
+      expect(w.single['message'], contains('.crux-project'));
+    });
+
+    test('one source with another top than the one Yosys picks: one '
+        'warning', () async {
+      final source = write(
+        'pair.v',
+        '${File(p.join(fixtures, 'top.v')).readAsStringSync()}'
+            '${File(p.join(fixtures, 'inc.v')).readAsStringSync()}',
+      );
+      // At `--top inc` Yosys keeps `inc` alone and marks it; with no top it
+      // picks `top`, which is what a link would open.
+      final json = jsonDecode(counter) as Map<String, Object?>;
+      final inc =
+          (json['modules']! as Map<String, Object?>)['inc']!
+              as Map<String, Object?>;
+      final incAlone = jsonEncode(<String, Object?>{
+        'modules': <String, Object?>{
+          'inc': <String, Object?>{
+            ...inc,
+            'attributes': <String, Object?>{
+              ...inc['attributes']! as Map<String, Object?>,
+              'top': '00000000000000000000000000000001',
+            },
+          },
+        },
+      });
+      final w = await links(
+        <String>['info', source, '--top', 'inc'],
+        yosys: FakeElaborator.writingByTop(<String?, String>{
+          'inc': incAlone,
+          null: counter,
+        }),
+      );
+      expect(w, hasLength(1));
+      expect(w.single['message'], contains('--top'));
+    });
+
+    test('a Yosys JSON netlist, and one source at no top or at its own '
+        'top, get no warning', () async {
+      expect(await links(<String>['info', netlist]), isEmpty);
+      final source = write(
+        'top.v',
+        File(p.join(fixtures, 'top.v')).readAsStringSync(),
+      );
+      expect(await links(<String>['info', source]), isEmpty);
+      expect(
+        await links(
+          <String>['info', source, '--top', 'top'],
+          yosys: FakeElaborator.writingByTop(<String?, String>{
+            'top': counter,
+            null: counter,
+          }),
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('the top module', () {
     String untopped() => write(
       'n.json',

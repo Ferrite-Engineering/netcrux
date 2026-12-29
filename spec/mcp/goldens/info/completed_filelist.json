@@ -38,5 +38,13 @@
     ],
     "truncated": false
   },
-  "diagnostics": []
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "link.unavailable",
+      "message": "the design is a filelist of sources, and a NetCrux link opens one file alone; locations carry no link",
+      "fix": "synthesize to a Yosys JSON netlist and give that file (`yosys -p 'read_verilog -sv a.sv b.sv; prep -top <top>; write_json design.json'`), or give one source file and leave out --top",
+      "location": null
+    }
+  ]
 }

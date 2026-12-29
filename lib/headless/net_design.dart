@@ -135,6 +135,49 @@ NetDesignFileKind netDesignFileKind(String path) {
   return NetDesignFileKind.source;
 }
 
+/// Why a design's locations carry no link, when the cause is a design the
+/// caller can change. Each has one fix: give a Yosys JSON netlist, or one
+/// source file and no `--top`.
+enum NetNoLinkReason {
+  /// Two or more source files: a link opens one file alone.
+  severalSources,
+
+  /// A `.f` filelist.
+  filelist,
+
+  /// A `.crux-project` manifest of sources.
+  manifest,
+
+  /// One source file given a top other than the one Yosys picks for it.
+  otherTop,
+}
+
+/// The one `link.unavailable` warning that says why a design has no links.
+McpDiagnostic netNoLinkWarning(NetNoLinkReason reason) {
+  const fix =
+      'synthesize to a Yosys JSON netlist and give that file '
+      "(`yosys -p 'read_verilog -sv a.sv b.sv; prep -top <top>; write_json "
+      "design.json'`), or give one source file and leave out --top";
+  return McpDiagnostic.warning(
+    'link.unavailable',
+    switch (reason) {
+      NetNoLinkReason.severalSources =>
+        'the design is several source files, and a NetCrux link opens one '
+            'file alone; locations carry no link',
+      NetNoLinkReason.filelist =>
+        'the design is a filelist of sources, and a NetCrux link opens one '
+            'file alone; locations carry no link',
+      NetNoLinkReason.manifest =>
+        'the design is the sources of a .crux-project manifest, and a '
+            'NetCrux link opens one file alone; locations carry no link',
+      NetNoLinkReason.otherTop =>
+        'a NetCrux link opens its file with the top Yosys picks, and --top '
+            'names another; locations carry no link',
+    },
+    fix: fix,
+  );
+}
+
 /// The design a command's arguments name, every file resolved, before
 /// anything is elaborated.
 @immutable
@@ -148,7 +191,12 @@ class NetDesignInput {
     this.project,
     this.citesDeclaringFile = false,
     this.linkedAtItsOwnTop = false,
+    this.noLinkReason,
   });
+
+  /// Why [linked] is false, when a design the caller can change is the cause;
+  /// null for a netlist and for a file no link opens.
+  final NetNoLinkReason? noLinkReason;
 
   /// The top module asked for: `--top`, or the one a manifest declares;
   /// null to take the one Yosys or the netlist marks.
@@ -352,6 +400,7 @@ NetDesignInput _fromManifest(String manifest, String? top) {
         files: List<String>.unmodifiable(sources),
         citation: manifest,
         linked: false,
+        noLinkReason: NetNoLinkReason.manifest,
         top: chosen,
         project: project,
       );
@@ -455,6 +504,11 @@ Future<NetDesignInput> _fromSources(
     citation: citation,
     linked: oneFile && !hasTop,
     linkedAtItsOwnTop: oneFile && hasTop,
+    noLinkReason: firstFilelist != null
+        ? NetNoLinkReason.filelist
+        : sources.length > 1
+        ? NetNoLinkReason.severalSources
+        : null,
     citesDeclaringFile: firstFilelist == null,
     top: top,
     project: NetcruxProject.create(
@@ -775,8 +829,14 @@ class NetDesign {
     required this.engines,
     required this.fingerprint,
     required this.linked,
+    this.noLinkReason,
     this.warnings = const <McpDiagnostic>[],
   });
+
+  /// Why [linked] is false, when a design the caller can change is the cause;
+  /// null when [linked], and for a netlist that marks no top (its own
+  /// warning says so).
+  final NetNoLinkReason? noLinkReason;
 
   /// The netlist.
   final NetlistModel model;
@@ -908,12 +968,14 @@ class NetDesignReader {
     }
     final top = input.top;
     final project = input.project;
+    var reason = linked ? null : input.noLinkReason;
     if (input.linkedAtItsOwnTop &&
         top != null &&
         project != null &&
         rooted.topModule?.name == top) {
       // What a link opens: the same file, elaborated with no top.
       linked = _linksAtTop(top, await _autoTop(project));
+      reason = linked ? null : NetNoLinkReason.otherTop;
     }
     final design = NetDesign(
       model: rooted,
@@ -921,6 +983,7 @@ class NetDesignReader {
       engines: List<McpEngine>.unmodifiable(engines),
       fingerprint: fingerprint,
       linked: linked,
+      noLinkReason: reason,
       warnings: warnings,
     );
     if (key != null) {

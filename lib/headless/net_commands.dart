@@ -241,7 +241,14 @@ McpDocument netAnswer(
   engines: design.engines,
   design: design.fingerprint,
   body: body,
-  diagnostics: <McpDiagnostic>[...design.warnings, ...diagnostics],
+  diagnostics: <McpDiagnostic>[
+    ...design.warnings,
+    // Once per answer: why the design has no links, when it is a design the
+    // caller can change (netcrux#95).
+    if (!design.linked && design.noLinkReason != null)
+      netNoLinkWarning(design.noLinkReason!),
+    ...diagnostics,
+  ],
 );
 
 /// The first place [src] (a Yosys `src` attribute) names, as a source
