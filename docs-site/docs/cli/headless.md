@@ -75,7 +75,7 @@ With `--json`, a command writes one JSON document to standard output and nothing
 
 `--help` and `--version` exit 0.
 
-Every cell, net and port carries a `location` with its file, its element and, where the netlist records one, the `src` line it came from. A `netcrux://` link is there when NetCrux can open that element; `link` is `null` when it cannot, for example when the design was given as a filelist or a manifest of sources, or the schematic does not draw the element. See [Cross-probe & the suite](../integrations.md) for links.
+Every cell, net and port carries a `location` with its file, its element and, where the netlist records one, the `src` line it came from. A `netcrux://` link is there when NetCrux can open that element; `link` is `null` when it cannot: when the design was given as two or more source files, a filelist or a manifest of sources, or as one source file with a `--top` other than the one Yosys picks for that file, or when the schematic does not draw the element. A Yosys JSON netlist, or one source file with no `--top`, gives links. For the first group the answer carries one `link.unavailable` warning that names the reason; to get links, synthesize to JSON (`yosys -p 'read_verilog -sv a.sv b.sv; prep -top t; write_json design.json'`) and give that file, or give one source file and leave out `--top`. See [Cross-probe & the suite](../integrations.md) for links.
 
 ## Examples
 

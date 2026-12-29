@@ -183,8 +183,9 @@ apart from answers about different ones. A list that was cut says so
 
 ## Cite with the link
 
-Every cell, net and port carries a `location` with a `link` and, where the
-netlist records it, the `src` line that produced it:
+Every cell, net and port carries a `location` with the file, the element and,
+where the netlist records it, the `src` line that produced it. When the design
+is one a link can open, the location also carries a `link`:
 
 ```
 netcrux://open?file=%2Fwork%2Fbuild%2Ftop.json&net=top.u_core.alu_y
@@ -196,6 +197,27 @@ answer in one click. The agent should copy links from the answer rather than
 build them; where a link is `null`, it cites the `src` line instead. The forms
 are described on the [agent link convention](https://edacrux.app/agent-links)
 page.
+
+### When the link is null
+
+A link opens one file alone and names no top module, so it carries a design
+only when that one file is the whole design:
+
+- A Yosys JSON netlist gives links (for the cells and nets the schematic draws,
+  when the netlist marks a top).
+- One HDL source file gives links when you give no `top`, or the `top` Yosys
+  picks for that file.
+- Two or more source files, a filelist, or a `.crux-project` manifest of
+  sources give `link: null`, as does one source file with another `top`.
+
+The answer says so: it carries one `link.unavailable` warning that names the
+reason and the fix. To get links, synthesize the design to a Yosys JSON netlist
+and give that file, or give one source file and leave out `top`:
+
+```bash
+yosys -p 'read_verilog -sv a.sv b.sv; prep -top t; write_json design.json'
+netcrux search design.json 'alu*' --glob --json
+```
 
 An answer is the elaborated design's, as Yosys wrote it. NetCrux adds no
 interpretation of its own.
