@@ -3,6 +3,9 @@
 
 import 'dart:io';
 
+import 'package:crux_yosys/crux_yosys.dart';
+import 'package:path/path.dart' as p;
+
 /// A SystemVerilog construct Yosys's built-in reader (`read_verilog -sv`)
 /// refuses although the language allows it.
 ///
@@ -70,4 +73,48 @@ SvFrontendGap? svFrontendGapIn(
     }
   }
   return null;
+}
+
+/// The Diagnostics finding for a design the built-in reader stopped at
+/// ([builtInReaderStopped]) when the configured Yosys has no yosys-slang
+/// front end: what to install. A `Warning:` line, the form the drawer parses,
+/// in English like the other lines NetCrux adds to Diagnostics.
+const String missingSlangFinding =
+    "Warning: Yosys's built-in reader stopped at this design, and this Yosys "
+    'has no yosys-slang front end, which reads SystemVerilog the built-in '
+    'reader refuses. Install the OSS CAD Suite and choose its yosys in '
+    'Settings > Engines > Yosys binary path, or convert the sources with '
+    'sv2v.';
+
+/// Whether [result] is Yosys's built-in Verilog reader stopping in the
+/// design's own sources: a non-zero exit of a [request] read with
+/// `read_verilog` (not yosys-slang) whose first `<file>:<line>: ERROR:` line
+/// names one of [request]'s Verilog or SystemVerilog sources, other than
+/// [generatedSources] (a cell-library stub file NetCrux writes).
+///
+/// This is when reading the design again with yosys-slang can help, and when
+/// a Yosys without yosys-slang deserves the hint to get one. An error in a
+/// file the request does not list (an include file, the Verilog GHDL lowered
+/// VHDL to) is not counted: the reader may have stopped there for a reason
+/// yosys-slang shares.
+bool builtInReaderStopped(
+  YosysRunResult result,
+  YosysRunRequest request, {
+  Iterable<String> generatedSources = const <String>[],
+}) {
+  if (result is! YosysRunFailure ||
+      result.kind != YosysFailureKind.nonZeroExit ||
+      request.frontend == YosysFrontend.slang) {
+    return false;
+  }
+  final match = _errorLine.firstMatch(result.stderr);
+  if (match == null) return false;
+  final file = p.normalize(match.group(1)!);
+  final generated = {for (final g in generatedSources) p.normalize(g)};
+  return request.sources.any(
+    (s) =>
+        s.language != YosysSourceLanguage.vhdl &&
+        !generated.contains(p.normalize(s.path)) &&
+        p.equals(p.normalize(s.path), file),
+  );
 }

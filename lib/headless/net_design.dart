@@ -1028,9 +1028,11 @@ class NetDesignReader {
     final budget = policy.timeoutFor(await elaborationSizeOf(project));
     var result = await elaborator.run(request, timeout: budget);
     // The app reads a design again with yosys-slang when Yosys's own reader
-    // stops at a SystemVerilog construct it lacks; so does this.
+    // stops in the design's sources; so does this. (Headless reads take no
+    // cell libraries, so there is no generated source to leave out.)
     if (result is YosysRunFailure &&
-        svFrontendGapIn(result.stderr) != null &&
+        (svFrontendGapIn(result.stderr) != null ||
+            builtInReaderStopped(result, request)) &&
         request.hasVerilogSources &&
         await elaborator.probeSlang()) {
       result = await elaborator.run(

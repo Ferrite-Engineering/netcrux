@@ -98,6 +98,43 @@ class _FrontendGapRunner extends YosysRunner with RunBackedKeepingJson {
   }
 }
 
+/// Fails the built-in reader with [builtInStderr], and succeeds (or fails
+/// with [slangStderr]) when the request asks for yosys-slang.
+class _BuiltInFailureRunner extends YosysRunner with RunBackedKeepingJson {
+  _BuiltInFailureRunner(
+    this.rawJson, {
+    required this.builtInStderr,
+    this.slangStderr,
+  });
+
+  final String rawJson;
+  final String builtInStderr;
+  final String? slangStderr;
+  final List<YosysFrontend> frontends = <YosysFrontend>[];
+
+  @override
+  Future<YosysRunResult> run(
+    YosysRunRequest request, {
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    Map<String, String>? environment,
+    void Function(String line)? onStderrLine,
+  }) async {
+    frontends.add(request.frontend);
+    final slang = request.frontend == YosysFrontend.slang;
+    final failure = slang ? slangStderr : builtInStderr;
+    if (failure == null) {
+      return YosysRunSuccess(rawJson: rawJson, stdout: '', stderr: '');
+    }
+    return YosysRunFailure(
+      exitCode: 1,
+      stdout: '',
+      stderr: failure,
+      kind: YosysFailureKind.nonZeroExit,
+    );
+  }
+}
+
 /// Answers the yosys-slang probe without spawning anything.
 class _SlangProbe extends YosysAvailabilityService {
   _SlangProbe({required this.hasSlang});
@@ -790,6 +827,155 @@ void main() {
         },
       );
     }
+  });
+
+  // netcrux#110: the slang retry follows any built-in reader stop in the
+  // design's own sources, and without yosys-slang Diagnostics names the fix.
+  group('the built-in reader stops and this Yosys lacks yosys-slang', () {
+    Future<(ProviderContainer, _BuiltInFailureRunner, _SlangProbe)> boot({
+      required bool hasSlang,
+      required String Function(String source) builtInStderr,
+      String? slangStderr,
+    }) async {
+      final dir = Directory.systemTemp.createTempSync('netcrux_no_slang_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final src = File('${dir.path}/prim_alert_pkg.sv')
+        ..writeAsStringSync(
+          "package p; parameter t X = '{a: 1'b0}; endpackage\n",
+        );
+      final runner = _BuiltInFailureRunner(
+        _fakeRawJson,
+        builtInStderr: builtInStderr(src.path),
+        slangStderr: slangStderr,
+      );
+      final probe = _SlangProbe(hasSlang: hasSlang);
+      final container = ProviderContainer(
+        overrides: [
+          ...netcruxTelemetryTestOverrides(),
+          cliNetlistReaderOverrideProvider.overrideWithValue(
+            NetlistReaderChoice.yosys,
+          ),
+          yosysRunnerProvider.overrideWith((ref) => runner),
+          yosysAvailabilityServiceProvider.overrideWith((ref) => probe),
+          yosysAvailabilityProvider.overrideWith(
+            (ref) async => const YosysAvailability.available(
+              executablePath: '/fake/yosys',
+              versionString: 'Yosys fake',
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container
+          .read(currentProjectProvider.notifier)
+          .setProject(NetcruxProject.create(sourceFiles: <String>[src.path]));
+      return (container, runner, probe);
+    }
+
+    Future<Object?> load(ProviderContainer c) => c
+        .read(loadedNetlistProvider.future)
+        .then<Object?>((_) => null, onError: (Object e) => e);
+
+    // What Yosys 0.70 printed for OpenTitan's prim_alert_pkg.sv (lane
+    // netcrux-110 measurements): an assignment pattern, not one of the three
+    // constructs the error view names.
+    String patternError(String source) =>
+        "$source:19: ERROR: syntax error, unexpected ':'\n";
+
+    test('an unrecognised stop: Diagnostics leads with the fix', () async {
+      final (container, runner, probe) = await boot(
+        hasSlang: false,
+        builtInStderr: patternError,
+      );
+      expect(await load(container), isA<LoadedNetlistException>());
+      final stderr = container.read(elaborationStderrProvider);
+      expect(stderr.split('\n').first, missingSlangFinding);
+      expect(stderr, contains("unexpected ':'"));
+      expect(runner.frontends, <YosysFrontend>[YosysFrontend.verilog]);
+      expect(probe.probes, 1);
+    });
+
+    test('an unrecognised stop with yosys-slang present is read again with '
+        'it, and no finding is added', () async {
+      final (container, runner, _) = await boot(
+        hasSlang: true,
+        builtInStderr: patternError,
+      );
+      final model = await container.read(loadedNetlistProvider.future);
+      expect(model?.topModule?.name, 'top');
+      expect(runner.frontends, <YosysFrontend>[
+        YosysFrontend.verilog,
+        YosysFrontend.slang,
+      ]);
+      expect(
+        container.read(elaborationStderrProvider),
+        isNot(contains(missingSlangFinding)),
+      );
+    });
+
+    test('a recognised construct without yosys-slang also gets the '
+        'finding', () async {
+      final (container, _, _) = await boot(
+        hasSlang: false,
+        builtInStderr: (source) =>
+            '$source:10: ERROR: syntax error, unexpected TOK_IMPORT\n',
+      );
+      final error = await load(container);
+      expect(
+        error,
+        isA<LoadedNetlistException>().having(
+          (e) => e.frontendGap,
+          'frontendGap',
+          SvFrontendGap.packageImport,
+        ),
+      );
+      expect(
+        container.read(elaborationStderrProvider),
+        startsWith(missingSlangFinding),
+      );
+    });
+
+    test('no finding when the failure is not the built-in reader stopping '
+        'in the design', () async {
+      for (final stderr in <String Function(String)>[
+        // hierarchy -check: a module nothing defines.
+        (_) =>
+            r"ERROR: Module `\sub' referenced in module `\top' in cell "
+            r"`\u1' is not part of the design."
+            '\n',
+        // An include file the project does not list.
+        (_) => '/elsewhere/macros.svh:2: ERROR: syntax error\n',
+      ]) {
+        final (container, runner, probe) = await boot(
+          hasSlang: false,
+          builtInStderr: stderr,
+        );
+        expect(await load(container), isA<LoadedNetlistException>());
+        expect(
+          container.read(elaborationStderrProvider),
+          isNot(contains(missingSlangFinding)),
+        );
+        expect(runner.frontends, <YosysFrontend>[YosysFrontend.verilog]);
+        expect(probe.probes, 0, reason: 'yosys-slang cannot help here');
+      }
+    });
+
+    test('no finding when yosys-slang read it and failed on its own', () async {
+      final (container, runner, _) = await boot(
+        hasSlang: true,
+        builtInStderr: patternError,
+        slangStderr: _slangUnknownModuleStderr,
+      );
+      expect(await load(container), isA<LoadedNetlistException>());
+      expect(runner.frontends, <YosysFrontend>[
+        YosysFrontend.verilog,
+        YosysFrontend.slang,
+      ]);
+      expect(
+        container.read(elaborationStderrProvider),
+        isNot(contains(missingSlangFinding)),
+      );
+    });
   });
 
   group('slangUnknownModuleIn', () {

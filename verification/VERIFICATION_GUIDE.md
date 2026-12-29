@@ -226,6 +226,25 @@ The foundation is the pipeline spine everything else stands on: the `NetlistMode
   | The Diagnostics list at tens of thousands of rows | `[Coverage: WIDGET]` (`test/features/diagnostics/tab_diagnostics_drawer_scale_test.dart`) |
   | Steps 1 to 5 on the desktop build | `[Coverage: MANUAL]` |
 
+### 3.3e SystemVerilog the built-in reader refuses: yosys-slang detected, retried, explained (from 2.1)
+
+- **What it does.** `Settings > Engines` shows, under the Yosys path, whether the configured Yosys has the yosys-slang front end: present, absent (naming the OSS CAD Suite), or that Yosys did not run; a new path is probed again. When Yosys's built-in reader stops in one of the design's own Verilog or SystemVerilog sources, for any reason (not only the three constructs the error view names), NetCrux reads the design again with yosys-slang if the Yosys has it, in the app and in `netcrux` headless alike. If it has none, Diagnostics leads with a Warning that names the OSS CAD Suite, `Settings > Engines > Yosys binary path` and sv2v. No such Warning for a missing module, a timeout, a GHDL failure, an error in a file the project does not list, or yosys-slang's own failure.
+- **Setup.** Homebrew Yosys (no yosys-slang) and an OSS CAD Suite (with it); OpenTitan's `uart` sources (`hw/ip/uart/rtl`, the `prim` packages it imports), whose `prim_alert_pkg.sv` stops the built-in reader at an assignment pattern.
+- **Steps and expected behavior.**
+  1. Point `Settings > Engines > Yosys binary path` at Homebrew's `yosys`. Expected: the line under it says this Yosys has no yosys-slang front end and names the OSS CAD Suite.
+  2. Open the `uart` sources with top `uart`. Expected: the elaboration fails and the Diagnostics drawer's first row is the Warning naming the OSS CAD Suite.
+  3. Choose **Custom** and the OSS CAD Suite's `bin/yosys`. Expected: the line says this Yosys has the yosys-slang front end; elaborate again: the design opens.
+  4. Type a path that does not exist. Expected: the line says it could not check, because this Yosys did not run.
+- **Automation Assessment.**
+
+  | Test | Coverage |
+  |---|---|
+  | The line in each state, and a new path probed again | `[Coverage: WIDGET]` (`test/features/settings/widgets/yosys_slang_status_tile_test.dart`) + `[Coverage: UNIT]` (`test/services/yosys/yosys_slang_support_test.dart`) |
+  | What counts as the built-in reader stopping | `[Coverage: UNIT]` (`test/services/yosys/sv_frontend_gap_test.dart`) |
+  | The retry and the Diagnostics Warning only when the built-in reader stopped and yosys-slang is absent | `[Coverage: UNIT]` (`test/features/project/providers/loaded_netlist_provider_test.dart`) |
+  | Headless reads retry as the app does | `[Coverage: UNIT]` (`test/headless/net_design_test.dart`) |
+  | Steps 1 to 4 on the desktop build | `[Coverage: MANUAL]` |
+
 ### 3.4 Theme system — Material 3 light/dark on the muted-amber seed
 
 - **What it does.** `NetcruxTheme.dark()` / `NetcruxTheme.light()` build Material 3 `ThemeData` from the documented brand seed (`NetcruxColors.brandSeed = 0xFFD4A017`); `lib/core/theme/`. (The color-theme presets/overrides/packs surface lives in Settings → Appearance via `crux_theme`; see the suite-wide Color Theming section, §8.)

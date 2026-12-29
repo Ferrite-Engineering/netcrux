@@ -470,29 +470,43 @@ class LoadedNetlist extends _$LoadedNetlist {
       timeout: policy.killOnTimeout ? budget : null,
       cancelSignal: cancel.future,
     );
-    // The built-in reader refuses some ordinary SystemVerilog (a `return`,
+    // The built-in reader refuses much ordinary SystemVerilog (a `return`,
     // a package import in a module header, a cast of a non-constant
-    // expression). When it stops at one of those and this Yosys has the
-    // yosys-slang front end, the design is read again with it.
+    // expression, which the error view names, and assignment patterns or
+    // unpacked-array parameters, which it does not). When it stops in the
+    // design's own sources and this Yosys has the yosys-slang front end, the
+    // design is read again with it; when this Yosys has none, Diagnostics
+    // says what to install.
     final gap = result is YosysRunFailure
         ? svFrontendGapIn(result.stderr)
         : null;
-    if (gap != null &&
-        request.hasVerilogSources &&
-        await ref.read(yosysAvailabilityServiceProvider).probeSlang()) {
-      result = await _runOnce(
-        runner,
-        _withFrontend(request, YosysFrontend.slang),
-        progress,
-        timeout: policy.killOnTimeout ? budget : null,
-        cancelSignal: cancel.future,
-      );
+    final builtInStopped =
+        gap != null ||
+        builtInReaderStopped(
+          result,
+          request,
+          generatedSources: <String>[?liberty?.stubPath],
+        );
+    var missingSlang = false;
+    if (builtInStopped && request.hasVerilogSources) {
+      if (await ref.read(yosysAvailabilityServiceProvider).probeSlang()) {
+        result = await _runOnce(
+          runner,
+          _withFrontend(request, YosysFrontend.slang),
+          progress,
+          timeout: policy.killOnTimeout ? budget : null,
+          cancelSignal: cancel.future,
+        );
+      } else {
+        missingSlang = true;
+      }
     }
     // Publish stderr — successes and failures alike — so the
     // diagnostics drawer can surface warnings even on healthy runs. The cell
-    // libraries' own warnings go first, in Yosys's `Warning:` form.
+    // libraries' own warnings go first, in Yosys's `Warning:` form, after the
+    // reader notes and the missing yosys-slang finding.
     var stderr = _withWarnings(
-      _readerNotes,
+      <String>[if (missingSlang) missingSlangFinding, ..._readerNotes],
       _withLibertyWarnings(liberty, result.stderr),
     );
     ref.read(elaborationStderrProvider.notifier).set(stderr);

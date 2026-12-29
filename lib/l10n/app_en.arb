@@ -3703,6 +3703,22 @@
   "@settingsNativeReaderDescription": {
     "description": "Help text under the native gate-level reader switch in Settings > Engines. Says what it does, that a file it cannot read faithfully is read by Yosys instead, and where the reason is shown."
   },
+  "settingsYosysSlangChecking": "Checking this Yosys for the yosys-slang front end…",
+  "@settingsYosysSlangChecking": {
+    "description": "Settings > Engines status line under the Yosys path while NetCrux asks the configured Yosys whether it has the yosys-slang front end. yosys-slang is a product name."
+  },
+  "settingsYosysSlangPresent": "This Yosys has the yosys-slang front end, so NetCrux can read SystemVerilog that the built-in reader refuses.",
+  "@settingsYosysSlangPresent": {
+    "description": "Settings > Engines status line when the configured Yosys has the yosys-slang front end (read_slang). The built-in reader is Yosys's own read_verilog. yosys-slang is a product name."
+  },
+  "settingsYosysSlangAbsent": "This Yosys has no yosys-slang front end. SystemVerilog that the built-in reader refuses will not open. The OSS CAD Suite build of Yosys includes it.",
+  "@settingsYosysSlangAbsent": {
+    "description": "Settings > Engines status line when the configured Yosys ran but has no yosys-slang front end (Homebrew's Yosys, for example), and where to get one. yosys-slang and OSS CAD Suite are product names."
+  },
+  "settingsYosysSlangProbeFailed": "Could not check for yosys-slang: this Yosys did not run.",
+  "@settingsYosysSlangProbeFailed": {
+    "description": "Settings > Engines status line when the configured Yosys could not be run at all (not found, timed out or failed), so NetCrux cannot tell whether it has yosys-slang."
+  },
   "statsElaborationReadingNative": "Reading (native)",
   "@statsElaborationReadingNative": {
     "description": "Value of the Elaboration statistic while the native gate-level reader is reading a netlist (the Yosys passes are named instead while Yosys runs)."

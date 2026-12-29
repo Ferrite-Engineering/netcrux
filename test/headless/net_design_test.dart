@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_mcp/crux_mcp.dart';
+import 'package:crux_yosys/crux_yosys.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/headless/net_design.dart';
@@ -182,6 +183,42 @@ void main() {
       expect(location['file'], m);
       expect(location['link'], isNull);
     });
+
+    // netcrux#110: as the app does, a design the built-in reader stops at in
+    // its own sources is read again with yosys-slang, recognised construct
+    // or not (here an assignment pattern, OpenTitan's prim_alert_pkg.sv).
+    for (final hasSlang in <bool>[true, false]) {
+      test('a built-in reader stop is read again with yosys-slang only when '
+          'Yosys has it (${hasSlang ? 'has' : 'lacks'} it)', () async {
+        final source = write(
+          'top.sv',
+          File(p.join(fixtures, 'top.v')).readAsStringSync(),
+        );
+        final yosys = FakeElaborator(
+          YosysRunFailure(
+            exitCode: 1,
+            stdout: '',
+            stderr: "$source:19: ERROR: syntax error, unexpected ':'\n",
+            kind: YosysFailureKind.nonZeroExit,
+          ),
+          slangResult: hasSlang
+              ? YosysRunSuccess(
+                  rawJson: File(netlist).readAsStringSync(),
+                  stdout: '',
+                  stderr: '',
+                )
+              : null,
+        );
+        final d = await doc(<String>['info', source], yosys: yosys);
+        expect(
+          yosys.requests.map((r) => r.frontend),
+          hasSlang
+              ? <YosysFrontend>[YosysFrontend.verilog, YosysFrontend.slang]
+              : <YosysFrontend>[YosysFrontend.verilog],
+        );
+        expect(d['outcome'] == 'completed', hasSlang);
+      });
+    }
 
     test('a single source is cited, and linked', () async {
       final source = write(

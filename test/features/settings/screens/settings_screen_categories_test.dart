@@ -17,8 +17,11 @@ import 'package:netcrux/features/settings/widgets/color_theme_section.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/remote/cxp/netcrux_cxp_binding.dart';
 import 'package:netcrux/services/settings/netcrux_settings_codec.dart';
+import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
 import 'package:netcrux/services/yosys/yosys_executable_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/fake_slang_availability_service.dart';
 
 /// Drives each Settings category's tiles through the real screen, so the
 /// settings-write path (segmented buttons, switches, text fields →
@@ -43,6 +46,10 @@ Future<ProviderContainer> _pump(
         const CruxCxpSettings(enabled: true, port: 54323),
       ),
       cruxCxpRuntimeProvider.overrideWith((_) async => null),
+      // Engines shows whether Yosys has yosys-slang; no Yosys is spawned.
+      yosysAvailabilityServiceProvider.overrideWithValue(
+        FakeSlangAvailabilityService(),
+      ),
     ],
   );
   addTearDown(container.dispose);

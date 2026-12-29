@@ -25,6 +25,7 @@ import 'package:netcrux/features/settings/widgets/layout_cell_limit_tile.dart';
 import 'package:netcrux/features/settings/widgets/native_gate_level_reader_tile.dart';
 import 'package:netcrux/features/settings/widgets/settings_editors_section.dart';
 import 'package:netcrux/features/settings/widgets/shortcuts_settings_section.dart';
+import 'package:netcrux/features/settings/widgets/yosys_slang_status_tile.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/yosys_unavailable_reason_text.dart';
 
@@ -39,7 +40,8 @@ import 'package:netcrux/services/yosys/yosys_unavailable_reason_text.dart';
 ///   - General: AutoReloadMode toggle.
 ///   - Appearance: color-preset picker (brightness follows the preset).
 ///   - Engines → Yosys: auto / bundled / custom selector, plus a
-///     live-validated text field for the custom-path case.
+///     live-validated text field for the custom-path case, and a line
+///     saying whether that Yosys has the yosys-slang front end.
 class SettingsScreen extends ConsumerWidget {
   /// Creates the settings screen.
   const SettingsScreen({super.key});
@@ -186,6 +188,8 @@ class _SettingsContent extends ConsumerWidget {
             _YosysPathModeTile(currentMode: settings.yosysPathMode),
             if (settings.yosysPathMode == YosysPathMode.custom)
               _YosysCustomPathTile(currentPath: settings.yosysCustomPath),
+            // Whether that Yosys has yosys-slang, under the path controls.
+            const YosysSlangStatusTile(),
             ElaborationTimeLimitTile(current: settings.elaborationTimeLimit),
             NativeGateLevelReaderTile(
               enabled: settings.nativeGateLevelReader,
