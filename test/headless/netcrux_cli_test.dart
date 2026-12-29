@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_mcp/crux_mcp.dart';
+import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/headless/cli_version.dart';
 import 'package:netcrux/headless/net_design.dart';
@@ -263,6 +264,122 @@ void main() {
     }
     // A glob without a dot matches names alone, as before: only the module.
     expect(await found('top*'), <String>['module top']);
+  });
+
+  group("search text prints each hit's source file and line", () {
+    test('a cell hit ends with its src line', () async {
+      final (code, out, _) = await run(<String>['search', netlist, 'q_reg']);
+      expect(code, 0);
+      // counter.json: q_reg's src is `top.v:10.3-10.36`, so line 10.
+      expect(out, 'cell  top.q_reg  \$dff  top.v:10\n1 of 1 hits\n');
+    });
+
+    test('a net hit ends with its src line', () async {
+      final (_, out, _) = await run(<String>[
+        'search',
+        netlist,
+        'spare',
+        '--kind',
+        'net',
+      ]);
+      // counter.json: the net `spare` has src `top.v:7.8-7.13`, so line 7.
+      expect(out, contains('net  top.spare  [1]  top.v:7\n'));
+    });
+
+    test('a module hit ends with its declaration line', () async {
+      final (_, out, _) = await run(<String>[
+        'search',
+        netlist,
+        'inc',
+        '--kind',
+        'module',
+      ]);
+      // counter.json: module inc has src `inc.v:1.1-4.10`, so line 1.
+      expect(out, 'module  inc  inc.v:1\n1 of 1 hits\n');
+    });
+
+    test('a hit with no src prints no suffix', () async {
+      final dir = Directory.systemTemp.createTempSync('netcrux_cli_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File(p.join(dir.path, 'nosrc.json'))
+        ..writeAsStringSync(
+          jsonEncode(<String, Object?>{
+            'modules': <String, Object?>{
+              'top': <String, Object?>{
+                'attributes': <String, Object?>{'top': '1'},
+                'ports': <String, Object?>{},
+                'cells': <String, Object?>{},
+                'netnames': <String, Object?>{
+                  'w': <String, Object?>{
+                    'hide_name': 0,
+                    'bits': <Object?>[2],
+                    'attributes': <String, Object?>{},
+                  },
+                },
+              },
+            },
+          }),
+        );
+      final (_, out, _) = await run(<String>[
+        'search',
+        file.path,
+        'w',
+        '--kind',
+        'net',
+      ]);
+      expect(out, 'net  top.w  [1]\n1 of 1 hits\n');
+    });
+
+    test('a source design prints the file relative to the current directory '
+        'when under it, else absolute', () async {
+      final dir = Directory.systemTemp.createTempSync('netcrux_cli_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final outside = p.join(dir.path, 't.v');
+      String netJson(String file) => jsonEncode(<String, Object?>{
+        'modules': <String, Object?>{
+          'uart_tx': <String, Object?>{
+            'attributes': <String, Object?>{'top': '1'},
+            'ports': <String, Object?>{},
+            'cells': <String, Object?>{},
+            'netnames': <String, Object?>{
+              'tx_start': <String, Object?>{
+                'hide_name': 0,
+                'bits': <Object?>[2],
+                'attributes': <String, Object?>{'src': '$file:2.8-2.16'},
+              },
+            },
+          },
+        },
+      });
+      Future<String> textFor(String source, String jsonText) async {
+        File(source)
+          ..createSync(recursive: true)
+          ..writeAsStringSync('module uart_tx; endmodule\n');
+        final yosys = FakeElaborator(
+          YosysRunSuccess(rawJson: jsonText, stdout: '', stderr: ''),
+        );
+        final (_, out, _) = await run(<String>[
+          'search',
+          source,
+          'tx_start',
+        ], yosys: yosys);
+        return out;
+      }
+
+      final inside = p.join(p.current, 'netcrux_cli_rel.v');
+      addTearDown(() {
+        final f = File(inside);
+        if (f.existsSync()) f.deleteSync();
+      });
+      expect(
+        await textFor(inside, netJson(inside)),
+        'net  uart_tx.tx_start  [1]  netcrux_cli_rel.v:2\n1 of 1 hits\n',
+      );
+      expect(
+        await textFor(outside, netJson(outside)),
+        'net  uart_tx.tx_start  [1]  $outside:2\n1 of 1 hits\n',
+      );
+    });
   });
 
   test('search --kind outside the four is a usage_error', () async {

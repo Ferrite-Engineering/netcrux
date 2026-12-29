@@ -728,7 +728,29 @@ class SearchCommand extends NetCommand {
   static String _describeHit(Map<String, Object?> h) {
     final type = h['type'] == null ? '' : '  ${h['type']}';
     final width = h['width'] == null ? '' : '  [${h['width']}]';
-    return '${h['kind']}  ${h['path']}$type$width';
+    return '${h['kind']}  ${h['path']}$type$width${_sourceSuffix(h['location'])}';
+  }
+
+  /// `  <file>:<line>` for a hit declared at a source line, else empty. The
+  /// line comes from an element location's `src`, or from the in-source form
+  /// (`file`, `line`); an element location with no `src` names only the
+  /// design file, so it has none.
+  static String _sourceSuffix(Object? location) {
+    if (location is! Map<String, Object?>) return '';
+    final src = location.containsKey('src') ? location['src'] : location;
+    if (src is! Map<String, Object?>) return '';
+    final file = src['file'];
+    final line = src['line'];
+    if (file is! String || file.isEmpty || line is! int) return '';
+    return '  ${_displayPath(file)}:$line';
+  }
+
+  /// [file] relative to the current directory when it lies under it, else as
+  /// given (absolute, or a path a design already wrote relative).
+  static String _displayPath(String file) {
+    if (!p.isAbsolute(file)) return file;
+    final cwd = p.current;
+    return p.isWithin(cwd, file) ? p.relative(file, from: cwd) : file;
   }
 }
 
