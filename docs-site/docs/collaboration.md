@@ -36,7 +36,7 @@ When somebody asks to join, NetCrux shows **"{name} wants to join"** with **Appr
 
 The **Collaborate** button in the status bar becomes the session chip, showing the number of people in the room and who is presenting. Open it for the roster and, on an internet session, to copy the invite again. Its **×** leaves the session; for the host it ends it for everyone.
 
-Everyone's pointer is drawn at screen size in their colour, and their selection as a dashed outline in the same colour. Both are shown only when they are looking at the same scope as you, since a position or an element in one module means nothing in another.
+Everyone's pointer is drawn at screen size in their color, and their selection as a dashed outline in the same color. Both are shown only when they are looking at the same scope as you, since a position or an element in one module means nothing in another.
 
 NetCrux warns when not everyone in the room has the same design open.
 
@@ -44,7 +44,7 @@ NetCrux warns when not everyone in the room has the same design open.
 
 One person presents at a time, and everyone else sees what they show. The host presents when the session starts.
 
-- **What follows.** Your schematic moves to the presenter's scope and frames the same part of the design they are looking at, whatever the size of your window. Their selection is outlined, and the elements their fanin, fanout or cone-of-influence trace lights glow in their colour, on top of your own schematic. Your own selection and trace overlay are never changed. The presenter's pointer has a ring around it.
+- **What follows.** Your schematic moves to the presenter's scope and frames the same part of the design they are looking at, whatever the size of your window. Their selection is outlined, and the elements their fanin, fanout or cone-of-influence trace lights glow in their color, on top of your own schematic. Your own selection and trace overlay are never changed. The presenter's pointer has a ring around it.
 - **The panel the presenter has open.** When the presenter brings an analysis panel to the front (CDC, reset domains, FSM, the diff, switching activity, the source view, or annotations), the same panel opens at the front of your dock, showing your own results: nothing the presenter computed is sent, so run the analysis on your side to fill it. A Pro panel opens only if your edition includes Pro. If it does not, the status bar says the panel *requires NetCrux Pro* instead: following a presenter shows you the session, not the presenter's edition. Panels the session opened for you close again when the presenter moves on or the session ends; panels you opened yourself stay.
 - **What the status bar says.** The presenter sees **You're presenting**. Everyone else sees **Presenting:** and the presenter's name, and **Following** *name*'**s view** while their schematic follows.
 - **Looking away.** Pan, zoom or change scope and you stop following, without leaving the session or changing who presents. The status bar offers **Resume following** *name*; leave the view alone for twelve seconds and it resumes on its own. The button beside **Following** *name*'**s view** does the same from the keyboard.
@@ -58,9 +58,9 @@ None of this needs a license: from NetCrux 1.1 a guest who joined for free can a
 Annotations written during a session are the meeting's, and everyone in it sees them; annotations that existed before the session stay yours and are never sent.
 
 - **Writing.** Add an annotation as usual (**Add Annotation…**). While your dialog is open, the others see *name* **is writing a note…** in their status bar; the note itself arrives when you save it, never letter by letter.
-- **Who can change what.** Only the author can edit a note. The author or the host can delete it for everyone. Anyone can delete someone else's note from their own copy, which removes it for them alone. A note written in a session carries its author's colour.
+- **Who can change what.** Only the author can edit a note. The author or the host can delete it for everyone. Anyone can delete someone else's note from their own copy, which removes it for them alone. A note written in a session carries its author's color.
 - **Layers.** A session's notes are grouped in the **Annotations** panel under one heading with the session code and date. The heading's buttons hide the whole layer from the schematic or delete it.
-- **When the session ends.** If it left notes, NetCrux asks what to keep: **Keep all**, **Keep only mine** or **Discard**. Closing the question keeps all. Kept notes stay in their layer, keep their author's colour as it was during the session, and notes by other people stay read-only; your own become editable again.
+- **When the session ends.** If it left notes, NetCrux asks what to keep: **Keep all**, **Keep only mine** or **Discard**. Closing the question keeps all. Kept notes stay in their layer, keep their author's color as it was during the session, and notes by other people stay read-only; your own become editable again.
 
 Taking part in notes needs no license: from NetCrux 1.1 a guest who joined for free writes notes like anyone else.
 
@@ -71,7 +71,7 @@ From NetCrux 1.2, **File > Export Review Minutes…** (also in the command palet
 A preview opens with two formats, **Markdown** and **CSV**, and **Copy** puts the one you are looking at on the clipboard.
 
 - **What goes in.** The notes of one session: the running one, or else the most recent session whose notes the tab holds. A note you edited appears once, with its final text and the time it was first written. A note that was deleted does not appear.
-- **Order and labels.** Notes are anchored to the schematic, not to a time, so the minutes follow the schematic: notes on scopes first, then cells, pins, boundary ports and nets. Each note is labelled with what it is pinned to, for example **Cell `u_alu` (module `alu`)**, followed by its author and when it was written.
+- **Order and labels.** Notes are anchored to the schematic, not to a time, so the minutes follow the schematic: notes on scopes first, then cells, pins, boundary ports and nets. Each note is labeled with what it is pinned to, for example **Cell `u_alu` (module `alu`)**, followed by its author and when it was written.
 - **Markdown notes stay Markdown.** A note with several lines (paragraphs, lists, code blocks) is written as an indented block under its numbered item, so it renders inside that item when you paste it. In the CSV, a note's text is one quoted field exactly as written, line breaks included.
 - **CSV columns.** `timestamp`, `author`, `kind`, `element`, `module`, `title`, `text`.
 

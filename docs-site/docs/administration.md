@@ -53,10 +53,10 @@ A list of **product names** (`"wavecrux"`, `"lintcrux"`, `"simcrux"`) naming the
 
     So use it to decide which of the suite's tools a seat cross-probes to, to keep a workflow narrow, and not to keep a program out. What keeps an untrusted program away from a design is the operating system's account boundary, not this key.
 
-**Three behaviours to know before you write one, and the middle one is the trap:**
+**Three behaviors to know before you write one, and the middle one is the trap:**
 
 - **Absent means no restriction.** Every seat without a policy file, and every policy file that does not name the key, offers every peer it discovers. That is the un-deployed default.
-- **An empty list means *nothing is allowed*, and it is honoured as one.** `"crossProbePeerAllowlist": []` blocks every peer. It is not "the key is present but says nothing": a key an administrator wrote is treated as an intent to restrict, and the strictest posture has to be expressible. If you deployed one while this page still said the key was inert, **you silently turned cross-probing off**, and turning it back on means removing the key or naming the products.
+- **An empty list means *nothing is allowed*, and it is honored as one.** `"crossProbePeerAllowlist": []` blocks every peer. It is not "the key is present but says nothing": a key an administrator wrote is treated as an intent to restrict, and the strictest posture has to be expressible. If you deployed one while this page still said the key was inert, **you silently turned cross-probing off**, and turning it back on means removing the key or naming the products.
 - **Locked and unlocked behave identically here.** This is a restriction, not a default: there is no engineer-level allowlist for it to sit above or below, so an unlocked value is still the only answer available. `locked` is read and reported so an audit trail can tell a mandate from a suggestion, and changes no outcome.
 
 Entries are trimmed and matched case-insensitively; a blank or non-string entry is dropped. See [CXP integration](integrations/cxp.md) for what cross-probing is.
@@ -90,7 +90,7 @@ A bare path string works too, and a bare list of path strings works: that is wha
 This is the distinction to get right before you deploy:
 
 - **Unlocked**: the org pack is a *policy default* and sits **below** the engineer's own per-user and per-project symbols. Both of those are "the user setting" in the suite's precedence order, so an engineer who has drawn their own symbol for a cell keeps seeing it.
-- **Locked**: the org pack outranks both. That is the mandatory-pack case, for an organization standardising on a corporate style, and it is the only setting that overrides work an engineer has already done.
+- **Locked**: the org pack outranks both. That is the mandatory-pack case, for an organization standardizing on a corporate style, and it is the only setting that overrides work an engineer has already done.
 
 ### Pinning a pack by content hash {#symbols-pinning}
 
@@ -134,17 +134,17 @@ WaveCrux's collaborative viewing uses the same design, so [the same limits apply
 
 ## Audit events NetCrux records {#audit}
 
-Turned on with `suite.audit.path`, suite-wide. The envelope, the format, rotation and failure behaviour are in [the audit log reference](https://edacrux.app/audit-log).
+Turned on with `suite.audit.path`, suite-wide. The envelope, the format, rotation and failure behavior are in [the audit log reference](https://edacrux.app/audit-log).
 
 | Kind | When | Payload |
 |---|---|---|
 | `schematic.opened` | A design is opened, including re-opening one already open, which is exactly the repeat access an investigation looks for. | `source`, `fileCount`, `topModule` |
-| `session.saved` | A session is written. Only on a real write: a cancelled picker and a failed write both record nothing. | `file`, the base name, never the directory |
+| `session.saved` | A session is written. Only on a real write: a canceled picker and a failed write both record nothing. | `file`, the base name, never the directory |
 | `project.saved` | A project file is written with **Save Project As…** (from NetCrux 1.1). Only on a real write, as for `session.saved`. | `file`, the base name, never the directory |
 | `crossprobe.originated` | A cross-probe is sent to another product from the schematic context menu. | `peerId`, `elementKind`, `honored` |
 | `search.executed` | A search result is activated. | `mode`, `resultKind` |
 
-**Five kinds, all of which fire.** `sourceserver.fetched` was listed here as *"registered, no producer"* until 2026-09-19 and has been **removed from the registry**: the centralized source server is unbuilt, and carrying a kind for it meant a catalogue whose reader could not tell "this exists and is quiet" from "this will never exist". It returns when the feature does.
+**Five kinds, all of which fire.** `sourceserver.fetched` was listed here as *"registered, no producer"* until 2026-09-19 and has been **removed from the registry**: the centralized source server is unbuilt, and carrying a kind for it meant a catalog whose reader could not tell "this exists and is quiet" from "this will never exist". It returns when the feature does.
 
 ### What these payloads do not carry {#audit-withheld}
 
@@ -152,7 +152,7 @@ This file is read by whoever runs your log shipper, which is usually not the tea
 
 - **No design source paths.** `schematic.opened` records the top module and the file *count*, never the paths: a source path carries a home directory and a project code name.
 - **No search queries.** A search term in a netlist is a signal or instance name, which is design IP. "What were people looking for in our RTL" is not a question this file is entitled to answer, so it records that a search ran, in which mode, and what class of thing was activated.
-- **No cross-probed element paths.** A hierarchical path is design structure. The event records the peer, the element *kind*, and whether the peer honoured the probe.
+- **No cross-probed element paths.** A hierarchical path is design structure. The event records the peer, the element *kind*, and whether the peer honored the probe.
 
 - **No session paths either.** `session.saved` records the session file's base name (`soc_debug.netcrux`), not the directory it was written to. A session is saved wherever the engineer likes, a home directory or a customer's share, and this file is forwarded off the machine by your log shipper. The name is what an investigation needs; the directory is what it must not export. WaveCrux records the same `file` key with the same meaning, so one log-shipper query serves both products.
 
@@ -166,9 +166,9 @@ This file is read by whoever runs your log shipper, which is usually not the tea
 
 ## Managed installs and updates {#packaging}
 
-**A managed install does not update itself.** An application installed by MSI, `.deb` or `.rpm` makes no update check at all, so it will not offer an in-app update and will not nag: the version is your deployment tooling's business, which is the point of packaging it that way. That behaviour outranks every policy key, including `suite.updateChannel`, because it describes how the application was installed rather than what you configured.
+**A managed install does not update itself.** An application installed by MSI, `.deb` or `.rpm` makes no update check at all, so it will not offer an in-app update and will not nag: the version is your deployment tooling's business, which is the point of packaging it that way. That behavior outranks every policy key, including `suite.updateChannel`, because it describes how the application was installed rather than what you configured.
 
-For installs that do update themselves, pinning, channel selection and an on-prem manifest mirror are suite-wide keys: [the reference](https://edacrux.app/policy-reference#suite-keys) has them, and [Deployment](https://edacrux.app/deployment#updates) has the behaviours worth knowing before you write one.
+For installs that do update themselves, pinning, channel selection and an on-prem manifest mirror are suite-wide keys: [the reference](https://edacrux.app/policy-reference#suite-keys) has them, and [Deployment](https://edacrux.app/deployment#updates) has the behaviors worth knowing before you write one.
 
 !!! tip "See also"
 

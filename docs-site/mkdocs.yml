@@ -65,6 +65,7 @@ nav:
       - Tiers & licensing: licensing.md
       - Updates, issues & privacy: user-guide/updates-and-feedback.md
       - Command-line usage: cli/usage.md
+      - Headless command line, from 2.0: cli/headless.md
       - Web viewer: web-mode.md
   - Working with schematics:
       - Sources, projects & sessions: files-and-projects.md
@@ -83,6 +84,7 @@ nav:
       - Slack overlay: slack-overlay.md
       - CXP integration reference: integrations/cxp.md
       - Use in VS Code: vscode.md
+      - For coding agents: agents.md
       - ROHD + EDACrux, from 1.2: rohd-and-edacrux.md
   - Administration:
       - Org-wide configuration: administration.md

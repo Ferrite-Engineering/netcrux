@@ -13,6 +13,7 @@ Cross-probe is configured in `Settings → CXP Cross-Probe`:
 - **Enable CXP server**, on by default. Cross-probe is meant to work without setup.
 - **CXP port**: default `54323`, any value from 1 to 65535, applied when you press ++enter++.
 - **Request attention on cross-probe**: bounce the dock icon or flash the taskbar when a peer's cross-probe is acted on. It never steals focus.
+- **Bring the target forward on a directed cross-probe**: when you cross-probe to one named app, that app comes to the front. Both apps need this on. A broadcast selection never brings an app forward.
 - **Broadcast selection automatically**: announce your selection to connected peers as you select.
 - **CXP Status**: **Running on port 54323** or **Stopped**, and the number of connected peers.
 
@@ -35,7 +36,7 @@ exact message vocabulary is in the
 
 ### Receiving a property {#receive-property}
 
-When a formal property fails in SimCrux, **Show in NetCrux** sends the first
+When a formal property fails in SimCrux, **Open in NetCrux** sends the first
 signal the property reads. NetCrux finds it in the scope its path names, selects
 it, and draws its one-step fan-in, the logic that feeds it. The fan-in is drawn
 only when the message says the signal belongs to a formal property (it carries
@@ -51,7 +52,7 @@ feature as the [cone of influence](analysis.md).
 
 ### Receiving timing paths {#receive-timing}
 
-When you select a timing path in SimCrux's Flow Runs, NetCrux highlights the
+When you cross-probe a timing path from SimCrux's Flow Runs, NetCrux highlights the
 path's registers together, in the scope of the path's endpoint, and the Inspector
 shows **Timing path from SimCrux**: how the registers were mapped, the start and
 end registers, which of them sit in another scope or are not in this design, and
@@ -84,7 +85,7 @@ says to start SimCrux.
 
 ### Slack overlay {#slack}
 
-<span class="tier tier-pro">Pro</span> NetCrux Pro can colour the registers of
+<span class="tier tier-pro">Pro</span> NetCrux Pro can color the registers of
 the open design by the slack an implementation run reports. See
 [Slack overlay](slack-overlay.md).
 

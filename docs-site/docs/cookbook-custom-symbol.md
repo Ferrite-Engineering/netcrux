@@ -29,7 +29,7 @@ Know the module's exact module type name and its port list: names, and which sid
 
 4. **Place the port anchors.**
 
-    On the **Port Anchors** tab, **Add port** for each port, typing its name exactly as the module declares it, pick its side, and set its position with the sliders so wires meet the shape at the right point, not the bounding box. Give each port its own position: ports left at the same spot are spread apart around it. Each pin whose name matches is labelled beside it on the drawing; see [How a symbol is sized, labelled and pinned](customizing.md#sizing).
+    On the **Port Anchors** tab, **Add port** for each port, typing its name exactly as the module declares it, pick its side, and set its position with the sliders so wires meet the shape at the right point, not the bounding box. Give each port its own position: ports left at the same spot are spread apart around it. Each pin whose name matches is labeled beside it on the drawing; see [How a symbol is sized, labeled and pinned](customizing.md#sizing).
 
 5. **Set the metadata and scope.**
 

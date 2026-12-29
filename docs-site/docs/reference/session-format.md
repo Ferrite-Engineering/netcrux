@@ -1,6 +1,6 @@
 # Session file format (`.netcrux`)
 
-A NetCrux session is a JSON document capturing one tab's view state. It is written by `File → Save Session As…` (++cmd+s++ / ++ctrl+s++) and read back by `File → Open Session…` (++cmd+l++ / ++ctrl+l++) into the active tab, or into a tab of its own by `File → Open Project…`, `netcrux --session <file>` and `netcrux <file>.netcrux`. For what sessions are for, see [Sources, projects & sessions](../files-and-projects.md#sessions).
+A NetCrux session is a JSON document capturing one tab's view state. It is written by `File → Save Session As…` (++cmd+shift+s++ / ++ctrl+shift+s++) and read back by `File → Open Session…` (++cmd+l++ / ++ctrl+l++) into the active tab, or into a tab of its own by `File → Open Project…`, `netcrux --session <file>` and `netcrux <file>.netcrux`. For what sessions are for, see [Sources, projects & sessions](../files-and-projects.md#sessions).
 
 ```json
 {
@@ -85,7 +85,7 @@ Each entry names its element with a `targetKind` (`cell`, `port`, `boundaryPort`
 | `moduleName` | The module of the scope the element was annotated in. Element ids are local to a module, so this says which module's `u_fifo` is meant. Absent in entries written before NetCrux recorded it; those are matched by id in whichever scope is open. |
 | `sessionLayerId`, `sessionLayerLabel` | From NetCrux 1.1: the collaborative session an annotation was written in, and that session's label. Annotations with the same layer are grouped in the Annotations panel and hidden or deleted together. Absent for a note written outside a session. |
 | `authorId` | From NetCrux 1.1: the session participant who wrote a note that belongs to somebody else. Such a note can be hidden or deleted but not edited. Absent for your own notes. |
-| `colorArgb` | From NetCrux 1.1: the author's colour when the note was written in a session, as a 32-bit ARGB integer, kept fixed so the note does not change colour in later sessions. |
+| `colorArgb` | From NetCrux 1.1: the author's color when the note was written in a session, as a 32-bit ARGB integer, kept fixed so the note does not change color in later sessions. |
 | `hidden` | From NetCrux 1.1: `true` while the note's layer is hidden from the schematic; absent otherwise. |
 | `labelDx`, `labelDy` | From NetCrux 1.2: where the note's callout label sits relative to its element on the schematic, in screen pixels at any zoom. Absent at the defaults (`0` and `-32`, just above the element). Moving the label never moves the note to another element. |
 | `collapsed` | From NetCrux 1.2: `true` while the note's callout is folded to a numbered dot; absent otherwise. |

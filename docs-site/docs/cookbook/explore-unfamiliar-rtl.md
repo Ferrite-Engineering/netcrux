@@ -39,7 +39,7 @@ Someone handed you a block you have never seen, and you want its shape before yo
 
     With `Settings → General → Restore tabs on launch` on, the tab comes back at the next launch. **Copy Path** on the canvas context menu puts an element's full path on the clipboard for your notes.
 
-    For a view you want to come back to on purpose rather than automatically, `File → Save Session As…` (++cmd+s++ / ++ctrl+s++) writes a `.netcrux` session. Reopening one re-elaborates its sources and then puts the view back: the scope you were in, the expanded hierarchy rows, the selection, and the zoom and pan. If the saved scope no longer exists in the design, the tab opens at the top, fitted. The trace overlay is not restored: re-issue the trace and it recomputes. See [Sessions](../files-and-projects.md#sessions).
+    For a view you want to come back to on purpose rather than automatically, `File → Save Session As…` (++cmd+shift+s++ / ++ctrl+shift+s++) writes a `.netcrux` session. Reopening one re-elaborates its sources and then puts the view back: the scope you were in, the expanded hierarchy rows, the selection, and the zoom and pan. If the saved scope no longer exists in the design, the tab opens at the top, fitted. The trace overlay is not restored: re-issue the trace and it recomputes. See [Sessions](../files-and-projects.md#sessions).
 
 ## Tips {#tips}
 

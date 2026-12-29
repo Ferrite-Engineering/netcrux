@@ -34,6 +34,9 @@ that make interop work. The protocol itself is specified at
 - **Request attention on cross-probe**, on by default. Bounces the dock
   icon (or flashes the taskbar) when a peer's cross-probe is acted on. It
   never steals focus.
+- **Bring the target forward on a directed cross-probe**. When you
+  cross-probe to one named app, that app comes to the front. Both apps need
+  this on. A broadcast selection never brings an app forward.
 - **Broadcast selection automatically**, on by default. Announces your
   selection to connected peers as you select. When off, only explicit
   sends from the Cross-Probe panel go out.
@@ -164,7 +167,7 @@ implementation-flow results send, and advertises the kinds as
 | `request_highlight` | `signal` or `net` whose path starts with the top module | Found in the scope the path names, which is then shown. It is never matched by its last segment in another scope; a name that is not there is `honored: false`. |
 | `request_highlight` | `signal` or `net` naming the start or end register of the timing path received last, while that path is still selected | The path stays selected, the register becomes the primary selection, and the view is framed on it. Any change of selection in between makes it an ordinary highlight. |
 | `request_highlight` | `signal` with `formal.property_kind` or `formal.property_label` | A formal property's failing signal: selected, and its one-step fanin drawn. NetCrux Pro's cone of influence widens it. |
-| `request_highlight` | `cell` | Selected by its netlist name in its scope and centred. |
+| `request_highlight` | `cell` | Selected by its netlist name in its scope and centered. |
 | `request_highlight` | `property` | The cone of every signal the property reads, a NetCrux Pro feature. Open core answers `honored: false` and says so in a message. NetCrux reads the property only from a source file of the design you have open. |
 | `request_highlight` | `timing_path` | `honored: false`: a timing path's id is opaque, so NetCrux acts on the registers that travel beside it in a selection. |
 | `notify_selection` | `timing_path` with `signal` and `source` elements | The path's registers are highlighted together in the endpoint's scope, and the Inspector shows **Timing path from SimCrux**: how the registers were mapped (nearest register, statement, always block or unmapped, exactly as sent), the start and end registers, which of them are in another scope or not in this design, and the statements. **Dismiss** removes it. It lands in the tab that is active when it arrives. |

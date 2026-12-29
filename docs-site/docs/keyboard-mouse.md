@@ -12,7 +12,7 @@ These are the default bindings that ship with NetCrux. Every one of them is rebi
 | ++cmd+shift+o++ / ++ctrl+shift+o++ | Open Source Files… | File |
 | ++cmd+l++ / ++ctrl+l++ | Open Session… | File |
 | ++cmd+i++ / ++ctrl+i++ | Import Vivado Filelist… | File |
-| ++cmd+s++ / ++ctrl+s++ | Save Session As… | File |
+| ++cmd+shift+s++ / ++ctrl+shift+s++ | Save Session As… | File |
 | ++cmd+shift+e++ / ++ctrl+shift+e++ | Export as PNG… | File |
 | ++alt+e++ | Export as SVG… | File |
 | ++alt+j++ | Export as JSON… | File |
