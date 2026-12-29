@@ -23,7 +23,7 @@ These are the default bindings that ship with NetCrux. Every one of them is rebi
 | ++cmd+shift+p++ / ++ctrl+shift+p++ | Command Palette… | View |
 | ++cmd+equal++ or ++cmd+plus++ / ++ctrl+equal++ or ++ctrl+plus++ | Zoom In | View |
 | ++cmd+minus++ / ++ctrl+minus++ | Zoom Out | View |
-| ++cmd+0++ / ++ctrl+0++ | Zoom to Fit | View |
+| ++cmd+0++ / ++ctrl+0++ | Fit All | View |
 | ++cmd+1++ / ++ctrl+1++ | Toggle Hierarchy Tree | View |
 | ++cmd+2++ / ++ctrl+2++ | Toggle Inspector | View |
 | ++option+enter++ / ++alt+enter++ | Properties: the Inspector on the selection, with focus (from NetCrux 1.2) | View |
@@ -47,7 +47,7 @@ These are the default bindings that ship with NetCrux. Every one of them is rebi
 
 Tab cycling uses ++ctrl++ on every platform, macOS included: ++cmd+tab++ is the system app switcher.
 
-Zoom In answers to the modifier with `=` and with `+`, so it works on every keyboard layout: on a US layout `=` is the unshifted key, and on Swedish, German and most other European layouts `+` has its own key. ++cmd+shift+equal++ / ++ctrl+shift+equal++ and the numpad forms (numpad ++plus++, numpad ++minus++ and numpad ++0++ with the modifier) work as well. The extra forms follow the default binding: once you rebind Zoom In, Zoom Out or Zoom to Fit, only the key you chose triggers it. The menu shows the `=` form.
+Zoom In answers to the modifier with `=` and with `+`, so it works on every keyboard layout: on a US layout `=` is the unshifted key, and on Swedish, German and most other European layouts `+` has its own key. ++cmd+shift+equal++ / ++ctrl+shift+equal++ and the numpad forms (numpad ++plus++, numpad ++minus++ and numpad ++0++ with the modifier) work as well. The extra forms follow the default binding: once you rebind Zoom In, Zoom Out or Fit All, only the key you chose triggers it. The menu shows the `=` form.
 
 **Zoom to Selection** (++z++) frames the selected elements and, while a fanin or fanout trace is showing, every cell and wire the trace highlights. On macOS the menu bar shows no key beside it, or beside **Show Fan-in** and **Show Fan-out**: the macOS menu bar only displays keys that carry a modifier. The keys still work, and the command palette and the toolbar tooltip show them.
 
