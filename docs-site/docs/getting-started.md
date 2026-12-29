@@ -53,7 +53,19 @@ Yosys's built-in `read_verilog -sv` reads the synthesizable core of SystemVerilo
 - a package import inside a module, in its header (`module m import p::*; #(...)`) or its body;
 - a cast of a non-constant expression to a named type, such as `state_t'(x)` as a `case` expression.
 
-When the built-in reader stops at one of these, NetCrux says which construct it was and that the design is not at fault. If your Yosys includes the [yosys-slang](https://github.com/povik/yosys-slang) front end (the OSS CAD Suite build does; Homebrew's does not), NetCrux reads the design again with `read_slang`, which handles the full language, and opens it. Otherwise install such a Yosys and point NetCrux at it in Settings, or convert the sources with [sv2v](https://github.com/zachjs/sv2v) first. A design read with `read_slang` draws each port connection as a buffer cell and an asynchronously reset flip-flop as `$aldff`.
+When the built-in reader stops at one of these, NetCrux says which construct it was and that the design is not at fault. Many more stop it in large open cores: assignment patterns such as `'{default: '0}` in a package, and unpacked-array parameters. If your Yosys includes the [yosys-slang](https://github.com/povik/yosys-slang) front end (the [OSS CAD Suite](#oss-cad-suite) build does; Homebrew's does not), NetCrux reads the design again with `read_slang`, which handles the full language, and opens it. From NetCrux 2.1 it does so whenever the built-in reader stops in one of your source files, whatever the construct; before 2.1, only for the three above. Otherwise install such a Yosys and point NetCrux at it in Settings, or convert the sources with [sv2v](https://github.com/zachjs/sv2v) first. A design read with `read_slang` draws each port connection as a buffer cell and an asynchronously reset flip-flop as `$aldff`.
+
+From NetCrux 2.1, `Settings → Engines` says under the Yosys path whether the configured Yosys has yosys-slang, and when the built-in reader stops at a design and your Yosys has none, the first row in **Diagnostics** says to install the OSS CAD Suite.
+
+On an Apple M4 Pro, with the OSS CAD Suite of October 2026, yosys-slang read these open cores that the built-in reader of Yosys 0.70 refused:
+
+| Design (top) | Built-in reader | yosys-slang | Time | Peak memory |
+|---|---|---|---|---|
+| CVA6 (`cva6`, `cv64a6_imafdc_sv39`) | stops at a `return` | opens | 3.8 s | 1.2 GB |
+| OpenTitan AES (`aes`) | stops at an unpacked-array parameter | opens | 1.6 s | 330 MB |
+| OpenTitan UART (`uart`) | stops at an assignment pattern | opens | 0.1 s | 43 MB |
+| Ibex (`ibex_core`) | stops at an assignment pattern | opens | 0.2 s | 68 MB |
+| Ibex (`ibex_top`) | stops at an assignment pattern | stops: yosys-slang does not read a variable initialized from other signals | | |
 
 VHDL is lowered to Verilog first: NetCrux runs `ghdl --synth --out=verilog <vhdl files> -e <top>` as a separate process and hands the emitted Verilog to Yosys. You need `ghdl` on your `PATH` and nothing else: no `ghdl-yosys-plugin`, and no plugin-capable Yosys build. GHDL elaborates the top unit named by the project's top module; VHDL files opened without a project that names one are elaborated with the entity name `top`. GHDL is GPLv2 and is invoked as a separate program, never linked in.
 
@@ -80,11 +92,59 @@ The Hierarchy, Search, the Inspector and cone views all work on a scope that is 
 
 | Platform | Typical install |
 |---|---|
-| Linux | `apt install yosys`, or [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) |
-| macOS | `brew install yosys`, or OSS CAD Suite |
-| Windows | `winget install YosysHQ.Yosys`, or OSS CAD Suite |
+| Linux | `apt install yosys`, or the [OSS CAD Suite](#oss-cad-suite) |
+| macOS | `brew install yosys`, or the OSS CAD Suite |
+| Windows | `winget install YosysHQ.Yosys`, or the OSS CAD Suite |
+
+Homebrew's and most distributions' Yosys have no yosys-slang front end, so much modern SystemVerilog will not open with them (see [which SystemVerilog it reads](#systemverilog-subset)). For that, install the OSS CAD Suite, below.
 
 A Yosys JSON netlist your flow already wrote does not need Yosys: [`File → Open Netlist JSON…`](files-and-projects.md#json) reads it as it is. Nor, from NetCrux 1.2, does a gate-level Verilog netlist: the [native gate-level reader](files-and-projects.md#native-reader) reads it directly. Everything else needs it. Without Yosys, elaboration fails with *"Yosys could not be found or run. Install Yosys, or set its path in Settings → Engines."* and the status bar shows **Yosys not found**.
+
+### Install the OSS CAD Suite for modern SystemVerilog {#oss-cad-suite}
+
+The [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) is YosysHQ's daily build of Yosys and the open-source tools around it, with the yosys-slang front end. It is one archive per platform, extracted anywhere, with no administrator rights and no build. NetCrux does not ship it; you install it beside NetCrux.
+
+1. Download the archive for your platform from the [latest release](https://github.com/YosysHQ/oss-cad-suite-build/releases/latest):
+
+    | Platform | Archive |
+    |---|---|
+    | macOS on Apple silicon | `oss-cad-suite-darwin-arm64-<date>.tgz` |
+    | Linux x86_64 | `oss-cad-suite-linux-x64-<date>.tgz` |
+    | Linux on ARM64 | `oss-cad-suite-linux-arm64-<date>.tgz` |
+    | Windows x86_64 | `oss-cad-suite-windows-x64-<date>.tgz` |
+
+    There is no current build for Intel Macs: YosysHQ stopped making one after the release of July 27, 2026 (`oss-cad-suite-darwin-x64-20260727.tgz`, still on its [release page](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-07-27)). On an Intel Mac, use that release, or convert the sources with [sv2v](https://github.com/zachjs/sv2v) and open its output.
+
+2. Extract it to a folder of your choice. The archive holds one folder, `oss-cad-suite`. On macOS and Linux, `tar -xzf oss-cad-suite-<platform>-<date>.tgz`. On Windows, choose a folder whose path has no spaces, such as `C:\`, and in a Command Prompt there run `tar -xzf oss-cad-suite-windows-x64-<date>.tgz` (`tar` comes with Windows 10 and 11).
+
+3. On macOS, clear the download quarantine once, or macOS refuses to run the tools. In Terminal, in the folder you extracted to:
+
+    ```bash
+    cd oss-cad-suite
+    ./activate
+    ```
+
+4. Point NetCrux at its Yosys: `Settings → Engines → Yosys binary path` → **Custom**, then in **Yosys executable path**:
+
+    | Platform | Path |
+    |---|---|
+    | macOS, Linux | `<folder>/oss-cad-suite/bin/yosys` |
+    | Windows | `<folder>\oss-cad-suite\bin\yosys.exe` |
+
+    This needs no shell setup, and it is the way for NetCrux opened from the Dock, Finder, a desktop launcher or the Start menu, which do not read your shell's `PATH`. The line under the path then reads **This Yosys has the yosys-slang front end**. For one launch, `--yosys-path <path>` on the command line does the same.
+
+5. Or put the suite first on `PATH` and leave the setting on **Auto-detect**. NetCrux then finds it only when started from a shell set up this way:
+
+    | Shell | Command |
+    |---|---|
+    | bash, zsh (macOS, Linux) | `export PATH="<folder>/oss-cad-suite/bin:$PATH"` (add it to `~/.zshrc` or `~/.bashrc` to keep it), or `source <folder>/oss-cad-suite/environment` |
+    | fish | `fish_add_path "<folder>/oss-cad-suite/bin"`, or `source <folder>/oss-cad-suite/environment.fish` |
+    | Windows Command Prompt | `<folder>\oss-cad-suite\environment.bat` |
+    | Windows PowerShell | `. <folder>\oss-cad-suite\environment.ps1` |
+
+    Then start NetCrux from that shell. `environment` also puts the suite's own Python, Verilator and GHDL on `PATH`.
+
+If the line under the path says NetCrux **could not check for yosys-slang** because this Yosys did not run, the path is wrong or, on macOS, step 3 was skipped. If it says the Yosys **has no yosys-slang front end**, the path names another Yosys. On Windows, if the custom path does not run, start NetCrux from a Command Prompt where `environment.bat` has run, as in step 5.
 
 ### Pointing NetCrux at a specific Yosys {#yosys-path}
 
