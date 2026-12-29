@@ -3,7 +3,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/help_urls.dart';
 import 'package:netcrux/features/workspace/widgets/empty_canvas_docs_hint.dart';

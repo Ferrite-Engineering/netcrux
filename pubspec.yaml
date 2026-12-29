@@ -295,7 +295,7 @@ dependencies:
 dev_dependencies:
   # Resolved-AST source analysis for the static guards under `test/static/`
   # (the per-tab provider scope-leak scanner). The same window as crux_guards:
-  # the one `test` accepts alongside the `test_api` that Flutter 3.50.1's
+  # the one `test` accepts alongside the `test_api` that the pinned Flutter's
   # flutter_test locks.
   analyzer: '>=13.0.0 <15.0.0'
   build_runner: ^2.15.0
