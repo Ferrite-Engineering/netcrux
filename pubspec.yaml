@@ -330,6 +330,11 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  # The macOS runner takes its plugins from Swift packages and has no Podfile.
+  # Opted in here, per project, so a machine whose global flutter config says
+  # otherwise still builds the same way.
+  config:
+    enable-swift-package-manager: true
   assets:
     # EPL-2.0 license text for the layout engine, elkrs (the Rust port of
     # the Eclipse Layout Kernel, `native/vendor/elkrs`). It ships in every
