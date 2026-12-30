@@ -77,6 +77,32 @@ Notes written before NetCrux 1.2 have no record to compare against and are never
 
 Annotations belong to the design in the tab where you made them. Switch to another tab and the Annotations tab lists that design's annotations instead, and a cell's badge only appears on the design it was annotated in. NetCrux also records which module an element was annotated in, so a note on one module's `u_fifo` does not badge another module's `u_fifo`.
 
-!!! note "They travel with the session"
+!!! note "They travel with the session, or with the design"
 
-    Annotations are saved in the `.netcrux` session file, which holds one tab's design. Save the session (++cmd+shift+s++ / ++ctrl+shift+s++) to keep them; opening the session brings them back. See [Sources, projects & sessions](files-and-projects.md#sessions) and the [session file format](reference/session-format.md#annotations).
+    Annotations are saved in the `.netcrux` session file, which holds one tab's design. Save the session (++cmd+shift+s++ / ++ctrl+shift+s++) to keep them; opening the session brings them back. See [Sources, projects & sessions](files-and-projects.md#sessions) and the [session file format](reference/session-format.md#annotations). From NetCrux 2.1 a design can keep them in a folder beside it instead, for version control: see [below](#folder).
+
+## Threads, from NetCrux 2.1 {#threads}
+
+From NetCrux 2.1 every annotation is a thread that can be answered and closed, so a review can happen in the notes themselves.
+
+- **Reply.** Choose **Reply** on a row's **…** menu in the Annotations tab: the thread opens under the row with the cursor in **Reply**. Type and press Enter, or **Add Reply**. A reply is Markdown, like a body, and is kept in order under the note; replies are not edited afterwards. A note that has replies shows their count (**1 reply**) under its row, which shows or hides them.
+- **Resolve.** **Resolve** on the same menu, or beside the reply count, marks the thread done; the row then says **Resolved**, and **Reopen** opens it again. A note stays an open thread until it is resolved, whether or not anyone has replied. The **Hide Resolved** button at the top of the tab hides resolved notes.
+- **From a callout.** Under an open callout, with the pointer, the round button resolves or reopens the thread and the reply button opens the thread in the Annotations tab with the cursor in **Reply**. From the keyboard, Enter on the callout opens its note in the Annotations tab, where the row's menu has both.
+- **On the schematic.** A badge is drawn as before while any note on its element is open, and faded once every note on it is resolved, so the open threads are the ones that stand out.
+- **In the Hierarchy.** Each scope row shows how many open notes are on elements of its module, beside a note icon, and a screen reader reads the count with the row.
+- **Who wrote it.** Set `Settings → General → Your name on notes` once: new notes start with it in **Author**, and replies are signed with it. With no name set, replies are unsigned (the thread says "Unsigned" and **Reply** reminds you to set a name). NetCrux never takes a name from your computer's user account.
+
+## Notes kept with the design, from NetCrux 2.1 {#folder}
+
+A session file holds a tab's zoom, pan and selection, which change all the time; it is a poor thing to commit or review. From NetCrux 2.1 a design can keep its notes in a folder beside it, one small file per note, meant for version control.
+
+- **Turn it on.** In the Annotations tab, open the **…** menu at the top (**Where notes are kept**) and choose **Keep Notes in a Folder**. NetCrux writes every note of the tab into the folder, and from then on writes each change as it happens. The tab says **Kept in** and the folder's name.
+- **Where it is.** Beside the file the design was opened from, with `.netcrux-notes` added to its name: `cpu.f.netcrux-notes/` for a design opened from `cpu.f`, and the same for a `.crux-project`, a `.netcrux-project` or a Yosys JSON netlist. For source files opened directly, the first source names it (`alu.v.netcrux-notes/`).
+- **The folder is the setting.** A design whose folder exists keeps its notes there, for everyone who opens it, including colleagues who clone the repository. Commit the folder with the design. The session saved afterwards carries no notes.
+- **One file per note.** Each note is `<id>.json`, with sorted keys, so a change to one note changes one file, and two people who each add notes on their own branch never conflict. The format is the [notes folder format](reference/notes-format.md).
+- **Changes on disk.** NetCrux watches the folder: a pull, a checkout or an edit in another program shows in the Annotations tab within a few seconds.
+- **A merge conflict.** If a note's file has git conflict markers (or is not a note at all), the Annotations tab names the file and the line, the note keeps the last version NetCrux read, and it cannot be replied to or resolved until the file is fixed. NetCrux never writes over or deletes such a file. Resolve the conflict in the file; NetCrux reads it again.
+- **A note whose element is gone** is listed under **Missing from this design**, as before. It is never deleted. A note also records the version of the design it was written against; when the design's files have changed since, its row says **Written against another version of the design**.
+- **Opening a session on such a design.** The folder's notes are the ones shown. Notes the session has that the folder does not are written into the folder once; nothing in the folder is deleted.
+- **Turn it off.** **Keep Notes in the Session** in the same menu moves the notes back into the session and deletes the note files and the folder. While a note file cannot be read it is refused, so no note is lost.
+- **From the command line and agents.** `netcrux notes` lists a design's notes with their status, and `netcrux add-note` adds a note or a reply; see the [headless command line](cli/headless.md#notes).

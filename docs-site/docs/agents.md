@@ -8,9 +8,11 @@ Every answer is also a command, with the same output.
 ## What the server offers
 
 The server is started with `netcrux mcp --root <project directory>`. It speaks
-MCP over standard input and output, runs on your machine, writes nothing into
-your tree except the SVG file a `render` call names, and opens no listening
-socket. Every path a tool receives, the SVG file included, must
+MCP over standard input and output, runs on your machine and opens no
+listening socket. It writes nothing into your tree except the SVG file a
+`render` call names and, from NetCrux 2.1, the one thing `add_note` is for: a
+note file in the design's notes folder. Every path a tool receives, those
+included, must
 be inside `--root` (the working directory when omitted), and so must every file
 a `.crux-project` manifest or a `.f` filelist names; a path outside it, a
 symbolic link that leads outside it, or a network path is refused and never
@@ -35,6 +37,15 @@ module.
 | `search` | Cells, nets, ports or modules whose name contains the query (or matches a glob): path, module, type, width and location |
 | `connections` | For a cell, each pin with its direction and net; for a net, the pins that drive it and the pins it drives. One step, inside the module that holds it |
 | `render` | Writes an SVG file of the cones (`cone`), nets (`net`) and instances (`instance`) asked for, or of the whole top scope, drawn as the desktop app draws them, and returns the file written. Every cell, port, net and scope in the file is a `<g>` with `data-path`, `data-driver` and `data-model`, so the drawing reads back without its geometry |
+| `notes` | From NetCrux 2.1: the review notes kept beside the design, with their replies, whether each thread is resolved, and whether each note's element is still in the design |
+| `add_note` | From NetCrux 2.1: writes a note on a cell or net (`target`), or a reply to a note (`reply_to`), into the design's notes folder, for a person to read in the NetCrux app; the answer names the file it wrote |
+
+`add_note` writes only the design's [notes folder](reference/notes-format.md),
+which must be inside `--root` like every path. Name yourself in `author`; the
+note is otherwise unsigned. A note is a question or a finding for a person to
+check, not a verdict. In NetCrux 2.1 the Pro command's server below does not
+list `notes` and `add_note`; it runs both as commands, and the free
+`netcrux mcp` serves them.
 
 A `render` picture is for a person to look at beside the citation, not in its
 place. The `render` command takes more options than the tool, such as the
@@ -55,7 +66,7 @@ from, not a proven cause. Check it against the simulation. Both Pro tools need a
 Pro license, read on every call from `--license-file`, then the
 `NETCRUX_LICENSE_FILE` environment variable, then the organization's
 `.crux-policy.json`, and checked offline. Below Pro each answers with a license
-error and runs nothing; the four other tools answer at every tier.
+error and runs nothing; the other tools answer at every tier.
 
 Each tool is also a command, with the same inputs as flags and the same output
 with `--json`:
@@ -65,6 +76,7 @@ netcrux info rtl/top.sv rtl/alu.sv --json
 netcrux search build/top.json fifo --kind cell --json
 netcrux connections design.crux-project top.u_core.alu_y --json
 netcrux render build/top.json --cone top.u_core.alu_y --svg alu_y.svg --json
+netcrux notes design.crux-project --open --json
 ```
 
 A tool's text is byte for byte what the command writes, so a script and an

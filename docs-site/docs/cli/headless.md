@@ -7,12 +7,14 @@ netcrux info <design>... [--top <module>] [--json]
 netcrux search <design>... <query> [--top <module>] [--kind <kind>] [--glob] [--limit <n>] [--json]
 netcrux connections <design>... <name> [--top <module>] [--json]
 netcrux render <design>... --svg <file> [--cone <name>]... [--net <name>]... [--instance <path>]... [options] [--json]
+netcrux notes <design>... [--top <module>] [--open] [--json]
+netcrux add-note <design>... --text <text> (--target <name> | --reply-to <id>) [--author <name>] [--title <title>] [--top <module>] [--json]
 netcrux mcp [--root <dir>] [--license-file <path>]
 netcrux --version
 netcrux --help
 ```
 
-`netcrux <command> --help` prints the flags of one command. The four commands are free in every edition, and none of them reads a license.
+`netcrux <command> --help` prints the flags of one command. The commands are free in every edition, and none of them reads a license. `notes` and `add-note` are from NetCrux 2.1.
 
 ## What a design can be
 
@@ -87,6 +89,13 @@ Every cell, module port, net and scope in the file is a `<g>` element with three
 `render` writes SVG only. A picture drawn without the app would differ from the one the app draws, so `--png` is refused: convert the SVG with a tool such as `rsvg-convert` or Inkscape, or use **Export as PNG…** in the app.
 
 The answer lists the file written (its path, format and size in bytes) and, for each scope drawn, its path, module, targets and the number of cells, module ports and nets drawn. The layout engine ships in the `lib/` directory beside `bin/netcrux`, and `render` loads it from there only, never from the directory it runs in; if it is missing, `render` is an engine error that names the file.
+### notes {#notes}
+
+`netcrux notes <design>...` lists the review notes kept in the design's [notes folder](../reference/notes-format.md), oldest first: each note's id, element, title, text, author, times, replies, whether its thread is resolved, and its `status` against the design as elaborated now: `anchored` (the element is there and matches what was recorded), `drifted` (it is there but changed), `missing` (the design no longer has it; the note is kept and listed) or `scope` (a note on a whole scope). `same_design` says whether the note was written against a design with the same fingerprint. Each note on a cell or net has a `location` with its link, as `search` gives. `--open` lists only notes whose thread is open. A design without a folder has no notes (`exists` is `false`). A note file that cannot be read is a warning naming the file and the line; the other notes are still listed. It writes nothing.
+
+### add-note
+
+`netcrux add-note <design>... --text <text>` writes one note into the design's notes folder, creating the folder when needed, and names the file it wrote in `written`. With `--target <name>` it is a new note on that cell or net, named as `connections` takes it; a net of more than one bit needs its bit (`top.u_core.data[3]`), since a note is on one bit. With `--reply-to <id>` it is a reply appended to that note's thread, and only that note's file is rewritten. `--author` signs it; without it the note or reply is unsigned. `--title` gives a new note a title. A target that is not in the design, a note that does not exist, or a note whose file cannot be read (a reply would overwrite it) is an input error, and nothing is written.
 
 ## Reading the answer
 
@@ -130,6 +139,10 @@ netcrux render build/top.json --cone top.u_core.acc_q --depth 3 --title "acc_q f
 
 # A gate-level net with its driver and loads, in the library's gate shapes
 netcrux render build/top_gl.json --net top.u_core.n42 --liberty pdk/sky130_fd_sc_hd__tt_025C_1v80.lib --svg n42.svg
+
+# Leave a note on a cell for a reviewer, then list the open threads
+netcrux add-note design.crux-project --target top.u_core.u_fifo --text "Check the full flag" --author ci
+netcrux notes design.crux-project --open
 ```
 
 In a script, test the exit code, then read `body`:
@@ -146,14 +159,14 @@ esac
 
 ## netcrux mcp
 
-`netcrux mcp --root <dir>` serves the same four commands as tools over the Model Context Protocol, on standard input and output (newline-delimited JSON-RPC), for an MCP client such as an editor or an assistant that you configure to start it. Each tool takes the same inputs as its command's flags and returns, as its first text content, the same document the command writes with `--json`, byte for byte.
+`netcrux mcp --root <dir>` serves the same commands as tools over the Model Context Protocol (`add-note` as the tool `add_note`), on standard input and output (newline-delimited JSON-RPC), for an MCP client such as an editor or an assistant that you configure to start it. Each tool takes the same inputs as its command's flags and returns, as its first text content, the same document the command writes with `--json`, byte for byte.
 
 | Flag | Effect |
 | --- | --- |
 | `--root <dir>` | Every path a tool receives must be inside this directory, and so must every file a `.crux-project` or `.f` filelist names. The default is the working directory. A path outside it, a symbolic link that leads outside it or a network path is refused and never opened. |
-| `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The four tools here read no license. |
+| `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The tools here read no license. |
 
-The `render` tool takes `design`, `top`, `cone`, `net`, `instance` and `svg`; its other flags are for the command line only. The server writes nothing into the directory except the SVG file a `render` call names, which must be inside `--root` like every other path, and it opens no listening socket. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
+The `render` tool takes `design`, `top`, `cone`, `net`, `instance` and `svg`; its other flags are for the command line only. The server writes nothing into the directory except the SVG file a `render` call names and what `add_note` writes: the design's notes folder and one note file in it, all of which must also be inside `--root` (a notes folder that is a symbolic link out of it is refused), and the answer names the file. It opens no listening socket. Over MCP a note text that starts with `-` is refused as a usage error, as every text argument that could read as a flag is; begin it with another character. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
 
 Its only network traffic is a usage count: for each tool call, the tool's name, its outcome and how long it took, never an argument, a path or a name from your design. The count is sent only when usage sharing is on in the NetCrux desktop app on that machine (`Settings → Privacy → Send anonymous usage statistics`), and never when the `CI` environment variable is set. See [Updates, issues & privacy](../user-guide/updates-and-feedback.md).
 

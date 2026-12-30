@@ -71,6 +71,7 @@ nav:
       - Sources, projects & sessions: files-and-projects.md
       - Project file format: reference/project-format.md
       - Session file format: reference/session-format.md
+      - Notes folder format, from 2.1: reference/notes-format.md
       - Navigating the schematic: navigating.md
       - Tracing signals: tracing.md
       - Structural analysis: analysis.md

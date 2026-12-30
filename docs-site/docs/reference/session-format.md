@@ -91,6 +91,12 @@ Each entry names its element with a `targetKind` (`cell`, `port`, `boundaryPort`
 | `collapsed` | From NetCrux 1.2: `true` while the note's callout is folded to a numbered dot; absent otherwise. |
 | `witness` | From NetCrux 1.2: what the element was when the note was written, as `{"facts": {...}}`: a cell's `type` and `param.<name>` values; a pin's cell type and parameters with `pin.direction` and `pin.width`; a boundary port's `direction` and `width`; a net's `driver`. After the design is elaborated again, a note whose element no longer matches is marked drifted. Absent for a note on a scope and for notes written before NetCrux 1.2. |
 
+| `replies` | From NetCrux 2.1: the note's thread, oldest first, each `{"author", "createdAtMillis", "text"}` (`author` absent when unsigned). Absent when there are none. |
+| `resolved` | From NetCrux 2.1: `true` when the thread is resolved; absent while it is open. |
+| `designFingerprint` | From NetCrux 2.1: the design the note was written against, as the headless command line's `design.fingerprint` value. Absent when unknown. |
+
+A design that keeps its notes in a folder beside it ([notes folder format](notes-format.md)) saves no `annotations` in its session from NetCrux 2.1.
+
 The `labelDx`, `labelDy`, `collapsed` and `witness` fields use the same names and meaning as WaveCrux's annotation records. NetCrux 1.1 reads a note that has them and leaves them out when it saves the session again.
 
 An entry with a missing required field or an unknown `targetKind` is skipped and the rest of the session loads.
