@@ -17,8 +17,9 @@ import 'package:netcrux/core/theme/netcrux_colors.dart';
 /// Each brightness also has a high-contrast variant, wired into
 /// [MaterialApp.highContrastTheme] / [MaterialApp.highContrastDarkTheme] so
 /// that when the OS reports the "increase contrast" accessibility setting the
-/// chrome hardens: fully-opaque, maximum-visibility outline colors replace the
-/// seed-derived low-contrast borders. Mirrors WaveCrux's `WavecruxTheme`.
+/// chrome hardens. Its colour scheme is `cruxHighContrastColorScheme`, the one
+/// every product uses: Material 3's maximum-contrast scheme for the brand
+/// seed with fully opaque, maximum-visibility borders.
 abstract final class NetcruxTheme {
   /// Light Material 3 theme.
   static ThemeData light() => _build(Brightness.light);
@@ -38,20 +39,17 @@ abstract final class NetcruxTheme {
 
   static ThemeData _build(Brightness brightness, {bool highContrast = false}) {
     final isDark = brightness == Brightness.dark;
-    var colorScheme = ColorScheme.fromSeed(
-      seedColor: NetcruxColors.brandSeed,
-      brightness: brightness,
-    );
-    if (highContrast) {
-      // Fully-opaque, high-visibility borders. White-on-dark / black-on-light
-      // for the primary outline; a strong grey for the subtler variant.
-      colorScheme = colorScheme.copyWith(
-        outline: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-        outlineVariant: isDark
-            ? const Color(0xFFCCCCCC)
-            : const Color(0xFF333333),
-      );
-    }
+    // High contrast is the suite's one high-contrast scheme for the brand
+    // seed: Material 3's maximum-contrast scheme with fully opaque borders.
+    final colorScheme = highContrast
+        ? cruxHighContrastColorScheme(
+            seedColor: NetcruxColors.brandSeed,
+            brightness: brightness,
+          )
+        : ColorScheme.fromSeed(
+            seedColor: NetcruxColors.brandSeed,
+            brightness: brightness,
+          );
     final canvas = isDark
         ? NetcruxColors.darkCanvasBackground
         : NetcruxColors.lightCanvasBackground;
