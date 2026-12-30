@@ -76,18 +76,32 @@ class SchematicSceneIndex {
   Future<void> _warm() => _warming ??= _buildAhead();
 
   Future<void> _buildAhead() async {
+    // For a large scope each section is collected in an event-loop turn of
+    // its own, so the collection, which has to run on this isolate, is six
+    // shorter pauses between frames rather than one long one.
+    final large =
+        laidOut.graph.cells.length + laidOut.layout.edges.length >=
+        offIsolateThreshold;
+    Future<void> turn() =>
+        large ? Future<void>.delayed(Duration.zero) : Future<void>.value();
     final cells = _Placed.collect<SchematicCell>(
       laidOut.graph.cells,
       (cell) => laidOut.layout.findNode(cell.id),
     );
+    await turn();
     final boundary = _Placed.collect<SchematicBoundaryPort>(
       laidOut.graph.boundaryPorts,
       (port) => laidOut.layout.findNode(port.id),
     );
+    await turn();
     final wires = _Wires.collect(laidOut);
+    await turn();
     final pins = _Pins.collect(cells.items, cells.nodes);
+    await turn();
     final segments = _Segments.collect(wires.routes);
+    await turn();
     final reading = _ReadingOrder.collect(laidOut);
+    await turn();
     final arrays = _SceneArrays(
       cells: cells.boxes,
       boundary: boundary.boxes,

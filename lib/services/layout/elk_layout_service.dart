@@ -6,7 +6,8 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, kIsWeb;
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/port_anchor.dart';
@@ -18,6 +19,7 @@ import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
+import 'package:netcrux/services/layout/elk_layout_prep.dart';
 // Conditional import: the desktop worker's solver factory opens the native
 // elkrs engine. Web never reaches it.
 import 'package:netcrux/services/layout/elk_solver_stub.dart'
@@ -29,6 +31,9 @@ import 'package:netcrux/services/layout/elk_web_solver_stub.dart'
     if (dart.library.js_interop) 'package:netcrux/services/layout/elk_web_solver_web.dart';
 import 'package:netcrux/services/layout/selector_bank.dart';
 import 'package:netcrux/services/schematic/net_edge_enumeration.dart';
+
+export 'package:netcrux/services/layout/elk_layout_prep.dart'
+    show ElkLayoutPrep;
 
 /// One layout engine behind the worker: ELK JSON in, laid-out ELK JSON out.
 ///
@@ -368,6 +373,7 @@ Map<String, Object?> buildElkInput(
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
   ElkSubgraph? only,
 }) {
+  ElkLayoutWorkCounts.inputBuilds++;
   final children = <Map<String, Object?>>[];
   final edges = <Map<String, Object?>>[];
   var cellCount = 0;
@@ -576,6 +582,136 @@ Map<String, Object?> buildElkInput(
     },
     banks: banks,
   );
+}
+
+/// How often this isolate has built a layout input and parsed a layout
+/// result: the test seam that shows where [ElkLayoutService.layout] does
+/// that work. Each isolate has its own counts, so work done on another
+/// isolate leaves the caller's at zero. Nothing but tests reads them.
+abstract final class ElkLayoutWorkCounts {
+  /// Calls of [buildElkLayoutInput] on this isolate.
+  static int inputBuilds = 0;
+
+  /// Calls of [parseElkLayout] on this isolate.
+  static int resultParses = 0;
+}
+
+/// One scope's ELK input, built, encoded and keyed: everything
+/// [ElkLayoutService.layout] needs before the cache lookups and the solve.
+@immutable
+class PreparedElkInput {
+  /// Creates a prepared input.
+  const PreparedElkInput({
+    required this.json,
+    required this.cacheKey,
+    required this.banks,
+  });
+
+  /// The input document the engine solves, `jsonEncode` of
+  /// [buildElkLayoutInput]'s input.
+  final String json;
+
+  /// The layout caches' key for [json] ([elkLayoutCacheKey]).
+  final String cacheKey;
+
+  /// The selector banks folded into the input, for [parseElkLayout].
+  final List<SelectorBank> banks;
+}
+
+/// What [ElkLayoutService.layout] lays out: a scope's module and the options
+/// [buildElkInput] takes, in one value that can cross to another isolate.
+@immutable
+class ElkInputRequest {
+  /// Creates a request.
+  const ElkInputRequest(
+    this.module, {
+    this.symbols = CellSymbolGeometries.none,
+    this.liberty = LibertyCellSymbols.none,
+    this.only,
+  });
+
+  /// The scope's module.
+  final Module module;
+
+  /// As for [buildElkInput].
+  final CellSymbolGeometries symbols;
+
+  /// As for [buildElkInput].
+  final LibertyCellSymbols liberty;
+
+  /// As for [buildElkInput].
+  final ElkSubgraph? only;
+}
+
+/// Builds [request]'s ELK input, encodes it and keys it. Pure, so it runs on
+/// any isolate; the text and the key are the same wherever it runs.
+PreparedElkInput prepareElkInput(ElkInputRequest request) {
+  final (:input, :banks) = buildElkLayoutInput(
+    request.module,
+    symbols: request.symbols,
+    liberty: request.liberty,
+    only: request.only,
+  );
+  final json = jsonEncode(input);
+  return PreparedElkInput(
+    json: json,
+    cacheKey: elkLayoutCacheKey(json),
+    banks: banks,
+  );
+}
+
+/// The engine's result document [resultJson] as the layout of every cell:
+/// parsed, with each of [banks]' cells placed ([expandSelectorBanks]).
+/// Throws [LayoutException] when the result is not a JSON object. Pure, so
+/// it runs on any isolate.
+NetlistLayout parseElkLayout(String resultJson, List<SelectorBank> banks) {
+  ElkLayoutWorkCounts.resultParses++;
+  final decoded = jsonDecode(resultJson);
+  if (decoded is! Map<String, Object?>) {
+    throw const LayoutException(
+      'the layout engine returned a non-object layout result',
+    );
+  }
+  return expandSelectorBanks(NetlistLayout.fromJson(decoded), banks);
+}
+
+/// Bumped when the layout result format or the engine changes, to
+/// invalidate persisted layouts (the input-derived part of the key already
+/// covers changes to [buildElkInput]).
+const String _cacheVersion = 'elk1';
+
+/// Stable, cross-session cache key for a layout. The input JSON fully
+/// determines the layout (it folds in the module structure AND the
+/// [buildElkInput] options), so a content hash of it — plus its length to
+/// make a hash collision astronomically unlikely, plus the engine version —
+/// is a safe key. Uses FNV-1a so it is deterministic across runs (unlike
+/// `String.hashCode`).
+String elkLayoutCacheKey(String inputJson) => elkLayoutCacheKeyFor(
+  inputJson.length,
+  fnv1a32Of(inputJson, fnv1a32Seed, 0, inputJson.length),
+);
+
+/// The cache key of an input of [length] code units whose FNV-1a hash is
+/// [hash]; [elkLayoutCacheKey] for a hash taken in slices.
+String elkLayoutCacheKeyFor(int length, int hash) =>
+    '${_cacheVersion}_${length}_${hash.toRadixString(16)}';
+
+/// The FNV-1a 32-bit offset basis, the hash of nothing.
+const int fnv1a32Seed = 0x811c9dc5;
+
+/// [hash] carried over code units `start` to `end` of [input], each as its
+/// low byte then its high byte, so a hash taken over consecutive slices is
+/// the hash of the whole.
+int fnv1a32Of(String input, int hash, int start, int end) {
+  var h = hash;
+  for (var i = start; i < end; i++) {
+    final code = input.codeUnitAt(i);
+    h ^= code & 0xff;
+    h = (h * 0x01000193) & 0xffffffff;
+    h ^= (code >> 8) & 0xff;
+    h = (h * 0x01000193) & 0xffffffff;
+  }
+  return h;
 }
 
 /// Replaces each of [banks]' cells in [children] by the bank's one node, at
@@ -897,7 +1033,9 @@ Map<String, Set<String>> symbolCellAnchoredPorts(
 ///     [LayoutException] naming the file; there is no other engine.
 ///   * On each [layout] call, convert the [Module] to ELK input JSON
 ///     (see [buildElkInput]), solve, and parse the result via
-///     [NetlistLayout.fromJson].
+///     [NetlistLayout.fromJson]. The conversion and the parse are done
+///     where the service's [ElkLayoutPrep] says: off the calling isolate on
+///     desktop, in slices between frames on web.
 ///
 /// All failures (engine missing, input rejected, JSON parse error) surface
 /// as [LayoutException]. The service is safe to share across multiple
@@ -907,20 +1045,36 @@ class ElkLayoutService {
   /// [ElkSolver] of any kind, solved on the calling isolate. Without it the
   /// solve runs on the worker isolate (desktop) or the browser's Web Worker
   /// (web).
+  ///
+  /// [prep] decides where the input is built and the result parsed. By
+  /// default that is off the calling isolate on desktop
+  /// ([ElkLayoutPrep.offIsolate]), in slices with frames between them on
+  /// web ([ElkLayoutPrep.sliced]), and on the calling isolate with the
+  /// [solverFactory] seam ([ElkLayoutPrep.inline]), where a test's fake
+  /// async clock would never see another isolate finish.
   ElkLayoutService({
     ElkSolver Function()? solverFactory,
     LayoutDiskCache? diskCache,
+    ElkLayoutPrep? prep,
     this.maxMemCacheEntries = 16,
     this.maxMemCacheBytes = 64 * 1024 * 1024,
     this.maxConeCacheEntries = 8,
-  }) : // The public params are `solverFactory` / `diskCache`; an
-       // initializing formal can't map them to the private fields without
-       // leaking the underscore into the API.
+  }) : _solverFactory = solverFactory,
+       // The public param is `diskCache`; an initializing formal can't map
+       // it to the private field without leaking the underscore into the
+       // API.
        // ignore: prefer_initializing_formals
-       _solverFactory = solverFactory,
-       // Same public-param/private-field mapping as `_solverFactory` above.
-       // ignore: prefer_initializing_formals
-       _diskCache = diskCache;
+       _diskCache = diskCache,
+       _prep =
+           prep ??
+           (kIsWeb
+               ? const ElkLayoutPrep.sliced()
+               : solverFactory != null
+               ? const ElkLayoutPrep.inline()
+               : const ElkLayoutPrep.offIsolate());
+
+  /// Where [layout] builds the input and parses the result.
+  final ElkLayoutPrep _prep;
 
   /// In-process solver factory (the test seam): when non-null, [layout]
   /// solves on the calling isolate with the solver it makes, whatever engine
@@ -931,7 +1085,7 @@ class ElkLayoutService {
   ElkSolver? _solver;
 
   /// Persistent (cross-session) layout cache, or null when disabled (tests /
-  /// web). Keyed by [_cacheKey].
+  /// web). Keyed by [elkLayoutCacheKey].
   final LayoutDiskCache? _diskCache;
 
   /// Maximum number of layouts retained in [_memCache].
@@ -941,7 +1095,7 @@ class ElkLayoutService {
   final int maxMemCacheBytes;
 
   /// In-session LRU memory cache so re-navigating to a scope (A → B → A)
-  /// returns instantly without re-solving. Keyed by [_cacheKey].
+  /// returns instantly without re-solving. Keyed by [elkLayoutCacheKey].
   ///
   /// Bounded two ways — [maxMemCacheEntries] (count) and [maxMemCacheBytes]
   /// (summed result-JSON length, the size proxy for a parsed
@@ -962,7 +1116,8 @@ class ElkLayoutService {
   final int maxConeCacheEntries;
 
   /// In-session LRU memory cache of cone-view layouts (a layout of part of
-  /// a scope), keyed by [_cacheKey] like [_memCache] but separate from it,
+  /// a scope), keyed by [elkLayoutCacheKey] like [_memCache] but separate
+  /// from it,
   /// so a run of cone views never pushes a whole scope's layout out.
   final Map<String, NetlistLayout> _coneCache = <String, NetlistLayout>{};
 
@@ -978,11 +1133,6 @@ class ElkLayoutService {
   @visibleForTesting
   int get memCacheBytes => _memCacheBytes;
 
-  /// Bumped when the layout result format or the engine changes, to
-  /// invalidate persisted layouts (the input-derived part of the key already
-  /// covers changes to `buildElkInput`).
-  static const String _cacheVersion = 'elk1';
-
   _ElkLayoutIsolate? _isolate;
 
   /// The engine the worker isolate announced, or `null` before one is
@@ -993,13 +1143,17 @@ class ElkLayoutService {
   /// Lays out [module] on the layout engine. Throws [LayoutException] on
   /// any failure in the pipeline.
   ///
-  /// The ELK input is built and the result parsed on the calling isolate
-  /// (both pure, fast Dart). The solve itself, the multi-second cost for a
+  /// The ELK input is built, encoded and keyed, and the result parsed,
+  /// where the service's [ElkLayoutPrep] says: on desktop on another
+  /// isolate for any scope large enough to matter, so a 100,000-cell scope
+  /// costs the calling isolate a few milliseconds a frame rather than
+  /// seconds in one piece. The solve itself, the multi-second cost for a
   /// large scope, runs in-process on the injected [_solverFactory] solver
   /// (tests), or on a dedicated background isolate (production), so it
   /// never blocks the UI isolate. The provider stays in its loading state
   /// while the isolate works, so the canvas can paint a live progress
-  /// indicator.
+  /// indicator. [cancelInFlightLayout] abandons the call at any of these
+  /// steps.
   ///
   /// Cells whose type has an entry in [symbols] are laid out in their custom
   /// symbol's shape (see [buildElkInput]); that changes the ELK input, and
@@ -1017,27 +1171,42 @@ class ElkLayoutService {
     LibertyCellSymbols liberty = LibertyCellSymbols.none,
     ElkSubgraph? only,
   }) async {
-    final (:input, :banks) = buildElkLayoutInput(
-      module,
-      symbols: symbols,
-      liberty: liberty,
-      only: only,
+    final call = Completer<void>();
+    _calls.add(call);
+    try {
+      return await _layout(
+        ElkInputRequest(module, symbols: symbols, liberty: liberty, only: only),
+        call,
+      );
+    } finally {
+      _calls.remove(call);
+    }
+  }
+
+  Future<NetlistLayout> _layout(
+    ElkInputRequest request,
+    Completer<void> call,
+  ) async {
+    final prepared = await _unlessAbandoned(
+      _prep.prepare(request, abandon: call.future),
+      call,
     );
-    final inputJson = jsonEncode(input);
-    final key = _cacheKey(inputJson);
+    final key = prepared.cacheKey;
     // The engine's result, with every selector bank's cells placed: what
     // both caches hold, and what the disk cache's raw result becomes.
-    NetlistLayout parse(String resultJson) =>
-        expandSelectorBanks(_parseLayout(resultJson), banks);
+    Future<NetlistLayout> parse(String resultJson) => _unlessAbandoned(
+      _prep.parse(resultJson, prepared.banks, abandon: call.future),
+      call,
+    );
 
-    if (only != null) {
+    if (request.only != null) {
       final cone = _coneCache.remove(key);
       if (cone != null) {
         _coneCache[key] = cone;
         return cone;
       }
-      final resultJson = await _solve(inputJson);
-      final layout = parse(resultJson);
+      final resultJson = await _solve(prepared.json);
+      final layout = await parse(resultJson);
       _coneCache[key] = layout;
       while (_coneCache.length > maxConeCacheEntries) {
         _coneCache.remove(_coneCache.keys.first);
@@ -1049,29 +1218,63 @@ class ElkLayoutService {
     if (cached != null) return cached;
 
     final diskJson = await _diskCache?.read(key);
+    if (call.isCompleted) throw const LayoutCancelledException();
     if (diskJson != null) {
       try {
-        final fromDisk = parse(diskJson);
+        final fromDisk = await parse(diskJson);
         _storeMemCache(key, fromDisk, diskJson.length);
         return fromDisk;
+      } on LayoutCancelledException {
+        rethrow;
       } on Object {
         // Corrupt / stale cache entry — fall through and re-solve.
       }
     }
 
-    final resultJson = await _solve(inputJson);
-    final layout = parse(resultJson);
+    final resultJson = await _solve(prepared.json);
+    final layout = await parse(resultJson);
     _storeMemCache(key, layout, resultJson.length);
     // Fire-and-forget: persisting must not delay the first paint.
     unawaited(_diskCache?.write(key, resultJson) ?? Future<void>.value());
     return layout;
   }
 
-  /// Whether a solve is running on the worker (isolate, or Web Worker on web)
-  /// right now.
-  bool get hasLayoutInFlight => kElkWebSolverAvailable
-      ? elkWebLayoutInFlight
-      : _inProcessJob != null || (_isolate?.hasInFlight ?? false);
+  /// One completer per [layout] call still running, completed by
+  /// [cancelInFlightLayout] and [dispose] to abandon it.
+  final Set<Completer<void>> _calls = <Completer<void>>{};
+
+  /// What [Future.any] yields in [_unlessAbandoned] when the call was
+  /// abandoned first.
+  static const Object _abandoned = Object();
+
+  /// [work]'s result, or [LayoutCancelledException] as soon as [call] is
+  /// abandoned, whichever comes first. The [ElkLayoutPrep] is told through
+  /// the same future, and stops its own work.
+  Future<T> _unlessAbandoned<T>(Future<T> work, Completer<void> call) async {
+    if (call.isCompleted) {
+      // Already abandoned: whatever [work] ends with is not wanted, its
+      // failure included.
+      unawaited(work.then<void>((_) {}, onError: (Object _) {}));
+      throw const LayoutCancelledException();
+    }
+    final first = await Future.any<Object?>(<Future<Object?>>[
+      work,
+      call.future.then((_) => _abandoned),
+    ]);
+    if (identical(first, _abandoned)) {
+      unawaited(work.then<void>((_) {}, onError: (Object _) {}));
+      throw const LayoutCancelledException();
+    }
+    return first as T;
+  }
+
+  /// Whether a [layout] call is running right now: building its input, on
+  /// the worker (isolate, or Web Worker on web), or parsing its result.
+  bool get hasLayoutInFlight =>
+      _calls.isNotEmpty ||
+      (kElkWebSolverAvailable
+          ? elkWebLayoutInFlight
+          : _inProcessJob != null || (_isolate?.hasInFlight ?? false));
 
   /// The progress of the solve in flight, as the engine reports it: `null`
   /// when nothing is in flight or before the engine's first report, and
@@ -1088,19 +1291,27 @@ class ElkLayoutService {
   /// The in-process job of the [_solverFactory] seam, while one runs.
   ElkSolveJob? _inProcessJob;
 
-  /// Abandons the solve in flight, if any: the user stopped it, or moved to
+  /// Abandons the layout in flight, if any: the user stopped it, or moved to
   /// a scope or view that does not need it. The abandoned [layout] call
-  /// completes with a [LayoutCancelledException] at once. The native engine
-  /// stops at its next check, within a pipeline step, and its worker stays
-  /// warm for the next layout; on web the Web Worker is terminated and the
-  /// next call starts a fresh one. A no-op when nothing is in flight, so the
-  /// warm worker survives ordinary navigation.
+  /// completes with a [LayoutCancelledException] at once, whether it was
+  /// building its input, solving or parsing the result; the input build and
+  /// the parse stop with it. The native engine stops at its next check, and
+  /// its worker stays warm for the next layout; on web the Web Worker is
+  /// terminated and the next call starts a fresh one. A no-op when nothing
+  /// is in flight, so the warm worker survives ordinary navigation.
   void cancelInFlightLayout() {
+    _abandonCalls();
     if (kElkWebSolverAvailable) {
       cancelElkOnWeb();
     } else {
       _inProcessJob?.cancel();
       _isolate?.cancelInFlight();
+    }
+  }
+
+  void _abandonCalls() {
+    for (final call in _calls) {
+      if (!call.isCompleted) call.complete();
     }
   }
 
@@ -1174,37 +1385,6 @@ class ElkLayoutService {
     }
   }
 
-  NetlistLayout _parseLayout(String resultJson) {
-    final decoded = jsonDecode(resultJson);
-    if (decoded is! Map<String, Object?>) {
-      throw const LayoutException(
-        'the layout engine returned a non-object layout result',
-      );
-    }
-    return NetlistLayout.fromJson(decoded);
-  }
-
-  /// Stable, cross-session cache key for a layout. The input JSON fully
-  /// determines the layout (it folds in the module structure AND the
-  /// `buildElkInput` options), so a content hash of it — plus its length to
-  /// make a hash collision astronomically unlikely, plus the engine version —
-  /// is a safe key. Uses FNV-1a so it is deterministic across runs (unlike
-  /// `String.hashCode`).
-  static String _cacheKey(String inputJson) =>
-      '${_cacheVersion}_${inputJson.length}_'
-      '${_fnv1a32(inputJson).toRadixString(16)}';
-
-  static int _fnv1a32(String input) {
-    var hash = 0x811c9dc5;
-    for (final code in input.codeUnits) {
-      hash ^= code & 0xff;
-      hash = (hash * 0x01000193) & 0xffffffff;
-      hash ^= (code >> 8) & 0xff;
-      hash = (hash * 0x01000193) & 0xffffffff;
-    }
-    return hash;
-  }
-
   /// Convenience: lays out the top module of [model], or `null` when
   /// no module is marked top.
   Future<NetlistLayout?> layoutTop(NetlistModel model) async {
@@ -1217,6 +1397,7 @@ class ElkLayoutService {
   /// isolate (production). Call when shutting down the app or to free the
   /// engine's memory.
   void dispose() {
+    _abandonCalls();
     _inProcessJob?.cancel();
     _progress.value = null;
     _solver?.dispose();
