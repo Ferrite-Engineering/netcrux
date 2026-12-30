@@ -3481,6 +3481,10 @@
   "@coneViewFanInAndFanOut": {
     "description": "Cone-view bar segment: the cone holds what drives the root and what the root drives."
   },
+  "coneViewStayInScope": "Stay in this scope",
+  "@coneViewStayInScope": {
+    "description": "Label of the switch in the cone-view bar. On, the cone stops at the ports of the scope on show; off, it follows the signal into submodules and out into the parent module, drawn as frames."
+  },
   "coneViewDepth": "Cone depth",
   "@coneViewDepth": {
     "description": "Accessible name of the pop-up button in the cone-view bar that chooses how many levels the cone walks."

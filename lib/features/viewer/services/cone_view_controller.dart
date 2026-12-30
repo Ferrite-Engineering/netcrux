@@ -31,28 +31,44 @@ class ConeViewController {
   /// the cone already on show is kept, so changing the form of a cone needs
   /// no selection.
   ///
-  /// A cone already on show in this scope lends its direction and, unless
-  /// [transitive] or it was unlimited, its depth. [transitive] asks for
-  /// every level (the Pro form). A trace overlay is cleared: its ids belong
-  /// to the layout being replaced.
+  /// A cone already on show in this scope lends its direction, its Stay in
+  /// this scope setting and, unless [transitive] or it was unlimited, its
+  /// depth. [transitive] asks for every level (the Pro form). A trace
+  /// overlay is cleared: its ids belong to the layout being replaced.
+  ///
+  /// A root drawn from another module in a crossing cone (one with an
+  /// origin) roots the new cone in its own scope: the canvas moves to that
+  /// scope, keeping the cone's direction, depth and Stay in this scope.
   ///
   /// Returns false when there is no scope or nothing to grow from.
   bool enter({SelectedElement? root, bool transitive = false}) {
-    final scope = _read(hierarchyTreeProvider).selected;
+    var scope = _read(hierarchyTreeProvider).selected;
     if (scope == null) return false;
     final current = _read(coneViewProvider);
     final previous = current != null && current.scope == scope ? current : null;
     final selected = root ?? _read(selectedElementProvider).primary;
-    final start = selected.isNone ? previous?.root : selected;
+    var start = selected.isNone ? previous?.root : selected;
     if (start == null) return false;
+    final origin = start.origin;
+    if (origin != null) {
+      scope = origin.scope;
+      start = start.local;
+      _read(hierarchyTreeProvider.notifier).selectByPath(scope.path);
+      if (_read(hierarchyTreeProvider).selected != scope) return false;
+    }
     final direction = previous?.direction ?? ConeViewDirection.fanIn;
     final request = ConeViewRequest(
       scope: scope,
       root: start,
       direction: direction,
       depth: transitive ? null : previous?.depth ?? kDefaultConeViewDepth,
+      stayInScope: previous?.stayInScope ?? false,
     );
-    if (root != null) _read(selectedElementProvider.notifier).select(root);
+    if (origin != null) {
+      _read(selectedElementProvider.notifier).select(start);
+    } else if (root != null) {
+      _read(selectedElementProvider.notifier).select(root);
+    }
     _read(traceOverlayProvider.notifier).clear();
     _read(coneViewProvider.notifier).show(request);
     _read(telemetryServiceProvider).record(
@@ -78,6 +94,13 @@ class ConeViewController {
   void setDirection(ConeViewDirection direction) {
     _read(traceOverlayProvider.notifier).clear();
     _read(coneViewProvider.notifier).setDirection(direction);
+  }
+
+  /// Sets Stay in this scope on the cone on show: on, the walk stops at the
+  /// scope's ports, as every cone view did before netcrux#104.
+  void setStayInScope(bool stayInScope) {
+    _read(traceOverlayProvider.notifier).clear();
+    _read(coneViewProvider.notifier).setStayInScope(stayInScope);
   }
 
   /// Shows the whole scope again, framing the cone's root in it unless

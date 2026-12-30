@@ -27,11 +27,23 @@ import 'package:netcrux/domain/models/selection/selected_element.dart';
 /// (no localization) because it's the over-the-wire form for
 /// cross-tool cross-probing (CXP) and for the
 /// "Copy Path" clipboard action.
+///
+/// An element with an [SelectedElement.origin] (drawn from another module in
+/// a cone view) is named in the origin's scope, under its own id there; for
+/// it [scope] is not used.
 String? buildElementPath({
   required String topModuleName,
   required HierarchyNode scope,
   required SelectedElement element,
 }) {
+  final origin = element.origin;
+  if (origin != null) {
+    return buildElementPath(
+      topModuleName: topModuleName,
+      scope: origin.scope,
+      element: element.local,
+    );
+  }
   final scopePrefix = <String>[topModuleName, ...scope.path].join('.');
   return switch (element) {
     SelectedElementNone() => null,

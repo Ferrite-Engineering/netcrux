@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart'
@@ -243,6 +244,37 @@ class ElkLayoutService {
     // Fire-and-forget: persisting must not delay the first paint.
     unawaited(_diskCache?.write(key, resultJson) ?? Future<void>.value());
     return layout;
+  }
+
+  /// Lays out a cone view that crosses module boundaries: [input] is
+  /// `buildElkConeLayoutInput`'s document, [parse] turns the engine's result
+  /// into the layout (`parseElkConeLayout`). Kept in the cone views' memory
+  /// cache, as [layout] keeps a cone of one scope, and abandoned by
+  /// [cancelInFlightLayout] the same way.
+  Future<NetlistLayout> layoutCone(
+    Map<String, Object?> input,
+    NetlistLayout Function(String resultJson) parse,
+  ) async {
+    final call = Completer<void>();
+    _calls.add(call);
+    try {
+      final json = jsonEncode(input);
+      final key = 'cone_${elkLayoutCacheKey(json)}';
+      final cached = _coneCache.remove(key);
+      if (cached != null) {
+        _coneCache[key] = cached;
+        return cached;
+      }
+      final resultJson = await _unlessAbandoned(_solve(json), call);
+      final layout = parse(resultJson);
+      _coneCache[key] = layout;
+      while (_coneCache.length > maxConeCacheEntries) {
+        _coneCache.remove(_coneCache.keys.first);
+      }
+      return layout;
+    } finally {
+      _calls.remove(call);
+    }
   }
 
   /// One completer per [layout] call still running, completed by

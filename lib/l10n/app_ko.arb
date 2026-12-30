@@ -2720,6 +2720,7 @@
   "coneViewDirection": "콘 방향",
   "coneViewFanIn": "팬인",
   "coneViewFanInAndFanOut": "팬인 및 팬아웃",
+  "coneViewStayInScope": "이 스코프 안에 머무르기",
   "coneViewDepth": "콘 깊이",
   "coneViewDepthLevels": "{count}단계",
   "@coneViewDepthLevels": {

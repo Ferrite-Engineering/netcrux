@@ -20,6 +20,7 @@ import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
+import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
@@ -628,6 +629,8 @@ class SchematicCanvasRenderObject extends RenderBox {
     var paintedCells = 0;
     var paintedEdges = 0;
     if (!_laidOut.isEmpty) {
+      // A cone view's module frames sit under everything they hold.
+      _paintConeFrames(canvas, _lastLodBand, visibleRect);
       paintedCells = _paintCells(canvas, _lastLodBand, visibleRect);
       paintedEdges = _paintEdges(canvas, _lastLodBand, visibleRect);
       _paintBoundaryPorts(canvas, _lastLodBand, visibleRect);
@@ -1496,6 +1499,92 @@ class SchematicCanvasRenderObject extends RenderBox {
   }
 
   // ── Boundary port painting ──────────────────────────────────────
+
+  /// Draws the frames of the modules a cone view crossed into, outer frames
+  /// first so an inner frame lies on top: an outline on a faint fill, the
+  /// title `<instance> (<module>)` in the top-left corner and, in the detail
+  /// band, each pin on the frame's edge with its name just inside. A frame
+  /// selected (its instance, or one of its pins) takes the selection accent.
+  /// Nothing to do for any other layout.
+  void _paintConeFrames(Canvas canvas, LodBand band, Rect visibleRect) {
+    final frames = _laidOut.cone?.frames;
+    if (frames == null || frames.isEmpty) return;
+    final colors = _theme.colorScheme;
+    final fill = Paint()
+      ..color = colors.onSurface.withValues(alpha: 0.03)
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = colors.outlineVariant
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final selectedOutline = Paint()
+      ..color = NetcruxColors.selectionAccent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final pinPaint = Paint()
+      ..color = colors.tertiary
+      ..style = PaintingStyle.fill;
+    final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final selected = _selectedCellIds();
+    for (final frame in frames) {
+      final node = _laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      final b = node.bounds;
+      final rect = Rect.fromLTWH(b.x, b.y, b.width, b.height);
+      if (!visibleRect.overlaps(rect)) continue;
+      canvas
+        ..drawRect(rect, fill)
+        ..drawRect(
+          rect,
+          selected.contains(frame.id) ? selectedOutline : outline,
+        );
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        canvas.drawRect(
+          Rect.fromLTWH(b.x + box.x, b.y + box.y, box.width, box.height),
+          pinPaint,
+        );
+      }
+      if (band == LodBand.overview) continue;
+      _labelLayout(
+        'frame:${frame.id}:${band.name}',
+        frame.title,
+        style,
+        math.max(0, math.min(ConeFrameMetrics.titleMaxWidth, b.width - 8)),
+      ).paint(
+        canvas,
+        Offset(
+          b.x + ConeFrameMetrics.padding / 2,
+          b.y + ConeFrameMetrics.padding / 2,
+        ),
+      );
+      if (band != LodBand.detail) continue;
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        final name = _labelLayout(
+          'framepin:${pin.id}:${band.name}',
+          pin.name,
+          style,
+          BoundaryPortLabel.maxWidth,
+        );
+        final cy = b.y + box.y + box.height / 2 - name.height / 2;
+        final west = pin.side != SchematicPortSide.east;
+        name.paint(
+          canvas,
+          Offset(
+            west
+                ? b.x + ConeFrameMetrics.pinLabelGap
+                : b.right - ConeFrameMetrics.pinLabelGap - name.width,
+            cy,
+          ),
+        );
+      }
+    }
+  }
 
   void _paintBoundaryPorts(Canvas canvas, LodBand band, Rect visibleRect) {
     final basePaint = Paint()

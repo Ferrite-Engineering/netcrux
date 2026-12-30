@@ -98,6 +98,46 @@ mod tests {
         assert_eq!(phases.borrow().last(), Some(&Phase::EdgeRouting));
     }
 
+    /// A cone view that crosses a module boundary draws the module as a
+    /// compound node with pins on its edge (`elk.hierarchyHandling:
+    /// INCLUDE_CHILDREN`). The browser build links the same vendored crate as
+    /// the desktop one, so it lays such a node out too: the outer cell `a`
+    /// drives the frame `u`'s west pin `u:i`, which drives `c` inside it.
+    const FRAME: &str = r#"{"id":"root","layoutOptions":{"elk.algorithm":"layered",
+        "elk.direction":"RIGHT","elk.hierarchyHandling":"INCLUDE_CHILDREN"},
+        "children":[
+          {"id":"a","width":30,"height":30,"layoutOptions":{"elk.portConstraints":"FIXED_SIDE"},
+           "ports":[{"id":"a:Y","width":4,"height":4,"layoutOptions":{"elk.port.side":"EAST"}}]},
+          {"id":"u","width":30,"height":30,"layoutOptions":{"elk.portConstraints":"FIXED_SIDE",
+           "elk.padding":"[top=28,left=12,bottom=12,right=12]"},
+           "ports":[{"id":"u:i","width":4,"height":4,"layoutOptions":{"elk.port.side":"WEST"}}],
+           "children":[{"id":"c","width":30,"height":30,"layoutOptions":{"elk.portConstraints":"FIXED_SIDE"},
+             "ports":[{"id":"c:A","width":4,"height":4,"layoutOptions":{"elk.port.side":"WEST"}}]}],
+           "edges":[{"id":"in","sources":["u:i"],"targets":["c:A"]}]}],
+        "edges":[{"id":"out","sources":["a:Y"],"targets":["u:i"]}]}"#;
+
+    #[test]
+    fn lays_out_a_frame_with_a_pin_on_its_edge() {
+        let out: serde_json::Value =
+            serde_json::from_str(&layout(FRAME).expect("layout")).expect("json");
+        let children = out["children"].as_array().expect("children");
+        let frame = children.iter().find(|n| n["id"] == "u").expect("frame");
+        let inner = frame["children"].as_array().expect("inner")[0].clone();
+        let width = frame["width"].as_f64().expect("width");
+        let height = frame["height"].as_f64().expect("height");
+        // The frame grew around its child, inside its padding.
+        assert!(inner["x"].as_f64().unwrap() >= 12.0);
+        assert!(inner["y"].as_f64().unwrap() >= 28.0);
+        assert!(inner["x"].as_f64().unwrap() + 30.0 <= width - 12.0 + 0.001);
+        assert!(inner["y"].as_f64().unwrap() + 30.0 <= height - 12.0 + 0.001);
+        // The pin sits outside the west edge, and the outer wire ends at it.
+        let pin = &frame["ports"][0];
+        assert_eq!(pin["x"].as_f64().unwrap(), -4.0);
+        let wire = out["edges"].as_array().expect("edges")[0]["sections"][0]["endPoint"].clone();
+        let frame_x = frame["x"].as_f64().unwrap();
+        assert_eq!(wire["x"].as_f64().unwrap(), frame_x - 4.0);
+    }
+
     #[test]
     fn rejects_invalid_json_with_a_reason() {
         let err = layout("{ not json").expect_err("invalid input");

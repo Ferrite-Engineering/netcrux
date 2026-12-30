@@ -8,11 +8,13 @@ import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.da
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
+import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/exported_cell_symbol.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
 
 /// The colours an SVG export is drawn in, as CSS colour strings: the canvas
 /// theme roles each mark takes its colour from.
@@ -292,6 +294,58 @@ class SvgExporter {
     );
     final outsideLabels = <(SchematicCell, NodePosition)>[];
     var customSymbolCount = 0;
+
+    // A cone view's module frames, outer first, under what they hold: the
+    // outline, the title, and each pin on the edge named just inside it.
+    for (final module in graph.cone?.frames ?? const <ConeFrame>[]) {
+      final pos = graph.layout.findNode(module.id);
+      if (pos == null) continue;
+      final b = pos.bounds;
+      buffer.writeln(
+        '  <rect class="cone-frame" x="${_n(b.x)}" y="${_n(b.y)}" '
+        'width="${_n(b.width)}" height="${_n(b.height)}" fill="none" '
+        'stroke="${palette.stroke}" stroke-width="1" />',
+      );
+      _writeText(
+        buffer,
+        module.title,
+        x: b.x + ConeFrameMetrics.padding / 2,
+        y:
+            b.y +
+            ConeFrameMetrics.padding / 2 +
+            ConeFrameMetrics.titleHeight / 2,
+        anchor: 'start',
+        baseline: 'middle',
+        fontSize: labelFontSize,
+        fill: palette.label,
+        cssClass: 'cone-frame-title',
+        maxWidth: ConeFrameMetrics.titleMaxWidth,
+      );
+      for (final pin in module.pins) {
+        final box = pos.ports[pin.id];
+        if (box == null) continue;
+        buffer.writeln(
+          '  <rect class="cone-frame-pin" x="${_n(b.x + box.x)}" '
+          'y="${_n(b.y + box.y)}" width="${_n(box.width)}" '
+          'height="${_n(box.height)}" fill="${palette.port}" />',
+        );
+        final west = pin.side != SchematicPortSide.east;
+        _writeText(
+          buffer,
+          pin.name,
+          x: west
+              ? b.x + ConeFrameMetrics.pinLabelGap
+              : b.right - ConeFrameMetrics.pinLabelGap,
+          y: b.y + box.y + box.height / 2,
+          anchor: west ? 'start' : 'end',
+          baseline: 'middle',
+          fontSize: labelFontSize,
+          fill: palette.label,
+          cssClass: 'cone-frame-pin-label',
+          maxWidth: BoundaryPortLabel.maxWidth,
+        );
+      }
+    }
 
     // Cells: body, then label or pin names, then pin marks.
     for (final cell in graph.graph.cells) {

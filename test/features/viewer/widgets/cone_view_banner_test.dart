@@ -221,14 +221,15 @@ void main() {
   testWidgets('each control is a Tab stop', (tester) async {
     await _pump(tester);
     final focused = <FocusNode?>[];
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       focused.add(FocusManager.instance.primaryFocus);
     }
-    // Direction, depth, Show Whole Scope, then round to the first again.
-    expect(focused.take(3).toSet(), hasLength(3));
-    expect(focused[3], focused[0]);
+    // Direction, depth, Stay in this scope, Show Whole Scope, then round to
+    // the first again.
+    expect(focused.take(4).toSet(), hasLength(4));
+    expect(focused[4], focused[0]);
   });
 
   testWidgets('locale sweep', (tester) async {

@@ -3,6 +3,8 @@
 
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
+import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/selection/element_origin.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 
 /// Which way a cone view walks from its root.
@@ -37,6 +39,7 @@ class ConeViewRequest {
     required this.root,
     this.direction = ConeViewDirection.fanIn,
     this.depth = kDefaultConeViewDepth,
+    this.stayInScope = false,
   });
 
   /// The scope the cone is cut from.
@@ -53,6 +56,12 @@ class ConeViewRequest {
   /// scope's boundary and its registers' far side (the Pro form).
   final int? depth;
 
+  /// Whether the walk stops at [scope]'s ports and steps through its
+  /// submodule instances as cells (Stay in this scope), as every cone view
+  /// did before netcrux#104. Off, the walk follows the signal into
+  /// submodules and out into the parent module, which are drawn as frames.
+  final bool stayInScope;
+
   /// Whether the walk has no depth limit.
   bool get isTransitive => depth == null;
 
@@ -62,6 +71,7 @@ class ConeViewRequest {
     root: root,
     direction: direction,
     depth: depth,
+    stayInScope: stayInScope,
   );
 
   /// A copy with [depth] replaced; null makes the walk unlimited.
@@ -70,6 +80,16 @@ class ConeViewRequest {
     root: root,
     direction: direction,
     depth: depth,
+    stayInScope: stayInScope,
+  );
+
+  /// A copy with [stayInScope] replaced.
+  ConeViewRequest withStayInScope(bool stayInScope) => ConeViewRequest(
+    scope: scope,
+    root: root,
+    direction: direction,
+    depth: depth,
+    stayInScope: stayInScope,
   );
 
   @override
@@ -79,23 +99,104 @@ class ConeViewRequest {
           other.scope == scope &&
           other.root == root &&
           other.direction == direction &&
-          other.depth == depth);
+          other.depth == depth &&
+          other.stayInScope == stayInScope);
 
   @override
-  int get hashCode => Object.hash(scope, root, direction, depth);
+  int get hashCode => Object.hash(scope, root, direction, depth, stayInScope);
 
   @override
   String toString() =>
-      'ConeViewRequest(${scope.path}, $root, $direction, depth: $depth)';
+      'ConeViewRequest(${scope.path}, $root, $direction, depth: $depth'
+      '${stayInScope ? ', stay in scope' : ''})';
+}
+
+/// A module a cone view crossed into, drawn as a frame around the cells the
+/// cone holds in it: the submodule instance's node turned into a container,
+/// with the pins the cone uses on its edge.
+@immutable
+class ConeFrame {
+  /// Creates a frame.
+  const ConeFrame({
+    required this.id,
+    required this.instanceName,
+    required this.moduleName,
+    required this.scope,
+    required this.pins,
+    this.parentId,
+  });
+
+  /// The drawn id of the submodule instance, which is also the frame's
+  /// layout node id.
+  final String id;
+
+  /// The instance name in the enclosing module.
+  final String instanceName;
+
+  /// The module the instance is of.
+  final String moduleName;
+
+  /// The scope inside the frame.
+  final HierarchyNode scope;
+
+  /// The pins on the frame's edge, under drawn ids (`<frame>:<port>`), in
+  /// the module's port order.
+  final List<SchematicPort> pins;
+
+  /// The frame this one sits in, or null for a frame at the drawing's root.
+  final String? parentId;
+
+  /// The text on the frame: `<instance> (<module>)`.
+  String get title => '$instanceName ($moduleName)';
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! ConeFrame) return false;
+    if (other.id != id ||
+        other.instanceName != instanceName ||
+        other.moduleName != moduleName ||
+        other.scope != scope ||
+        other.parentId != parentId ||
+        other.pins.length != pins.length) {
+      return false;
+    }
+    for (var i = 0; i < pins.length; i++) {
+      if (other.pins[i] != pins[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    instanceName,
+    moduleName,
+    scope,
+    parentId,
+    Object.hashAll(pins),
+  );
+
+  @override
+  String toString() => 'ConeFrame($id, $title, pins: ${pins.length})';
 }
 
 /// What the canvas shows when its layout is a cone view: the [request] it
 /// answers and how many cells the whole scope holds, so the cone can be
 /// described against it.
+///
+/// A cone that crossed module boundaries also carries its [frames], outer
+/// frames before the frames inside them, and the [origins] of every drawn id
+/// that is not the scope's own.
 @immutable
 class ConeViewExtent {
   /// Creates an extent.
-  const ConeViewExtent({required this.request, required this.scopeCellCount});
+  const ConeViewExtent({
+    required this.request,
+    required this.scopeCellCount,
+    this.frames = const <ConeFrame>[],
+    this.origins = const <String, ElementOrigin>{},
+  });
 
   /// The cone the layout is of.
   final ConeViewRequest request;
@@ -103,13 +204,80 @@ class ConeViewExtent {
   /// The number of cells in the whole scope.
   final int scopeCellCount;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is ConeViewExtent &&
-          other.request == request &&
-          other.scopeCellCount == scopeCellCount);
+  /// The modules the cone crossed into, drawn as frames; empty for a cone
+  /// that stayed in its scope.
+  final List<ConeFrame> frames;
+
+  /// Where each drawn cell, frame, wire and boundary port of another scope
+  /// really lives, by drawn id. A pin's origin is its cell's.
+  final Map<String, ElementOrigin> origins;
+
+  /// Whether the cone left its scope.
+  bool get crossesScopes => frames.isNotEmpty;
+
+  /// [element], drawn on this cone's canvas, with its [ElementOrigin]
+  /// attached when it belongs to another scope; otherwise [element].
+  SelectedElement place(SelectedElement element) {
+    if (origins.isEmpty) return element;
+    switch (element) {
+      case SelectedElementNone():
+        return element;
+      case SelectedElementCell(:final cellId):
+        final origin = origins[cellId];
+        return origin == null
+            ? element
+            : SelectedElementCell(cellId: cellId, origin: origin);
+      case SelectedElementPort(:final cellId, :final portId, :final portName):
+        final origin = origins[cellId];
+        return origin == null
+            ? element
+            : SelectedElementPort(
+                cellId: cellId,
+                portId: portId,
+                portName: portName,
+                origin: origin,
+              );
+      case SelectedElementBoundaryPort(:final portId, :final portName):
+        final origin = origins[portId];
+        return origin == null
+            ? element
+            : SelectedElementBoundaryPort(
+                portId: portId,
+                portName: portName,
+                origin: origin,
+              );
+      case SelectedElementWire(:final edgeId, :final netId):
+        final origin = origins[edgeId];
+        return origin == null
+            ? element
+            : SelectedElementWire(
+                edgeId: edgeId,
+                netId: netId,
+                origin: origin,
+              );
+    }
+  }
 
   @override
-  int get hashCode => Object.hash(request, scopeCellCount);
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! ConeViewExtent ||
+        other.request != request ||
+        other.scopeCellCount != scopeCellCount ||
+        other.frames.length != frames.length ||
+        other.origins.length != origins.length) {
+      return false;
+    }
+    for (var i = 0; i < frames.length; i++) {
+      if (other.frames[i] != frames[i]) return false;
+    }
+    for (final entry in origins.entries) {
+      if (other.origins[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(request, scopeCellCount, Object.hashAll(frames));
 }

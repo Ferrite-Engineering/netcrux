@@ -2720,6 +2720,7 @@
   "coneViewDirection": "锥方向",
   "coneViewFanIn": "扇入",
   "coneViewFanInAndFanOut": "扇入和扇出",
+  "coneViewStayInScope": "停留在此作用域",
   "coneViewDepth": "锥深度",
   "coneViewDepthLevels": "{count} 层",
   "@coneViewDepthLevels": {

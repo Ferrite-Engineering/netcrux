@@ -834,10 +834,12 @@ class _SchematicGestureHandlerState
         key == LogicalKeyboardKey.arrowLeft;
     if (!byElement && !byConnection) return false;
     final l10n = L10N.of(context);
-    final navigator = SchematicKeyboardNavigator(
-      ref.read(currentLaidOutGraphProvider).value ?? LaidOutGraph.empty,
-    );
-    final current = ref.read(selectedElementProvider).primary;
+    final laidOut =
+        ref.read(currentLaidOutGraphProvider).value ?? LaidOutGraph.empty;
+    final navigator = SchematicKeyboardNavigator(laidOut);
+    // The walk compares by drawn id; the element it lands on gets its origin
+    // back below, as a click's does.
+    final current = ref.read(selectedElementProvider).primary.dropOrigin;
     final SelectedElement next;
     if (byElement) {
       next = navigator.stepElement(
@@ -879,11 +881,12 @@ class _SchematicGestureHandlerState
       }
       _walkAnchor = anchor;
     }
+    final placed = laidOut.cone?.place(next) ?? next;
     final selection = ref.read(selectedElementProvider.notifier);
     if (HardwareKeyboard.instance.isShiftPressed) {
-      selection.addToSelection(next);
+      selection.addToSelection(placed);
     } else {
-      selection.select(next);
+      selection.select(placed);
     }
     ref.read(traceOverlayProvider.notifier).clear();
     final bounds = navigator.boundsOf(next);

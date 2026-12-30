@@ -1,0 +1,246 @@
+// Copyright 2026 Ferrite Engineering LLC
+// SPDX-License-Identifier: Apache-2.0
+
+// currentLaidOutGraphProvider for a cone view that crosses module boundaries
+// (netcrux#104), on the two-level fixture whose cones
+// `cone_crossing_test.dart` derives by hand: a crossing cone is laid out as
+// nested frames; Stay in this scope, and a cone that never leaves its scope,
+// are laid out exactly as before netcrux#104, through the one-scope
+// `ElkSubgraph`.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
+import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/netlist_layout.dart';
+import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
+import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
+import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
+import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
+import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
+import 'package:netcrux/services/layout/elk_layout_service.dart';
+import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
+import 'package:netcrux/services/schematic/cone_membership.dart';
+import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
+
+NetlistModel? _injected;
+
+class _StubLoadedNetlist extends LoadedNetlist {
+  @override
+  Future<NetlistModel?> build() async => _injected;
+}
+
+/// Records what each path was asked to lay out, and lays every node out in a
+/// row.
+class _RecordingLayoutService extends ElkLayoutService {
+  ElkSubgraph? lastOnly;
+  Map<String, Object?>? lastConeInput;
+  int scopeCalls = 0;
+  int coneCalls = 0;
+
+  @override
+  Future<NetlistLayout> layout(
+    Module module, {
+    CellSymbolGeometries symbols = CellSymbolGeometries.none,
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+    ElkSubgraph? only,
+  }) async {
+    lastOnly = only;
+    scopeCalls++;
+    return NetlistLayout(
+      nodes: <NodePosition>[
+        for (final (i, name) in module.cells.keys.indexed)
+          if (only == null || only.cellIds.contains(name))
+            NodePosition(
+              id: name,
+              bounds: BoundingBox(x: i * 100.0, y: 0, width: 80, height: 40),
+            ),
+      ],
+      edges: const <EdgeRoute>[],
+      bounds: const BoundingBox(x: 0, y: 0, width: 400, height: 40),
+    );
+  }
+
+  @override
+  Future<NetlistLayout> layoutCone(
+    Map<String, Object?> input,
+    NetlistLayout Function(String resultJson) parse,
+  ) async {
+    lastConeInput = input;
+    coneCalls++;
+    final nodes = <NodePosition>[];
+    void walk(Map<String, Object?> container) {
+      for (final child
+          in (container['children'] as List<Object?>? ?? const <Object?>[])
+              .cast<Map<String, Object?>>()) {
+        nodes.add(
+          NodePosition(
+            id: child['id']! as String,
+            bounds: BoundingBox(
+              x: nodes.length * 100.0,
+              y: 0,
+              width: 80,
+              height: 40,
+            ),
+          ),
+        );
+        walk(child);
+      }
+    }
+
+    walk(input);
+    return NetlistLayout(
+      nodes: nodes,
+      edges: const <EdgeRoute>[],
+      bounds: BoundingBox(x: 0, y: 0, width: nodes.length * 100.0, height: 40),
+    );
+  }
+}
+
+void main() {
+  late NetlistModel model;
+  late ProviderContainer container;
+  late _RecordingLayoutService service;
+
+  setUpAll(() {
+    model = NetlistModel.fromJson(
+      jsonDecode(
+            File('test/fixtures/cone/cone_two_level.json').readAsStringSync(),
+          )
+          as Map<String, Object?>,
+    );
+  });
+
+  setUp(() {
+    service = _RecordingLayoutService();
+    _injected = model;
+    container = ProviderContainer(
+      overrides: <Override>[
+        elkLayoutServiceProvider.overrideWithValue(service),
+        loadedNetlistProvider.overrideWith(_StubLoadedNetlist.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(hierarchyTreeProvider.notifier).setModel(model);
+  });
+
+  Future<LaidOutGraph> laidOut() async {
+    final sub = container.listen<AsyncValue<LaidOutGraph>>(
+      currentLaidOutGraphProvider,
+      (previous, next) {},
+    );
+    addTearDown(sub.close);
+    return await container.read(currentLaidOutGraphProvider.future);
+  }
+
+  ConeViewRequest request(
+    String cellId, {
+    int? depth = 3,
+    bool stayInScope = false,
+  }) => ConeViewRequest(
+    scope: container.read(hierarchyTreeProvider).selected!,
+    root: SelectedElement.cell(cellId: cellId),
+    depth: depth,
+    stayInScope: stayInScope,
+  );
+
+  test('a crossing cone is laid out as nested frames', () async {
+    container.read(coneViewProvider.notifier).show(request('g_out'));
+    final result = await laidOut();
+    expect(service.coneCalls, 1);
+    expect(service.scopeCalls, 0);
+    expect(result.cone?.frames.map((f) => f.id), <String>[
+      'u_mid',
+      'top.u_mid.u_leaf',
+    ]);
+    expect(result.graph.cells.map((c) => c.id), <String>[
+      'g_in',
+      'g_out',
+      'top.u_mid.g_and',
+      'top.u_mid.u_leaf.g_leaf',
+    ]);
+    expect(result.cone?.origins['top.u_mid.g_and']?.localId, 'g_and');
+    expect(
+      (service.lastConeInput!['layoutOptions']!
+          as Map)['elk.hierarchyHandling'],
+      'INCLUDE_CHILDREN',
+    );
+    // Described against the scope on show: top holds three cells.
+    expect(result.cone?.scopeCellCount, 3);
+  });
+
+  test(
+    'Stay in this scope gives the 2.0 cone, laid out as one scope',
+    () async {
+      container
+          .read(coneViewProvider.notifier)
+          .show(request('g_out', stayInScope: true));
+      final result = await laidOut();
+      expect(service.coneCalls, 0);
+      expect(service.scopeCalls, 1);
+      final graph = const SchematicGraphBuilder().build(
+        model,
+        const HierarchyNode(path: <String>[], moduleName: 'top'),
+      );
+      final expected = coneViewMembership(
+        graph,
+        const SelectedElement.cell(cellId: 'g_out'),
+        direction: ConeViewDirection.fanIn,
+        depth: 3,
+      );
+      expect(result.cone?.frames, isEmpty);
+      expect(result.cone?.origins, isEmpty);
+      expect(
+        result.graph.cells.map((c) => c.id).toSet(),
+        expected.highlightedCellIds,
+      );
+      expect(service.lastOnly?.cellIds, expected.highlightedCellIds);
+      expect(
+        service.lastOnly?.boundaryPortIds,
+        expected.highlightedBoundaryPortIds,
+      );
+    },
+  );
+
+  test('the switch moves between the two forms', () async {
+    container.read(coneViewProvider.notifier).show(request('g_out'));
+    expect((await laidOut()).cone?.frames, hasLength(2));
+    container.read(coneViewProvider.notifier).setStayInScope(true);
+    expect((await laidOut()).cone?.frames, isEmpty);
+    container.read(coneViewProvider.notifier).setStayInScope(false);
+    expect((await laidOut()).cone?.frames, hasLength(2));
+  });
+
+  test('a cone that never leaves its scope is laid out as before', () async {
+    // Fan-in of g_in at depth 1: g_in:A <- port:x0, top's own port. Nothing
+    // to cross, so the one-scope path lays it out with the same subgraph
+    // Stay in this scope would.
+    container.read(coneViewProvider.notifier).show(request('g_in', depth: 1));
+    final result = await laidOut();
+    expect(service.coneCalls, 0);
+    expect(result.cone?.frames, isEmpty);
+    expect(service.lastOnly?.cellIds, <String>{'g_in'});
+    expect(service.lastOnly?.boundaryPortIds, <String>{'port:x0'});
+  });
+
+  test('All levels stays in the scope until the Pro walk crosses', () async {
+    // No transitive resolver is bound in open core: the scope is shown
+    // whole, as in 2.0, whatever Stay in this scope says.
+    container
+        .read(coneViewProvider.notifier)
+        .show(request('g_out', depth: null));
+    final result = await laidOut();
+    expect(service.coneCalls, 0);
+    expect(result.cone, isNull);
+  });
+}

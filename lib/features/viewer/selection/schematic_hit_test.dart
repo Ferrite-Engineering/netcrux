@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:flutter/widgets.dart';
+import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/features/viewer/rendering/schematic_painter.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 
@@ -38,8 +40,19 @@ class SchematicHitTester {
   /// Returns the [SelectedElement] hit by [viewportPoint], or
   /// [const SelectedElement.none()] when the click lands on empty
   /// canvas. Hit-test order: ports first (smallest), then cell bodies,
-  /// then wires (with slop), then boundary ports — earlier hits win.
+  /// then boundary ports, then wires (with slop), then the pins and the
+  /// title band of a cone view's module frames, innermost frame first —
+  /// earlier hits win.
+  ///
+  /// An element of another module in a cone view that crossed module
+  /// boundaries carries its origin ([ConeViewExtent.place]), so it names its
+  /// real hierarchical path wherever it goes.
   SelectedElement hitTest(Offset viewportPoint) {
+    final hit = _hitTest(viewportPoint);
+    return laidOut.cone?.place(hit) ?? hit;
+  }
+
+  SelectedElement _hitTest(Offset viewportPoint) {
     final designPoint = _toDesign(viewportPoint);
     if (laidOut.isEmpty) return const SelectedElement.none();
 
@@ -137,6 +150,44 @@ class SchematicHitTester {
               edge.netId ?? laidOut.graph.findEdge(edge.id)?.netId ?? -1;
           return SelectedElement.wire(edgeId: edge.id, netId: netId);
         }
+      }
+    }
+
+    // 5. A cone view's module frames: a pin on a frame's edge is the
+    //    submodule instance's pin, the title band the instance itself.
+    final frames = laidOut.cone?.frames ?? const <ConeFrame>[];
+    for (final frame in frames.reversed) {
+      final node = laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        final rect = Rect.fromLTWH(
+          node.bounds.x + box.x,
+          node.bounds.y + box.y,
+          box.width,
+          box.height,
+        ).inflate(_portSlop);
+        if (rect.contains(designPoint)) {
+          return SelectedElement.port(
+            cellId: frame.id,
+            portId: pin.id,
+            portName: pin.name,
+          );
+        }
+      }
+    }
+    for (final frame in frames.reversed) {
+      final node = laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      final title = Rect.fromLTWH(
+        node.bounds.x,
+        node.bounds.y,
+        node.bounds.width,
+        ConeFrameMetrics.padding + ConeFrameMetrics.titleHeight,
+      );
+      if (title.contains(designPoint)) {
+        return SelectedElement.cell(cellId: frame.id);
       }
     }
 

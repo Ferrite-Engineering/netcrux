@@ -45,6 +45,13 @@ class ConeViewNotifier extends _$ConeViewNotifier {
     state = request.withDepth(depth);
   }
 
+  /// Sets Stay in this scope on the cone on show, if any.
+  void setStayInScope(bool stayInScope) {
+    final request = state;
+    if (request == null || request.stayInScope == stayInScope) return;
+    state = request.withStayInScope(stayInScope);
+  }
+
   /// Ends the cone view: the canvas shows the whole scope again.
   void exit() {
     if (state == null) return;

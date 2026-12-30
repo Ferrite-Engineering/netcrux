@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_a11y/crux_a11y.dart' show CruxSwitch;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_material/crux_material.dart';
@@ -118,6 +119,30 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
                   label:
                       l10n.coneViewDepthAll +
                       tierLabelSuffix(LicenseTier.pro, l10n),
+                ),
+              ],
+            ),
+            // Stay in this scope: on, the cone stops at the scope's ports, as
+            // before netcrux#104. All levels walks one scope until the Pro
+            // walk crosses too, so the switch then shows on and is fixed.
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Text(
+                    l10n.coneViewStayInScope,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                CruxSwitch(
+                  value: request.stayInScope || request.isTransitive,
+                  semanticLabel: l10n.coneViewStayInScope,
+                  onChanged: request.isTransitive
+                      ? null
+                      : controller.setStayInScope,
                 ),
               ],
             ),

@@ -354,11 +354,16 @@ Map<String, Object?> buildElkInput(
 /// [buildElkInput]'s input, with the selector banks folded into it, which
 /// [expandSelectorBanks] needs to turn the engine's result into the layout
 /// of every cell.
+///
+/// With [foldSelectorBanks] false no bank is folded and the banks list is
+/// empty: the part of one scope a cone that crosses module boundaries lays
+/// out (`buildElkConeLayoutInput`), whose ids are renamed after the build.
 ({Map<String, Object?> input, List<SelectorBank> banks}) buildElkLayoutInput(
   Module module, {
   CellSymbolGeometries symbols = CellSymbolGeometries.none,
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
   ElkSubgraph? only,
+  bool foldSelectorBanks = true,
 }) {
   ElkLayoutWorkCounts.inputBuilds++;
   final children = <Map<String, Object?>>[];
@@ -499,16 +504,18 @@ Map<String, Object?> buildElkInput(
   // as one node and one wire (see `selector_bank.dart`); the layout is
   // expanded back to the bank's cells by [expandSelectorBanks]. A scope with
   // no bank keeps its input byte for byte.
-  var banks = findSelectorBanks(
-    [
-      for (final cell in module.cells.values)
-        if (only == null || only.cellIds.contains(cell.name)) cell,
-    ],
-    routed,
-    drawnBuiltIn: (cell) =>
-        symbols[cell.type] == null &&
-        !(liberty[cell.type]?.hasSupplyPins ?? false),
-  );
+  var banks = !foldSelectorBanks
+      ? const <SelectorBank>[]
+      : findSelectorBanks(
+          [
+            for (final cell in module.cells.values)
+              if (only == null || only.cellIds.contains(cell.name)) cell,
+          ],
+          routed,
+          drawnBuiltIn: (cell) =>
+              symbols[cell.type] == null &&
+              !(liberty[cell.type]?.hasSupplyPins ?? false),
+        );
   if (banks.isNotEmpty) {
     // The bank's cells' inputs are on nets too wide to route; the driver
     // that reaches most of them goes to the engine as one more wire, into

@@ -180,9 +180,15 @@ void openAnnotationForTarget(
 /// Maps a [SelectedElement] union value to a [AnnotationTarget].
 /// Returns null for the [SelectedElementNone] sentinel — there is no
 /// stable target to annotate.
+///
+/// Also null for an element of another module drawn in a cone view (one
+/// with an [SelectedElement.origin]): an annotation is read in the module of
+/// the scope on show, which does not hold it. Cone View on the element moves
+/// to its own scope, where it can be annotated.
 AnnotationTarget? mapSelectionToAnnotationTarget(
   SelectedElement selection,
 ) {
+  if (selection.origin != null) return null;
   return switch (selection) {
     SelectedElementNone() => null,
     SelectedElementCell(:final cellId) => AnnotationTarget(

@@ -2720,6 +2720,7 @@
   "coneViewDirection": "コーンの方向",
   "coneViewFanIn": "ファンイン",
   "coneViewFanInAndFanOut": "ファンインとファンアウト",
+  "coneViewStayInScope": "このスコープ内にとどまる",
   "coneViewDepth": "コーンの深さ",
   "coneViewDepthLevels": "{count} レベル",
   "@coneViewDepthLevels": {

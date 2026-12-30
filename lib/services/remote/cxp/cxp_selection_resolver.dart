@@ -95,6 +95,17 @@ ResolvedCxpSelection? resolveCxpSelection({
   required HierarchyNode? scope,
 }) {
   if (element is SelectedElementNone) return null;
+  // An element of another module drawn in a cone view names itself in its
+  // own scope, under the id that scope gives it: `top.u_mid.g_and`, never
+  // the drawn id under the scope on show.
+  final origin = element.origin;
+  if (origin != null) {
+    return resolveCxpSelection(
+      element: element.local,
+      model: model,
+      scope: origin.scope,
+    );
+  }
   if (model == null || scope == null) return null;
   final top = model.topModule;
   if (top == null) return null;

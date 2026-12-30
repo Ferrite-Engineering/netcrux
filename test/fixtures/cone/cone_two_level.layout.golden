@@ -1,0 +1,316 @@
+{
+  "id": "root",
+  "x": 0.0,
+  "y": 0.0,
+  "width": 742.0,
+  "height": 198.0,
+  "children": [
+    {
+      "id": "port:x1",
+      "x": 80.0,
+      "y": 85.0,
+      "width": 16.0,
+      "height": 16.0,
+      "ports": []
+    },
+    {
+      "id": "g_in",
+      "x": 16.0,
+      "y": 121.0,
+      "width": 80.0,
+      "height": 52.0,
+      "ports": [
+        {
+          "id": "g_in:A",
+          "x": -4.0,
+          "y": 24.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "g_in:Y",
+          "x": 80.0,
+          "y": 24.0,
+          "width": 4.0,
+          "height": 4.0
+        }
+      ]
+    },
+    {
+      "id": "u_mid",
+      "x": 134.0,
+      "y": 12.0,
+      "width": 474.0,
+      "height": 174.0,
+      "ports": [
+        {
+          "id": "u_mid:a",
+          "x": -4.0,
+          "y": 133.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "u_mid:b",
+          "x": -4.0,
+          "y": 111.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "u_mid:y",
+          "x": 474.0,
+          "y": 122.0,
+          "width": 4.0,
+          "height": 4.0
+        }
+      ]
+    },
+    {
+      "id": "top.u_mid.g_and",
+      "x": 243.0,
+      "y": 105.0,
+      "width": 80.0,
+      "height": 62.0,
+      "ports": [
+        {
+          "id": "top.u_mid.g_and:A",
+          "x": -4.0,
+          "y": 40.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "top.u_mid.g_and:B",
+          "x": -4.0,
+          "y": 18.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "top.u_mid.g_and:Y",
+          "x": 80.0,
+          "y": 29.0,
+          "width": 4.0,
+          "height": 4.0
+        }
+      ]
+    },
+    {
+      "id": "top.u_mid.u_leaf",
+      "x": 351.0,
+      "y": 61.0,
+      "width": 230.0,
+      "height": 113.0,
+      "ports": [
+        {
+          "id": "top.u_mid.u_leaf:i",
+          "x": -4.0,
+          "y": 73.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "top.u_mid.u_leaf:o",
+          "x": 230.0,
+          "y": 73.0,
+          "width": 4.0,
+          "height": 4.0
+        }
+      ]
+    },
+    {
+      "id": "top.u_mid.u_leaf.g_leaf",
+      "x": 474.0,
+      "y": 110.0,
+      "width": 80.0,
+      "height": 52.0,
+      "ports": [
+        {
+          "id": "top.u_mid.u_leaf.g_leaf:A",
+          "x": -4.0,
+          "y": 24.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "top.u_mid.u_leaf.g_leaf:Y",
+          "x": 80.0,
+          "y": 24.0,
+          "width": 4.0,
+          "height": 4.0
+        }
+      ]
+    },
+    {
+      "id": "g_out",
+      "x": 646.0,
+      "y": 110.0,
+      "width": 80.0,
+      "height": 52.0,
+      "ports": [
+        {
+          "id": "g_out:A",
+          "x": -4.0,
+          "y": 24.0,
+          "width": 4.0,
+          "height": 4.0
+        },
+        {
+          "id": "g_out:Y",
+          "x": 80.0,
+          "y": 24.0,
+          "width": 4.0,
+          "height": 4.0
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_7_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 100.0,
+            "y": 147.0
+          },
+          "endPoint": {
+            "x": 130.0,
+            "y": 147.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e_3_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 96.0,
+            "y": 93.0
+          },
+          "bendPoints": [
+            {
+              "x": 110.0,
+              "y": 93.0
+            },
+            {
+              "x": 110.0,
+              "y": 125.0
+            }
+          ],
+          "endPoint": {
+            "x": 130.0,
+            "y": 125.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e_8_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 612.0,
+            "y": 136.0
+          },
+          "endPoint": {
+            "x": 642.0,
+            "y": 136.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "@top.u_mid/e_2_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 130.0,
+            "y": 147.0
+          },
+          "endPoint": {
+            "x": 239.0,
+            "y": 147.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "@top.u_mid/e_3_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 130.0,
+            "y": 125.0
+          },
+          "endPoint": {
+            "x": 239.0,
+            "y": 125.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "@top.u_mid/e_6_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 327.0,
+            "y": 136.0
+          },
+          "endPoint": {
+            "x": 347.0,
+            "y": 136.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "@top.u_mid/e_5_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 585.0,
+            "y": 136.0
+          },
+          "endPoint": {
+            "x": 612.0,
+            "y": 136.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "@top.u_mid.u_leaf/e_2_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 347.0,
+            "y": 136.0
+          },
+          "endPoint": {
+            "x": 470.0,
+            "y": 136.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "@top.u_mid.u_leaf/e_3_0",
+      "sections": [
+        {
+          "startPoint": {
+            "x": 558.0,
+            "y": 136.0
+          },
+          "endPoint": {
+            "x": 585.0,
+            "y": 136.0
+          }
+        }
+      ]
+    }
+  ]
+}
