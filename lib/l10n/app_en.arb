@@ -100,7 +100,7 @@
   "@settingsShortcutExportSuccess": {
     "description": "Snackbar after a successful keymap export"
   },
-  "settingsShortcutExportFailure": "Couldn’t export shortcuts: {error}",
+  "settingsShortcutExportFailure": "Could not export shortcuts: {error}",
   "@settingsShortcutExportFailure": {
     "description": "Snackbar when keymap export fails",
     "placeholders": {
@@ -122,7 +122,7 @@
       }
     }
   },
-  "settingsShortcutImportFailure": "Couldn’t import shortcuts: {error}",
+  "settingsShortcutImportFailure": "Could not import shortcuts: {error}",
   "@settingsShortcutImportFailure": {
     "description": "Snackbar when keymap import fails",
     "placeholders": {
@@ -2208,7 +2208,7 @@
       }
     }
   },
-  "updateCheckFailed": "Couldn't check for updates.",
+  "updateCheckFailed": "Could not check for updates.",
   "@updateCheckFailed": {
     "description": "Snackbar shown when a manual update check could not reach the version manifest."
   },
@@ -4128,7 +4128,7 @@
   "@appearanceConfirmUninstallConfirmLabel": {
     "description": "Destructive confirm action on the uninstall confirmation dialog"
   },
-  "appearanceImportFailedMessage": "Failed to import theme pack: {reason}",
+  "appearanceImportFailedMessage": "Could not import theme pack: {reason}",
   "@appearanceImportFailedMessage": {
     "description": "Snackbar shown when importing a theme pack fails",
     "placeholders": {
@@ -4155,7 +4155,7 @@
       }
     }
   },
-  "appearanceExportFailedMessage": "Failed to export theme: {reason}",
+  "appearanceExportFailedMessage": "Could not export theme: {reason}",
   "@appearanceExportFailedMessage": {
     "description": "Snackbar shown when exporting the active theme fails",
     "placeholders": {
