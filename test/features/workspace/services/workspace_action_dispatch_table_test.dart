@@ -28,8 +28,8 @@ import 'package:netcrux/services/custom_cell_symbols/custom_cell_symbol_openers.
 import 'package:netcrux/services/diff/diff_pane_openers.dart';
 import 'package:netcrux/services/flow/slack_overlay_opener.dart';
 import 'package:netcrux/services/fsm/fsm_pane_openers.dart';
-import 'package:netcrux/services/remote/cxp/netcrux_cxp_binding.dart';
 import 'package:netcrux/services/power_ground/power_ground_pane_openers.dart';
+import 'package:netcrux/services/remote/cxp/netcrux_cxp_binding.dart';
 import 'package:netcrux/services/reset_domain/reset_domain_pane_openers.dart';
 import 'package:netcrux/services/source_pane/source_pane_openers.dart';
 import 'package:netcrux/services/workspace/netcrux_pane_overrides.dart';
