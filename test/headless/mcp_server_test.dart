@@ -177,15 +177,13 @@ void main() {
   group('definitions', () {
     test("are the contracts' text, in listing order", () {
       final server = cli(FakeElaborator.failing()).server(root: fixtures);
-      // The three read tools, then render (netcrux#103) and the notes tools of
-      // netcrux#112, whose text the 2.1 design's contract addendum gives
-      // (note_commands_test.dart).
+      // The read tools and render, then the notes tools of netcrux#112, whose
+      // text the 2.1 design's contract addendum gives (note_commands_test.dart).
       expect(
-        jsonEncode(server.definitions().take(3).toList()),
+        jsonEncode(server.definitions().take(4).toList()),
         jsonEncode(_contractDefinitions),
       );
-      expect(server.tools.skip(3).map((t) => t.name), <String>[
-        'render',
+      expect(server.tools.skip(4).map((t) => t.name), <String>[
         'notes',
         'add_note',
       ]);
@@ -210,7 +208,7 @@ void main() {
         'add_note': 711,
       });
       // 568 until netcrux#112 named notes and add_note.
-      expect(kNetCruxMcpInstructions.length, 0);
+      expect(kNetCruxMcpInstructions.length, 581);
     });
 
     test('the open-core binary lists only free tools', () {

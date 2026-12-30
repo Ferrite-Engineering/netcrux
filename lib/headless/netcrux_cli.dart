@@ -28,12 +28,11 @@ const String kNetCruxMcpInstructions =
     'SystemVerilog or VHDL sources, a Yosys JSON netlist, or a .crux-project. '
     'Call info first for the top module and hierarchy, search to find the '
     'full name of a cell, net, port or module, connections for what '
-    'drives a net or what a cell is wired to, and render to draw one as an '
-    'SVG file a person can open. notes lists the review notes kept beside '
-    'the design; add_note leaves one for a person. Names are '
-    'hierarchical, dot-separated, rooted at the top module. Cite each '
-    'finding with the link in its location, which opens it in NetCrux for a '
-    'person to check, or with its source line.';
+    'drives a net or what a cell is wired to, and render to draw one as SVG. '
+    "notes lists the design's review notes; add_note leaves one for a "
+    'person. Names are dotted, rooted at the top '
+    'module. Cite each finding with the link in its location, which opens '
+    'it in NetCrux for a person to check, or with its source line.';
 
 /// The `--license-file` help of the open-core binary: its tools need no
 /// license.

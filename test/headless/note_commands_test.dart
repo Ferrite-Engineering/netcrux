@@ -605,8 +605,9 @@ void main() {
       // Measured (the design's contract addendum records them).
       expect(sizes['notes'], 481);
       expect(sizes['add_note'], 711);
-      // info 421, search 635, connections 568, the instructions 589.
-      expect(mcpServerDefinitionLength(server), 3405);
+      // info 421, search 635, connections 568, render 419, the instructions
+      // 581.
+      expect(mcpServerDefinitionLength(server), 3816);
       expect(mcpServerDefinitionLength(server), lessThanOrEqualTo(4000));
     });
 
