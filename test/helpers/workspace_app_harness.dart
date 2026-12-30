@@ -82,13 +82,16 @@ class RowLayoutService extends ElkLayoutService {
 /// The real `NetcruxApp`, booted the way `bootstrap()` wires it, for tests
 /// that drive a launch path end to end and read what landed in the tab.
 class WorkspaceAppHarness {
-  WorkspaceAppHarness._(this.root, this.tabs);
+  WorkspaceAppHarness._(this.root, this.tabs, this.app);
 
   /// The root container.
   final ProviderContainer root;
 
   /// The per-tab container manager.
   final TabContainerManager tabs;
+
+  /// The root widget, as `bootstrap()` hands it to `runApp`.
+  final Widget app;
 
   /// The active tab's container. Fails the test when no tab is open.
   ProviderContainer get activeTab {
@@ -116,6 +119,38 @@ class WorkspaceAppHarness {
   }) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final harness = await create(
+      intent: intent,
+      overrides: overrides,
+      workspaceDirectory: workspaceDirectory,
+      preferences: preferences,
+      sourcePollInterval: sourcePollInterval,
+    );
+    await tester.pumpWidget(harness.app);
+    await settle(tester);
+    if (workspaceDirectory != null) {
+      // The restore and each restored tab's hydration are asynchronous, and a
+      // fixed number of frames is not enough under a loaded full-suite run:
+      // wait for the state itself.
+      await settleUntil(
+        tester,
+        () => restoredWorkspaceSettled(harness.root, harness.tabs),
+        reason: 'the workspace restored from ${workspaceDirectory.path}',
+      );
+    }
+    return harness;
+  }
+
+  /// Wires the root container and the workspace managers as [boot] does and
+  /// returns them with the root widget, without mounting it: for a test that
+  /// mounts the widget its own way. The parameters are [boot]'s.
+  static Future<WorkspaceAppHarness> create({
+    CliLaunchIntent intent = const CliLaunchIntent.empty(),
+    List<Override> overrides = const <Override>[],
+    Directory? workspaceDirectory,
+    Map<String, Object> preferences = const <String, Object>{},
+    Duration? sourcePollInterval,
+  }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final prefs = await SharedPreferences.getInstance();
     final root = ProviderContainer(
@@ -169,7 +204,9 @@ class WorkspaceAppHarness {
       ..addScopeReconciler(tabs)
       ..addScopeReconciler(panes);
 
-    await tester.pumpWidget(
+    return WorkspaceAppHarness._(
+      root,
+      tabs,
       UncontrolledProviderScope(
         container: root,
         child: WorkspaceManagersScope(
@@ -179,18 +216,6 @@ class WorkspaceAppHarness {
         ),
       ),
     );
-    await settle(tester);
-    if (workspaceDirectory != null) {
-      // The restore and each restored tab's hydration are asynchronous, and a
-      // fixed number of frames is not enough under a loaded full-suite run:
-      // wait for the state itself.
-      await settleUntil(
-        tester,
-        () => restoredWorkspaceSettled(root, tabs),
-        reason: 'the workspace restored from ${workspaceDirectory.path}',
-      );
-    }
-    return WorkspaceAppHarness._(root, tabs);
   }
 
   /// Whether the workspace has loaded and, when it restored tabs, one of them
