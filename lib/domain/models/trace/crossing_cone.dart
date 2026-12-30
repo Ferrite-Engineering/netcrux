@@ -87,6 +87,21 @@ class ConeScopeGraphs {
   /// The scope [node] is instantiated in, or null for the top module.
   HierarchyNode? parentOf(HierarchyNode node) =>
       _parents.putIfAbsent(node, () => node.parent(model));
+
+  /// Whether a cone cut from [scope] can leave it at all: [scope] has a
+  /// parent, or holds a submodule instance ([childOf] not null for one of its
+  /// cells). A flat top module cannot, so a walk there never needs these
+  /// graphs. Looks at the module's cells alone: builds no graph and no index.
+  bool get canLeaveScope {
+    if (parentOf(scope) != null) return true;
+    final module = model.modules[scope.moduleName];
+    if (module == null) return false;
+    for (final cell in module.cells.values) {
+      final child = model.modules[cell.type];
+      if (child != null && !child.isBlackBox) return true;
+    }
+    return false;
+  }
 }
 
 /// What a crossing cone holds in one scope, by the ids that scope's

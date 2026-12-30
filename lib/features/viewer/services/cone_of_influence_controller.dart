@@ -53,7 +53,9 @@ class ConeOfInfluenceController {
   /// trace follows the signal across module boundaries
   /// ([ConeOfInfluenceRequest.crossing]): it lights the cells of this scope
   /// the signal really reaches and marks the pins where it leaves the scope
-  /// ([leavesScope]). On a cone view it traces the cone on show alone.
+  /// ([leavesScope]). On a cone view it traces the cone on show alone; in one
+  /// drawn across module boundaries the service passes through the frames'
+  /// pins, so the whole drawn cone is traced.
   ///
   /// Returns the number of cells in the cone, or `null` when there was
   /// nothing to compute (empty selection or an empty / unavailable layout)
@@ -114,8 +116,11 @@ class ConeOfInfluenceController {
 
   /// The graphs a trace on [laidOut] follows the signal through, or null
   /// when it stays in the scope: the canvas shows a cone view (its ids are a
-  /// drawing, not the scope's), Stay in this scope is on in this tab, or no
-  /// design or scope is loaded.
+  /// drawing, not the scope's; the trace covers the drawing, frames
+  /// included), Stay in this scope is on in this tab, the scope cannot be
+  /// left (a top module with no submodule instance, which then takes the
+  /// one-scope trace, off the UI thread past the Pro offload threshold), or
+  /// no design or scope is loaded.
   Future<ConeScopeGraphs?> _crossingGraphs(LaidOutGraph laidOut) async {
     if (laidOut.cone != null) return null;
     if (_container.read(coneViewProvider.notifier).stayInScope) return null;
@@ -124,7 +129,8 @@ class ConeOfInfluenceController {
     final scope = tree.selected;
     if (model == null || scope == null) return null;
     final liberty = await _container.read(libertyCellSymbolsProvider.future);
-    return coneScopeGraphsOf(model, scope, laidOut.graph, liberty);
+    final graphs = coneScopeGraphsOf(model, scope, laidOut.graph, liberty);
+    return graphs.canLeaveScope ? graphs : null;
   }
 
   /// Frames the cone (the set of highlighted cells) in the viewport. No-op

@@ -231,6 +231,8 @@ void main() {
       LaidOutGraph? laidOut,
       TraceOverlay overlay = _coneOverlay,
       List<Override> overrides = const <Override>[],
+      NetlistModel? design,
+      SelectedElement selection = const SelectedElement.cell(cellId: 'g_out'),
     }) {
       final service = _RecordingConeService(overlay);
       final container = ProviderContainer(
@@ -247,10 +249,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      container.read(hierarchyTreeProvider.notifier).setModel(model);
-      container
-          .read(selectedElementProvider.notifier)
-          .select(const SelectedElement.cell(cellId: 'g_out'));
+      container.read(hierarchyTreeProvider.notifier).setModel(design ?? model);
+      container.read(selectedElementProvider.notifier).select(selection);
       return (container: container, service: service);
     }
 
@@ -287,6 +287,42 @@ void main() {
       await ConeOfInfluenceController.fromContainer(
         container,
       ).run(ConeOfInfluenceMode.fanin);
+      expect(service.last!.crossing, isNull);
+    });
+
+    test('a flat top scope cannot be left: its trace carries no graphs, so it '
+        'takes the one-scope path', () async {
+      // The fixture's leaf module alone, as the top: one $not cell (g_leaf),
+      // no submodule instance and no parent, so nothing could cross.
+      final json =
+          jsonDecode(
+                File(
+                  'test/fixtures/cone/cone_two_level.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      final leaf = Map<String, Object?>.of(
+        (json['modules']! as Map<String, Object?>)['leaf']!
+            as Map<String, Object?>,
+      )..['attributes'] = <String, Object?>{'top': '1'};
+      final flat = NetlistModel.fromJson(<String, Object?>{
+        'modules': <String, Object?>{'leaf': leaf},
+      });
+      const scope = HierarchyNode(path: <String>[], moduleName: 'leaf');
+      final (:container, :service) = rig(
+        design: flat,
+        selection: const SelectedElement.cell(cellId: 'g_leaf'),
+        laidOut: LaidOutGraph(
+          graph: const SchematicGraphBuilder().build(flat, scope),
+          layout: whole.layout,
+        ),
+      );
+      await container.read(currentLaidOutGraphProvider.future);
+      expect(container.read(hierarchyTreeProvider).selected, scope);
+      await ConeOfInfluenceController.fromContainer(
+        container,
+      ).run(ConeOfInfluenceMode.fanin);
+      expect(service.last, isNotNull);
       expect(service.last!.crossing, isNull);
     });
 

@@ -111,6 +111,54 @@ void main() {
     });
   });
 
+  group('canLeaveScope', () {
+    test('top holds the instance u_mid; mid and leaf have a parent', () {
+      expect(graphsOf(_top).canLeaveScope, isTrue);
+      expect(graphsOf(_mid).canLeaveScope, isTrue);
+      expect(
+        graphsOf(
+          const HierarchyNode(
+            path: <String>['u_mid', 'u_leaf'],
+            moduleName: 'leaf',
+          ),
+        ).canLeaveScope,
+        isTrue,
+      );
+    });
+
+    test('a flat top module cannot be left, and builds nothing to say so', () {
+      // The fixture's leaf module alone, as the top: one $not cell, no
+      // submodule instance, no parent.
+      final json =
+          jsonDecode(
+                File(
+                  'test/fixtures/cone/cone_two_level.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      final leaf = Map<String, Object?>.of(
+        (json['modules']! as Map<String, Object?>)['leaf']!
+            as Map<String, Object?>,
+      )..['attributes'] = <String, Object?>{'top': '1'};
+      final flat = NetlistModel.fromJson(<String, Object?>{
+        'modules': <String, Object?>{'leaf': leaf},
+      });
+      const scope = HierarchyNode(path: <String>[], moduleName: 'leaf');
+      var built = 0;
+      final graphs = ConeScopeGraphs(
+        model: flat,
+        scope: scope,
+        scopeGraph: const SchematicGraphBuilder().build(flat, scope),
+        build: (node) {
+          built++;
+          return const SchematicGraphBuilder().build(flat, node);
+        },
+      );
+      expect(graphs.canLeaveScope, isFalse);
+      expect(built, 0);
+    });
+  });
+
   group('edgesAt', () {
     test("indexes each pin's wires by sink or driver, in graph order", () {
       final graphs = graphsOf(_top);
