@@ -62,6 +62,16 @@ A scope with more cells than the [layout limit](getting-started.md#layout-engine
 
     Choose **Show Whole Scope** in the bar or `View > Show Whole Scope`. The whole scope comes back from the layout cache, framed on the element you started from, with your selection kept. A scope above the layout limit that you have not asked to lay out goes back to the message that it is too large instead, now naming what is selected and offering **Show Cone View** to open its cone again; choose **Lay out anyway** there to draw the whole scope. The cone does not reopen by itself until you select something again. Moving to another scope (pushing into a cell, popping out, the Hierarchy or the breadcrumb) also ends the cone view.
 
+### Across module boundaries, from NetCrux 2.1 {#cone-view-across-modules}
+
+From NetCrux 2.1 a cone view follows the signal across module boundaries. Where the cone reaches a submodule instance, it continues inside the submodule; where it reaches a port of the scope you are in, it continues in the module above. Each module it enters is drawn as a frame titled with the instance and its module, for example `u_mid (mid)`, around the cells the cone holds in it. A wire enters or leaves a frame through a pin on the frame's edge, inputs on the left and outputs on the right, each named just inside. A module the signal only passes through is drawn as an empty frame with the wire crossing it.
+
+Crossing a port does not count as a level: one level is one cell, however many module ports lie between. Depth 1 of a flop's D pin is the cell that drives it, in whatever module that cell is.
+
+Selecting, the Inspector, Copy Path and cross-probing name a cell inside a frame by its own path, such as `top.u_mid.g_and`. To start a new cone from a cell inside a frame, right-click it and choose **Cone View**: NetCrux moves to that cell's module and keeps the direction, the depth and the switch below.
+
+To see the cone of the scope alone, as NetCrux 2.0 drew it, turn on **Stay in this scope** in the bar: the cone stops at the scope's ports, and each submodule instance is one cell again. **All levels** <span class="tier tier-pro">Pro</span> stays in the scope for now, and the switch shows on while it is chosen.
+
 The cone view is in NetCrux Open Core, at every depth up to eight levels, in the desktop app and the web viewer. Panning moves over the cone only: the rest of the scope is not drawn, and wires that leave the cone are not shown. A clock or reset net too wide to draw in the whole scope is not drawn in the cone either. A cone view is not saved in a session or a workspace.
 
 ## X-Trace <span class="tier tier-pro">Pro</span> {#x-trace}
