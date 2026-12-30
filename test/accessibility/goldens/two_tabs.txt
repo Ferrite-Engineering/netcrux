@@ -1,0 +1,18 @@
+# Tab walk: 17 stops, cycles
+1. Close Project (Ctrl+Shift+W) button
+2. Cross-Probe Panel (Ctrl+Shift+X) button
+3. Settings… (Ctrl+,) button
+4. Open Source Files… (Ctrl+Shift+O) button
+5. Open Netlist JSON… button
+6. [Active pane grouping] top.v button
+7. [top.v button] Close top.v button
+8. other.v button selected
+9. [other.v button] Close other.v button
+10. Render stats for this pane button
+11. Split Pane Right (Ctrl+\) button
+12. [Browser dock Hierarchy grouping] Hide Panel button
+13. Filter scopes and cells… edit
+14. [Details dock grouping] Inspector button
+15. [Panel dock grouping] Diagnostics button
+16. Statistics button collapsed
+17. [Toolbar grouping] Open Project… (Ctrl+O) button

@@ -42,6 +42,7 @@ import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/services/cone_view_controller.dart';
 import 'package:netcrux/features/workspace/screens/workspace_screen.dart';
+import 'package:netcrux/features/workspace/widgets/pane_trailing_actions.dart';
 import 'package:netcrux/services/file_open/file_open_service.dart';
 import 'package:netcrux/services/file_open/file_open_service_provider.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
@@ -462,6 +463,76 @@ void main() {
         <String>['top 1 cell button expanded selected'],
       );
       expectFocusWalkGolden(walk, '$goldens/design_open.txt');
+      handle.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'a second tab adds the Split Pane Right button; the split adds a second '
+    'tab strip and no stop for the divider',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      final dir = Directory.systemTemp.createTempSync('netcrux_a11y_src_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final source = File('${dir.path}/top.v')
+        ..writeAsStringSync('module top(); endmodule\n');
+      final tabs = await _pumpApp(
+        tester,
+        overrides: <Override>[
+          fileOpenServiceProvider.overrideWithValue(
+            _FakePickerService(<String>[source.path]),
+          ),
+          yosysAvailabilityProvider.overrideWith(
+            (ref) async =>
+                const YosysAvailability.notFound(reason: 'test stub'),
+          ),
+          elkLayoutServiceProvider.overrideWithValue(_RowLayoutService()),
+        ],
+      );
+      await _openDesign(tester, tabs, source);
+      final root = ProviderScope.containerOf(
+        tester.element(find.byType(WorkspaceScreen)),
+        listen: false,
+      );
+
+      // One tab: no split button, so the strip is as design_open.txt has it.
+      expect(find.byKey(kTabBarSplitPaneRightButtonKey), findsNothing);
+
+      // Two tabs in the one pane: the button is the stop after the first tab's
+      // close button, and says which action it runs.
+      await tester.runAsync(
+        () => root
+            .read(netcruxWorkspaceProvider.notifier)
+            .openTab(displayName: 'other.v', payload: NetcruxTabPayload.empty),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final two = await walkFocus(tester);
+      expectCleanFocusWalk(two, context: 'two tabs in one pane');
+      expect(
+        two.stops.map((s) => s.line),
+        contains(startsWith('Split Pane Right')),
+      );
+      expectFocusWalkGolden(two, '$goldens/two_tabs.txt');
+
+      // Split: each pane has its own strip, the button is gone, and the
+      // divider (pointer-only) is not a stop.
+      await tester.runAsync(
+        () => root.read(netcruxWorkspaceProvider.notifier).splitPaneRight(),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(kTabBarSplitPaneRightButtonKey), findsNothing);
+      final split = await walkFocus(tester);
+      expectCleanFocusWalk(split, context: 'two panes');
+      expect(
+        split.stops.map((s) => s.line),
+        isNot(contains(startsWith('Split Pane Right'))),
+      );
+      expectFocusWalkGolden(split, '$goldens/split_panes.txt');
       handle.dispose();
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),

@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_toolbar/crux_toolbar.dart';
@@ -57,11 +58,11 @@ Set<NetcruxAction> _rendered(WidgetTester tester) => tester
     .map((b) => (b.key! as ValueKey<NetcruxAction>).value)
     .toSet();
 
-IconButton _buttonFor(WidgetTester tester, NetcruxAction a) =>
-    tester.widget<IconButton>(
+CruxIconButton _buttonFor(WidgetTester tester, NetcruxAction a) =>
+    tester.widget<CruxIconButton>(
       find.descendant(
         of: find.byKey(ValueKey<NetcruxAction>(a)),
-        matching: find.byType(IconButton),
+        matching: find.byType(CruxIconButton),
       ),
     );
 

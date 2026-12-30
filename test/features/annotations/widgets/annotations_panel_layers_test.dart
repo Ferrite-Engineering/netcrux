@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -132,7 +133,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete layer'));
     await tester.pumpAndSettle();
     expect(find.text('Its 2 notes are removed from this design.'), findsOne);
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete layer'));
+    await tester.tap(find.widgetWithText(CruxButton, 'Delete layer'));
     await tester.pumpAndSettle();
     expect(notes().map((n) => n.id), ['mine']);
   });
