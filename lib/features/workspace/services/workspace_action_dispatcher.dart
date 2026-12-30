@@ -71,6 +71,7 @@ import 'package:netcrux/services/file_open/file_open_service.dart';
 import 'package:netcrux/services/file_open/file_open_service_provider.dart';
 import 'package:netcrux/services/flow/slack_overlay_opener.dart';
 import 'package:netcrux/services/fsm/fsm_pane_openers.dart';
+import 'package:netcrux/services/power_ground/power_ground_pane_openers.dart';
 import 'package:netcrux/services/reset_domain/reset_domain_pane_openers.dart';
 import 'package:netcrux/services/schematic/cone_of_influence_service_provider.dart';
 import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
@@ -408,6 +409,14 @@ class WorkspaceActionDispatcher {
         // Clearing is never feature-gated — open-core resolves the
         // opener to a no-op so dispatch is always safe.
         _ref.read(clearResetAnalysisSelectionOpenerProvider)(context);
+      case NetcruxAction.showPowerGroundAnalysisPane:
+        if (_proActionAllowed(context, action)) {
+          _ref.read(showPowerGroundAnalysisPaneOpenerProvider)(context);
+        }
+      case NetcruxAction.runPowerGroundAnalysis:
+        if (_proActionAllowed(context, action)) {
+          _ref.read(runPowerGroundAnalysisOpenerProvider)(context, _ref);
+        }
       case NetcruxAction.openWaveformFile:
         if (_proActionAllowed(context, action)) {
           _ref.read(openWaveformFileOpenerProvider)(context, _ref);

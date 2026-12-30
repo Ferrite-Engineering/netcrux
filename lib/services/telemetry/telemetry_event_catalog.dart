@@ -296,6 +296,7 @@ kNetcruxEventCatalog = <TelemetryCatalogEvent>[
         'fsm',
         'cdc',
         'reset',
+        'power_ground',
         'waveform',
         'activity',
         'collaboration',
@@ -324,7 +325,15 @@ kNetcruxEventCatalog = <TelemetryCatalogEvent>[
     enumeratedValues: <String, List<String>>{
       // `NetcruxAnalysisKind.values` under `telemetryEnumToken`, declared
       // in open core so the catalog and the Pro call sites cannot drift.
-      'kind': <String>['coi', 'x_trace', 'fsm', 'cdc', 'reset', 'activity'],
+      'kind': <String>[
+        'coi',
+        'x_trace',
+        'fsm',
+        'cdc',
+        'reset',
+        'power_ground',
+        'activity',
+      ],
     },
   ),
   TelemetryCatalogEvent('diff.loaded'),

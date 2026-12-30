@@ -1743,6 +1743,14 @@
   "@actionRunResetDomainAnalysis": {
     "description": "Command palette / menu label that runs full-design reset domain analysis and opens the results panel (Pro)."
   },
+  "actionShowPowerGroundAnalysisPane": "電源とグラウンド",
+  "@actionShowPowerGroundAnalysisPane": {
+    "description": "View menu / command palette label that opens or closes the Power and Ground pane, which lists power and ground connectivity findings against the cell libraries (Pro)."
+  },
+  "actionRunPowerGroundAnalysis": "電源とグラウンドを検査",
+  "@actionRunPowerGroundAnalysis": {
+    "description": "Tools menu / command palette label that checks the design's power and ground pins against the cell libraries' pg_pin declarations and opens the Power and Ground pane with the result (Pro)."
+  },
   "actionShowResetCrossingForSelectedSignal": "この信号のリセットクロッシングを表示",
   "@actionShowResetCrossingForSelectedSignal": {
     "description": "Command palette / menu / schematic context-menu label that scopes the reset domain panel to crossings involving the right-clicked signal (Pro)."
@@ -2361,6 +2369,7 @@
   "dockTabCrossProbe": "クロスプローブ",
   "dockTabCdc": "CDC",
   "dockTabResetDomain": "リセットドメイン",
+  "dockTabPowerGround": "電源とグラウンド",
   "dockTabFsm": "FSM",
   "dockTabFsmResults": "FSM 結果",
   "dockTabActivity": "アクティビティ",

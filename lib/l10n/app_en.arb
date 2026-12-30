@@ -1815,6 +1815,14 @@
   "@actionRunResetDomainAnalysis": {
     "description": "Command palette / menu label that runs full-design reset domain analysis and opens the results panel (Pro)."
   },
+  "actionShowPowerGroundAnalysisPane": "Power and Ground",
+  "@actionShowPowerGroundAnalysisPane": {
+    "description": "View menu / command palette label that opens or closes the Power and Ground pane, which lists power and ground connectivity findings against the cell libraries (Pro)."
+  },
+  "actionRunPowerGroundAnalysis": "Check Power and Ground",
+  "@actionRunPowerGroundAnalysis": {
+    "description": "Tools menu / command palette label that checks the design's power and ground pins against the cell libraries' pg_pin declarations and opens the Power and Ground pane with the result (Pro)."
+  },
   "actionShowResetCrossingForSelectedSignal": "Show Reset Crossings for This Signal",
   "@actionShowResetCrossingForSelectedSignal": {
     "description": "Command palette / menu / schematic context-menu label that scopes the reset domain panel to crossings involving the right-clicked signal (Pro)."
@@ -2614,6 +2622,10 @@
   "dockTabResetDomain": "Reset Domains",
   "@dockTabResetDomain": {
     "description": "Right-dock tab label for the reset-domain analysis panel."
+  },
+  "dockTabPowerGround": "Power and Ground",
+  "@dockTabPowerGround": {
+    "description": "Right-dock tab label for the Power and Ground panel (power and ground connectivity against the cell libraries)."
   },
   "dockTabFsm": "FSM",
   "@dockTabFsm": {

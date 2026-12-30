@@ -74,6 +74,9 @@ class LibertyCellIndex {
   /// How many cells are indexed.
   int get length => _byName.length;
 
+  /// Every indexed cell, the first library's definition of each name.
+  Iterable<LibertyCellRecord> get records => _byName.values;
+
   /// The record cells of [type] in [model] are drawn and described from:
   /// `null` when no library defines [type], or when a module of the design
   /// does (a source definition wins over a library's, as it does for

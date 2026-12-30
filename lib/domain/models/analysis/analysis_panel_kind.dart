@@ -40,6 +40,11 @@ enum AnalysisPanelKind {
   /// the schematic whose registers it colours (Pro).
   slack,
 
+  /// Power and ground connectivity against the cell libraries' `pg_pin`
+  /// declarations: unconnected supply pins, rails with no source, and pins
+  /// on a rail of the opposite class (Pro).
+  powerGround,
+
   /// The design's annotations: titled Markdown notes on schematic elements.
   /// Docked beside the schematic so a row click lands on the element while
   /// the list stays in view, and the badge on an annotated cell opens it at
@@ -65,7 +70,8 @@ extension AnalysisPanelKindTier on AnalysisPanelKind {
     AnalysisPanelKind.activity ||
     AnalysisPanelKind.diff ||
     AnalysisPanelKind.source ||
-    AnalysisPanelKind.slack => true,
+    AnalysisPanelKind.slack ||
+    AnalysisPanelKind.powerGround => true,
   };
 }
 

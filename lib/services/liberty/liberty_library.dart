@@ -174,13 +174,18 @@ class LibertyCell {
     List<String> clockPins = const <String>[],
     List<String> threeStatePins = const <String>[],
     Map<String, String?> pgPins = const <String, String?>{},
+    Map<String, LibertyPortDirection> pgPinDirections =
+        const <String, LibertyPortDirection>{},
     this.storage,
     this.hasOtherStorage = false,
   }) : ports = List<LibertyPort>.unmodifiable(ports),
        functions = Map<String, String>.unmodifiable(functions),
        clockPins = List<String>.unmodifiable(clockPins),
        threeStatePins = List<String>.unmodifiable(threeStatePins),
-       pgPins = Map<String, String?>.unmodifiable(pgPins);
+       pgPins = Map<String, String?>.unmodifiable(pgPins),
+       pgPinDirections = Map<String, LibertyPortDirection>.unmodifiable(
+         pgPinDirections,
+       );
 
   /// Decodes a cell written by [toJson].
   factory LibertyCell.fromJson(Map<String, Object?> json) {
@@ -216,6 +221,13 @@ class LibertyCell {
                 .entries)
           entry.key: entry.value as String?,
       },
+      pgPinDirections: <String, LibertyPortDirection>{
+        for (final entry
+            in ((json['pg_dir'] as Map<String, Object?>?) ??
+                    const <String, Object?>{})
+                .entries)
+          entry.key: LibertyPortDirection.values.byName(entry.value! as String),
+      },
       storage: storage == null
           ? null
           : LibertyStorage.fromJson(storage as Map<String, Object?>),
@@ -247,6 +259,14 @@ class LibertyCell {
   /// `primary_ground`, `nwell`, ...) or `null` when it declares none.
   final Map<String, String?> pgPins;
 
+  /// The `direction` each `pg_pin` declares, by name, for the pins that
+  /// declare `input`, `output` or `inout`; a pin with no direction, or
+  /// another value, is absent. An `output` `pg_pin` is the switched rail a
+  /// power switch or regulator cell drives. The Verilog port of every
+  /// `pg_pin` stays [LibertyPortDirection.inout] in [ports] whatever this
+  /// says, so RTL that wires power and ground always connects.
+  final Map<String, LibertyPortDirection> pgPinDirections;
+
   /// The cell's single `ff` or `latch` group, or `null`.
   final LibertyStorage? storage;
 
@@ -263,6 +283,11 @@ class LibertyCell {
     if (clockPins.isNotEmpty) 'clocks': clockPins,
     if (threeStatePins.isNotEmpty) 'three_state': threeStatePins,
     if (pgPins.isNotEmpty) 'pg': pgPins,
+    if (pgPinDirections.isNotEmpty)
+      'pg_dir': <String, String>{
+        for (final entry in pgPinDirections.entries)
+          entry.key: entry.value.name,
+      },
     if (storage != null) 'storage': storage!.toJson(),
     if (hasOtherStorage) 'other_storage': true,
   };

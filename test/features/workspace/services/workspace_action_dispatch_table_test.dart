@@ -29,6 +29,7 @@ import 'package:netcrux/services/diff/diff_pane_openers.dart';
 import 'package:netcrux/services/flow/slack_overlay_opener.dart';
 import 'package:netcrux/services/fsm/fsm_pane_openers.dart';
 import 'package:netcrux/services/remote/cxp/netcrux_cxp_binding.dart';
+import 'package:netcrux/services/power_ground/power_ground_pane_openers.dart';
 import 'package:netcrux/services/reset_domain/reset_domain_pane_openers.dart';
 import 'package:netcrux/services/source_pane/source_pane_openers.dart';
 import 'package:netcrux/services/workspace/netcrux_pane_overrides.dart';
@@ -189,6 +190,8 @@ const _routing = <NetcruxAction, _Routing>{
   NetcruxAction.runResetDomainAnalysis: _Routing.opener,
   NetcruxAction.showResetCrossingForSelectedSignal: _Routing.opener,
   NetcruxAction.clearResetAnalysisSelection: _Routing.opener,
+  NetcruxAction.showPowerGroundAnalysisPane: _Routing.opener,
+  NetcruxAction.runPowerGroundAnalysis: _Routing.opener,
   NetcruxAction.openWaveformFile: _Routing.opener,
   NetcruxAction.closeWaveformFile: _Routing.opener,
   NetcruxAction.showActivityHeatmap: _Routing.opener,
@@ -296,6 +299,12 @@ List<Override> _recordingOpeners(List<NetcruxAction> fired) {
     ),
     clearResetAnalysisSelectionOpenerProvider.overrideWithValue(
       (_) => record(NetcruxAction.clearResetAnalysisSelection),
+    ),
+    showPowerGroundAnalysisPaneOpenerProvider.overrideWithValue(
+      (_) => record(NetcruxAction.showPowerGroundAnalysisPane),
+    ),
+    runPowerGroundAnalysisOpenerProvider.overrideWithValue(
+      (_, _) => record(NetcruxAction.runPowerGroundAnalysis),
     ),
     openWaveformFileOpenerProvider.overrideWithValue(
       (_, _) => record(NetcruxAction.openWaveformFile),

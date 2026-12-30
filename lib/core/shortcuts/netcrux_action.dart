@@ -300,6 +300,15 @@ enum NetcruxAction implements CruxAction {
   /// available — clearing is never gated.
   clearResetAnalysisSelection,
 
+  /// Show / focus the Power and Ground pane (Pro). Always discoverable; an
+  /// open-core build refuses it with a "requires NetCrux Pro" notice,
+  /// because only the Pro overlay mounts the pane.
+  showPowerGroundAnalysisPane,
+
+  /// Check the design's power and ground connectivity against its cell
+  /// libraries and open the pane with the result. Pro feature.
+  runPowerGroundAnalysis,
+
   /// Open the platform file picker and load a VCD/FST/GHW waveform
   /// into the active [WaveformSourceService]. Pro feature — requires
   /// [LicenseTier.pro].
@@ -508,6 +517,7 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.clearCdcAnalysisSelection:
       case NetcruxAction.showResetDomainAnalysisPane:
       case NetcruxAction.clearResetAnalysisSelection:
+      case NetcruxAction.showPowerGroundAnalysisPane:
       case NetcruxAction.showActivityHeatmap:
       case NetcruxAction.clearActivityColoring:
       case NetcruxAction.toggleSlackOverlay:
@@ -549,6 +559,7 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.showCdcCrossingForSelectedSignal:
       case NetcruxAction.runResetDomainAnalysis:
       case NetcruxAction.showResetCrossingForSelectedSignal:
+      case NetcruxAction.runPowerGroundAnalysis:
       case NetcruxAction.runActivityAnalysis:
       case NetcruxAction.configureActivityScheme:
       // The diagnostics drawer is NetCrux's per-tab diagnostics surface, so
@@ -723,6 +734,10 @@ extension NetcruxActionLabel on NetcruxAction {
         return l10n.actionShowResetCrossingForSelectedSignal;
       case NetcruxAction.clearResetAnalysisSelection:
         return l10n.actionClearResetAnalysisSelection;
+      case NetcruxAction.showPowerGroundAnalysisPane:
+        return l10n.actionShowPowerGroundAnalysisPane;
+      case NetcruxAction.runPowerGroundAnalysis:
+        return l10n.actionRunPowerGroundAnalysis;
       case NetcruxAction.openWaveformFile:
         return l10n.actionOpenWaveformFile;
       case NetcruxAction.closeWaveformFile:
@@ -819,6 +834,8 @@ extension NetcruxActionRequiredTier on NetcruxAction {
       case NetcruxAction.showResetDomainAnalysisPane:
       case NetcruxAction.runResetDomainAnalysis:
       case NetcruxAction.showResetCrossingForSelectedSignal:
+      case NetcruxAction.showPowerGroundAnalysisPane:
+      case NetcruxAction.runPowerGroundAnalysis:
       case NetcruxAction.openWaveformFile:
       case NetcruxAction.closeWaveformFile:
       case NetcruxAction.showActivityHeatmap:
@@ -963,6 +980,9 @@ extension NetcruxActionGatedFeature on NetcruxAction {
       case NetcruxAction.runResetDomainAnalysis:
       case NetcruxAction.showResetCrossingForSelectedSignal:
         return NetcruxGatedFeature.reset;
+      case NetcruxAction.showPowerGroundAnalysisPane:
+      case NetcruxAction.runPowerGroundAnalysis:
+        return NetcruxGatedFeature.powerGround;
       case NetcruxAction.openWaveformFile:
       case NetcruxAction.closeWaveformFile:
         return NetcruxGatedFeature.waveform;

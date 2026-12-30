@@ -29,7 +29,7 @@ library;
 /// Which Pro analysis a user ran (`analysis.run {kind}`).
 ///
 /// The roadmap question is which Pro analyses drive conversion, so the
-/// constants are the six user-visible analyses, not the services that
+/// constants are the seven user-visible analyses, not the services that
 /// implement them.
 enum NetcruxAnalysisKind {
   /// Transitive cone-of-influence trace — the Pro counterpart of open core's
@@ -47,6 +47,9 @@ enum NetcruxAnalysisKind {
 
   /// Reset-domain analysis.
   reset,
+
+  /// Power and ground connectivity against the cell libraries.
+  powerGround,
 
   /// Net-activity heat-map analysis over a loaded waveform.
   activity,

@@ -83,7 +83,43 @@ const _overlayNetlistShim =
     'resolve. The open core imports the sibling shims; the Pro overlay '
     'still imports this one.';
 
+const _powerGroundSeam =
+    'The power and ground seam: the service interface, its provider, the '
+    'result model and the per-tab pane state. Only the Pro overlay '
+    'implements, runs and shows the check; the open core reaches the seam '
+    'through its actions and no-op openers, which name none of these.';
+
 const _exemptions = <_Exemption>[
+  _Exemption(
+    'lib/domain/interfaces/power_ground_analysis_service.dart',
+    _Consumer.proOverlay,
+    _powerGroundSeam,
+  ),
+  _Exemption(
+    'lib/domain/models/power_ground/power_ground_analysis_result.dart',
+    _Consumer.proOverlay,
+    _powerGroundSeam,
+  ),
+  _Exemption(
+    'lib/domain/models/power_ground/power_ground_finding.dart',
+    _Consumer.proOverlay,
+    _powerGroundSeam,
+  ),
+  _Exemption(
+    'lib/domain/models/power_ground/power_ground_finding_kind.dart',
+    _Consumer.proOverlay,
+    _powerGroundSeam,
+  ),
+  _Exemption(
+    'lib/features/power_ground/providers/power_ground_analysis_state_provider.dart',
+    _Consumer.proOverlay,
+    _powerGroundSeam,
+  ),
+  _Exemption(
+    'lib/services/power_ground/power_ground_analysis_service_provider.dart',
+    _Consumer.proOverlay,
+    _powerGroundSeam,
+  ),
   // Other open-core API only the Pro overlay calls.
   _Exemption(
     'lib/services/workspace/active_project_file_path_provider.dart',

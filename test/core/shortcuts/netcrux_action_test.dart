@@ -127,6 +127,10 @@ void main() {
         NetcruxAction.runResetDomainAnalysis,
         NetcruxAction.showResetCrossingForSelectedSignal,
         NetcruxAction.clearResetAnalysisSelection,
+        // Power and Ground: View and Tools menus and the palette, no chord,
+        // like the other analyses.
+        NetcruxAction.showPowerGroundAnalysisPane,
+        NetcruxAction.runPowerGroundAnalysis,
         // Switching Activity Heatmap — palette / menu
         // discoverable. Default chord bindings deferred until usage
         // patterns settle.
@@ -366,6 +370,8 @@ void main() {
         NetcruxAction.showResetDomainAnalysisPane,
         NetcruxAction.runResetDomainAnalysis,
         NetcruxAction.showResetCrossingForSelectedSignal,
+        NetcruxAction.showPowerGroundAnalysisPane,
+        NetcruxAction.runPowerGroundAnalysis,
         NetcruxAction.openWaveformFile,
         NetcruxAction.closeWaveformFile,
         NetcruxAction.showActivityHeatmap,
@@ -431,6 +437,28 @@ void main() {
       expect(
         NetcruxAction.clearResetAnalysisSelection.requiredTier,
         LicenseTier.openCore,
+      );
+    });
+
+    test('Power and Ground actions are Pro tier and report their feature', () {
+      for (final action in <NetcruxAction>[
+        NetcruxAction.showPowerGroundAnalysisPane,
+        NetcruxAction.runPowerGroundAnalysis,
+      ]) {
+        expect(action.requiredTier, LicenseTier.pro, reason: '$action');
+        expect(
+          action.gatedFeature,
+          NetcruxGatedFeature.powerGround,
+          reason: '$action',
+        );
+      }
+      expect(
+        NetcruxAction.showPowerGroundAnalysisPane.category,
+        ActionCategory.view,
+      );
+      expect(
+        NetcruxAction.runPowerGroundAnalysis.category,
+        ActionCategory.tools,
       );
     });
 

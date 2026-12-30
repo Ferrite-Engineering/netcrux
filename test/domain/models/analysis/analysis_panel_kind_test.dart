@@ -27,6 +27,7 @@ void main() {
       AnalysisPanelKind.diff: NetcruxAction.showDiffPane,
       AnalysisPanelKind.source: NetcruxAction.showSourcePane,
       AnalysisPanelKind.slack: NetcruxAction.toggleSlackOverlay,
+      AnalysisPanelKind.powerGround: NetcruxAction.showPowerGroundAnalysisPane,
       AnalysisPanelKind.annotations: NetcruxAction.showAnnotationsPanel,
     };
     shownBy.forEach((kind, action) {

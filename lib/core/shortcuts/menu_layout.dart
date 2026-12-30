@@ -128,6 +128,7 @@ const CruxMenuLayout<NetcruxAction> kMenuLayout = {
       NetcruxAction.clearCdcAnalysisSelection,
       NetcruxAction.showResetDomainAnalysisPane,
       NetcruxAction.clearResetAnalysisSelection,
+      NetcruxAction.showPowerGroundAnalysisPane,
       NetcruxAction.showActivityHeatmap,
       NetcruxAction.clearActivityColoring,
       NetcruxAction.toggleSlackOverlay,
@@ -191,6 +192,7 @@ const CruxMenuLayout<NetcruxAction> kMenuLayout = {
       NetcruxAction.runResetDomainAnalysis,
       NetcruxAction.showResetCrossingForSelectedSignal,
     ],
+    [NetcruxAction.runPowerGroundAnalysis],
     [NetcruxAction.runActivityAnalysis, NetcruxAction.configureActivityScheme],
     // Tools ends with the diagnostics group in every product: the per-tab
     // surface, then the process-wide dialog — Tab Diagnostics leads,

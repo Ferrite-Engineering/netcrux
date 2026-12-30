@@ -238,6 +238,7 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
   NetcruxAction.showFsmBubbleDiagram ||
   NetcruxAction.showCdcAnalysisPane ||
   NetcruxAction.showResetDomainAnalysisPane ||
+  NetcruxAction.showPowerGroundAnalysisPane ||
   NetcruxAction.showActivityHeatmap ||
   NetcruxAction.toggleSlackOverlay ||
   NetcruxAction.toggleAnnotationCallouts ||
@@ -350,6 +351,7 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
   // need an elaborated base design to analyze against.
   NetcruxAction.runCdcAnalysis ||
   NetcruxAction.runResetDomainAnalysis ||
+  NetcruxAction.runPowerGroundAnalysis ||
   NetcruxAction.runFsmDetectionAcrossDesign ||
   NetcruxAction.loadComparisonNetlist ||
   NetcruxAction.openWaveformFile => const NetcruxActionDescriptor(

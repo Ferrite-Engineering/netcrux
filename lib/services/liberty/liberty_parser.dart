@@ -28,7 +28,8 @@ import 'package:netcrux/services/liberty/liberty_library.dart';
 ///   A pin's `function`, `clock : true` and whether it has a `three_state`
 ///   condition are kept.
 /// - `pg_pin(VDD)` as an `inout` port, so RTL that wires power and ground
-///   still connects, with its `pg_type`.
+///   still connects, with its `pg_type` and its declared `direction`
+///   (an `output` `pg_pin` is a power switch's switched rail).
 /// - The cell's `area`, and its `ff` or `latch` group with the expressions
 ///   in it. A cell with more than one, or an `ff_bank`, `latch_bank` or
 ///   `statetable`, is marked as storing state some other way.
@@ -187,10 +188,14 @@ class LibertyParser {
               }
             }
           case 'pg_pin':
-            final pgType = _pgPin();
+            final (pgType, pgDirection) = _pgPin();
             for (final name in child.args) {
               cell.addScalar(name, 'inout');
-              cell.pgPins.putIfAbsent(name, () => pgType);
+              if (cell.pgPins.containsKey(name)) continue;
+              cell.pgPins[name] = pgType;
+              if (pgDirection != null) {
+                cell.pgDirections[name] = pgDirection;
+              }
             }
           case 'ff' || 'latch':
             final storage = _storage(child);
@@ -264,17 +269,30 @@ class LibertyParser {
     );
   }
 
-  /// Reads a `pg_pin` body and returns its `pg_type`, or `null`.
-  String? _pgPin() {
+  /// Reads a `pg_pin` body and returns its `pg_type` and its `direction`
+  /// (`input`, `output` or `inout`), each `null` when it declares none; a
+  /// direction of any other value is `null` too.
+  (String?, LibertyPortDirection?) _pgPin() {
     String? pgType;
+    LibertyPortDirection? direction;
     _body(
       'pg_pin',
       (group) => _lexer.skipGroupBody(group.name, group.line),
       onSimple: (name, value) {
-        if (name == 'pg_type') pgType = value.toLowerCase();
+        switch (name) {
+          case 'pg_type':
+            pgType = value.toLowerCase();
+          case 'direction':
+            direction = switch (value.toLowerCase()) {
+              'input' => LibertyPortDirection.input,
+              'output' => LibertyPortDirection.output,
+              'inout' => LibertyPortDirection.inout,
+              _ => null,
+            };
+        }
       },
     );
-    return pgType;
+    return (pgType, direction);
   }
 
   /// Reads an `ff` or `latch` body: the expressions that drive its state.
@@ -548,6 +566,7 @@ class LibertyParser {
           if (names.contains(pin)) pin,
       ],
       pgPins: raw.pgPins,
+      pgPinDirections: raw.pgDirections,
       storage: raw.storageGroups == 1 ? raw.storage : null,
       hasOtherStorage: raw.storageGroups > 1,
     );
@@ -692,6 +711,8 @@ class _RawCell {
   final List<String> clocks = <String>[];
   final List<String> threeStates = <String>[];
   final Map<String, String?> pgPins = <String, String?>{};
+  final Map<String, LibertyPortDirection> pgDirections =
+      <String, LibertyPortDirection>{};
   double? area;
   LibertyStorage? storage;
 

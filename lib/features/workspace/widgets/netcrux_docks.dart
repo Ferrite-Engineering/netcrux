@@ -90,6 +90,7 @@ class NetcruxRightDock extends ConsumerWidget {
     AnalysisPanelKind.diff => Icons.compare_arrows,
     AnalysisPanelKind.source => Icons.code,
     AnalysisPanelKind.slack => Icons.timer_outlined,
+    AnalysisPanelKind.powerGround => Icons.power_outlined,
     AnalysisPanelKind.annotations => Icons.sticky_note_2_outlined,
   };
 
@@ -109,6 +110,7 @@ String analysisPanelLabel(L10N l10n, AnalysisPanelKind kind) => switch (kind) {
   AnalysisPanelKind.diff => l10n.dockTabDiff,
   AnalysisPanelKind.source => l10n.dockTabSource,
   AnalysisPanelKind.slack => l10n.dockTabSlack,
+  AnalysisPanelKind.powerGround => l10n.dockTabPowerGround,
   AnalysisPanelKind.annotations => l10n.dockTabAnnotations,
 };
 
