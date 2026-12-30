@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "netcrux",
+    "version": "0.0.0"
+  },
+  "command": "render",
+  "outcome": "engine_error",
+  "engines": [],
+  "design": {
+    "fingerprint": {
+      "scheme": "netcrux-design-sha256/1",
+      "value": "9c357bbc1db5232344afdd61faef3f8e7cfee25c52e928c468fa13931db0e388"
+    }
+  },
+  "body": null,
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "engine.missing",
+      "message": "the layout engine library libelk_ffi.so could not be loaded: Invalid argument(s): not found at /fake/lib/libelk_ffi.so",
+      "fix": "reinstall the netcrux command line, whose lib/ directory beside bin/ holds libelk_ffi.so",
+      "location": null
+    }
+  ]
+}

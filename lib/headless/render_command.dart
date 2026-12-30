@@ -61,16 +61,21 @@ enum RenderTargetKind {
   scope,
 }
 
-/// Opens the layout engine. [NativeElkSolver.open] unless a test gives
-/// another.
+/// Opens the layout engine. [openRenderSolver] unless a test gives another.
 typedef RenderSolverFactory = ElkSolver Function();
+
+/// The layout engine as the command line opens it: a compiled binary loads
+/// only the library in its bundle's `lib/`, by absolute path, never one the
+/// loader would find in the working directory
+/// ([NativeElkSolver.open] with `commandLine`).
+ElkSolver openRenderSolver() => NativeElkSolver.open(commandLine: true);
 
 /// `netcrux render <design>... --svg <file>`: draws cones, nets and
 /// instances of a design, or a whole scope, to an SVG file.
 class RenderCommand extends NetCommand {
   /// The command, laying out with the solver [solver] makes.
   RenderCommand({RenderSolverFactory? solver})
-    : _solver = solver ?? NativeElkSolver.open;
+    : _solver = solver ?? openRenderSolver;
 
   final RenderSolverFactory _solver;
 

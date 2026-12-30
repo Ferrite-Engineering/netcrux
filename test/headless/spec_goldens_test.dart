@@ -287,17 +287,28 @@ void main() {
           .putIfAbsent(c.tool, () => <String>{})
           .add(doc['outcome']! as String);
     }
-    // The three free tools read; none has a gate or a licence to refuse, so
-    // these four are every outcome they can produce.
+    // The free tools have no gate or licence to refuse, so these four are
+    // every outcome they can produce.
     const produced = <String>{
       'completed',
       'usage_error',
       'input_error',
       'engine_error',
     };
-    expect(byTool.keys.toSet(), <String>{'info', 'search', 'connections'});
+    expect(byTool.keys.toSet(), <String>{
+      'info',
+      'search',
+      'connections',
+      'render',
+    });
     for (final entry in byTool.entries) {
-      expect(entry.value, produced, reason: entry.key);
+      // render's completed document carries the size of an SVG the layout
+      // engine draws, so it has no golden; its body is held to
+      // render.body.schema.json in render_command_test.dart.
+      final expected = entry.key == 'render'
+          ? (produced.toSet()..remove('completed'))
+          : produced;
+      expect(entry.value, expected, reason: entry.key);
     }
   });
 }

@@ -10,15 +10,36 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_mcp/crux_mcp.dart';
+import 'package:netcrux/headless/net_commands.dart';
 import 'package:netcrux/headless/net_design.dart';
 import 'package:netcrux/headless/netcrux_cli.dart';
+import 'package:netcrux/headless/render_command.dart';
+import 'package:netcrux/services/layout/elk_layout_core.dart';
 import 'package:path/path.dart' as p;
 
 import 'fake_elaborator.dart';
 
+/// What the stand-in layout engine of an `"elk": "missing"` case throws:
+/// what `NativeElkSolver.open` throws when the library is not installed,
+/// with one fixed file name and path, so the golden reads the same on every
+/// platform.
+const LayoutException kMissingLayoutLibrary = LayoutException(
+  'the layout engine library libelk_ffi.so could not be loaded: Invalid '
+  'argument(s): not found at /fake/lib/libelk_ffi.so',
+  kind: LayoutFailureKind.engineUnavailable,
+  engineFile: 'libelk_ffi.so',
+);
+
 /// One case: a tool, its MCP arguments, and its golden document.
 class SpecCase {
-  SpecCase._(this.golden, this.tool, this.arguments, this.door, this.yosys);
+  SpecCase._(
+    this.golden,
+    this.tool,
+    this.arguments,
+    this.door,
+    this.yosys,
+    this.elk,
+  );
 
   factory SpecCase._fromJson(Map<String, Object?> json) => SpecCase._(
     json['golden']! as String,
@@ -26,6 +47,7 @@ class SpecCase {
     json['arguments']! as Map<String, Object?>,
     json['door'] as String? ?? 'both',
     json['yosys'] as String? ?? 'counter',
+    json['elk'] as String? ?? 'native',
   );
 
   /// The golden's path under `spec/mcp/goldens/`.
@@ -45,6 +67,11 @@ class SpecCase {
   /// into `counter.json`, `fails` stops with a syntax error, `missing` is
   /// not installed.
   final String yosys;
+
+  /// What `render`'s layout engine does: `native` opens the real library;
+  /// `missing` is a stand-in whose library is not installed
+  /// ([kMissingLayoutLibrary]).
+  final String elk;
 
   @override
   String toString() => golden;
@@ -151,6 +178,15 @@ class SpecCases {
     program: program ?? McpProgram(name: 'netcrux', version: goldenVersion),
     reader: NetDesignReader(elaborator: elaborator(c)),
     telemetry: () => null,
+    commands: c.elk == 'missing'
+        ? <NetCommand>[
+            for (final command in openCoreNetCommands())
+              if (command.name == 'render')
+                RenderCommand(solver: () => throw kMissingLayoutLibrary)
+              else
+                command,
+          ]
+        : null,
   );
 
   /// What the `netcrux mcp` tool answers for [c]: the decoded tool result.

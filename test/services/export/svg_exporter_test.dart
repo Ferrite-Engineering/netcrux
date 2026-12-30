@@ -228,6 +228,107 @@ void main() {
       );
     });
 
+    test('a bus driven by two cells names both drivers, in bit order', () {
+      // `wire [1:0] q`, an output port: q[0] (bit 7) from a.Q, q[1] (bit 8)
+      // from b.Q. The layout lists q[1]'s wire first, so the order written
+      // is the net's bit order, not the order of the wires. Expected values
+      // by hand.
+      SchematicCell flop(String id) => SchematicCell(
+        id: id,
+        kind: CellKind.flipFlop,
+        type: r'$dff',
+        ports: <SchematicPort>[
+          SchematicPort(
+            id: '$id:Q',
+            name: 'Q',
+            direction: PortDirection.output,
+            side: SchematicPortSide.east,
+          ),
+        ],
+      );
+      final graph = LaidOutGraph(
+        graph: SchematicGraph(
+          moduleName: 'top',
+          cells: <SchematicCell>[flop('a'), flop('b')],
+          boundaryPorts: const <SchematicBoundaryPort>[
+            SchematicBoundaryPort(
+              id: 'port:q',
+              name: 'q',
+              direction: PortDirection.output,
+              width: 2,
+            ),
+          ],
+          edges: const <SchematicEdge>[
+            SchematicEdge(
+              id: 'eb',
+              sourcePortId: 'b:Q',
+              targetPortId: 'port:q',
+              netId: 8,
+            ),
+            SchematicEdge(
+              id: 'ea',
+              sourcePortId: 'a:Q',
+              targetPortId: 'port:q',
+              netId: 7,
+            ),
+          ],
+        ),
+        layout: const NetlistLayout(
+          nodes: <NodePosition>[
+            NodePosition(
+              id: 'a',
+              bounds: BoundingBox(x: 0, y: 0, width: 40, height: 40),
+            ),
+            NodePosition(
+              id: 'b',
+              bounds: BoundingBox(x: 0, y: 60, width: 40, height: 40),
+            ),
+            NodePosition(
+              id: 'port:q',
+              bounds: BoundingBox(x: 120, y: 40, width: 16, height: 16),
+            ),
+          ],
+          edges: <EdgeRoute>[
+            EdgeRoute(
+              id: 'eb',
+              points: <LayoutPoint>[LayoutPoint(40, 80), LayoutPoint(120, 48)],
+            ),
+            EdgeRoute(
+              id: 'ea',
+              points: <LayoutPoint>[LayoutPoint(40, 20), LayoutPoint(120, 48)],
+            ),
+          ],
+          bounds: BoundingBox(x: 0, y: 0, width: 160, height: 100),
+        ),
+      );
+      final svg = exporter.toSvg(
+        graph,
+        names: const SvgExportNames(
+          scope: 'top',
+          nets: <int, String>{7: 'q', 8: 'q'},
+        ),
+      );
+      expect(
+        RegExp('<g class="net" ').allMatches(svg),
+        hasLength(1),
+        reason: 'both bits are one net group',
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="net" data-path="top.q" '
+          'data-driver="top.a.Q top.b.Q" data-model="top">',
+        ),
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="port" data-path="top.q" '
+          'data-driver="top.a.Q top.b.Q" data-model="top">',
+        ),
+      );
+    });
+
     test('escapes XML-special characters in cell labels', () {
       final svg = exporter.toSvg(_graph(cellLabel: 'a<b>&"c'));
       expect(svg, contains('>a&lt;b&gt;&amp;&quot;c</text>'));

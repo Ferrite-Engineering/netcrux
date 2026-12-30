@@ -3,8 +3,11 @@
 
 // `netcrux render`: the two doors give one document, the SVG reads back by
 // its data-* attributes, a cone or an instance draws the part the app's cone
-// view draws, and each refusal (an unknown target, a path outside the root,
-// a missing layout library, a PNG) is said in the document.
+// view draws, --scope and targets in two scopes give their frames, --liberty
+// reaches the fingerprint and Yosys, the body keeps its schema, and each
+// refusal (an unknown target or scope, an unreadable library, nothing drawn,
+// a path outside the root, an unwritable SVG, a missing layout library, a
+// PNG) is said in the document.
 //
 // Expected names come from `spec/fixtures/counter.json` by hand: `top` has
 // input ports `clk` and `a`, output `y`, the instance `u_inc` (module `inc`)
@@ -18,8 +21,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_mcp/crux_mcp.dart';
+import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/headless/net_commands.dart';
+import 'package:netcrux/headless/net_design.dart';
 import 'package:netcrux/headless/netcrux_cli.dart';
 import 'package:netcrux/headless/render_command.dart';
 import 'package:netcrux/services/layout/elk_ffi_library_io.dart';
@@ -27,6 +32,42 @@ import 'package:netcrux/services/layout/native_elk_solver.dart';
 import 'package:path/path.dart' as p;
 
 import '../helpers/elk_ffi_library_gate.dart';
+import 'support/fake_elaborator.dart';
+import 'support/json_schema_check.dart';
+
+/// `spec/mcp/schemas/render.body.schema.json`.
+final Map<String, Object?> renderBodySchema =
+    jsonDecode(
+          File(
+            p.join('spec', 'mcp', 'schemas', 'render.body.schema.json'),
+          ).readAsStringSync(),
+        )
+        as Map<String, Object?>;
+
+/// A Yosys that elaborates every design into one netlist and keeps the
+/// text of each request's first source, read while the run is on.
+class _StubReadingElaborator extends FakeElaborator {
+  _StubReadingElaborator(String jsonFile)
+    : super(
+        YosysRunSuccess(
+          rawJson: File(jsonFile).readAsStringSync(),
+          stdout: '',
+          stderr: '',
+        ),
+      );
+
+  final List<String> firstSourceText = <String>[];
+
+  @override
+  Future<YosysRunResult> run(
+    YosysRunRequest request, {
+    Duration? timeout,
+    Future<void>? cancelSignal,
+  }) {
+    firstSourceText.add(File(request.sources.first.path).readAsStringSync());
+    return super.run(request, timeout: timeout, cancelSignal: cancelSignal);
+  }
+}
 
 /// One `<g>` of an SVG export, by its class and its three data attributes.
 typedef SvgGroup = ({String kind, String path, String driver, String model});
@@ -180,7 +221,321 @@ void main() {
           'nets': 4,
         },
       ]);
+      expect(jsonSchemaProblems(body, renderBodySchema), isEmpty);
+      final envelope =
+          jsonDecode(
+                File(
+                  p.join('spec', 'mcp', 'schemas', 'document.schema.json'),
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      expect(jsonSchemaProblems(jsonDecode(out), envelope), isEmpty);
     });
+
+    test('a body of two frames keeps the schema too', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = p.join(dir.path, 'two.svg');
+      final (code, out, err) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--cone',
+        'top.y',
+        '--instance',
+        r'top.u_inc.$add$inc.v:3$1',
+        '--json',
+      ]);
+      expect(code, 0, reason: err);
+      final body =
+          (jsonDecode(out) as Map<String, Object?>)['body']!
+              as Map<String, Object?>;
+      expect(jsonSchemaProblems(body, renderBodySchema), isEmpty);
+      // The schema refuses what the body must not hold.
+      expect(
+        jsonSchemaProblems(<String, Object?>{
+          ...body,
+          'files': <Object?>[
+            <String, Object?>{'path': svg, 'format': 'png', 'bytes': 1},
+          ],
+        }, renderBodySchema),
+        isNotEmpty,
+      );
+    });
+  });
+
+  group('scopes', () {
+    test('--scope draws that scope whole', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = p.join(dir.path, 'inc.svg');
+      final (code, out, err) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--scope',
+        'top.u_inc',
+        '--json',
+      ]);
+      expect(code, 0, reason: err);
+      final groups = readGroups(File(svg).readAsStringSync());
+      expect(groups.where((g) => g.kind == 'frame'), <SvgGroup>[
+        (kind: 'frame', path: 'top.u_inc', driver: '', model: 'inc'),
+      ]);
+      expect(groups.where((g) => g.kind == 'cell').toSet(), <SvgGroup>{
+        (
+          kind: 'cell',
+          path: r'top.u_inc.$add$inc.v:3$1',
+          driver: '',
+          model: r'$add',
+        ),
+      });
+      // Two-bit ports: both bits of y come from the one adder pin.
+      expect(groups.where((g) => g.kind == 'port').toSet(), <SvgGroup>{
+        (
+          kind: 'port',
+          path: 'top.u_inc.a',
+          driver: 'top.u_inc.a',
+          model: 'inc',
+        ),
+        (
+          kind: 'port',
+          path: 'top.u_inc.y',
+          driver: r'top.u_inc.$add$inc.v:3$1.Y',
+          model: 'inc',
+        ),
+      });
+      final frames =
+          ((jsonDecode(out) as Map<String, Object?>)['body']!
+                  as Map<String, Object?>)['frames']!
+              as List<Object?>;
+      expect(frames.single, containsPair('scope', 'top.u_inc'));
+      expect(
+        (frames.single! as Map<String, Object?>)['targets'],
+        <Object?>[
+          <String, Object?>{'kind': 'scope', 'name': 'top.u_inc'},
+        ],
+      );
+    });
+
+    test('a name below --scope is read from it', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = p.join(dir.path, 'adder.svg');
+      final (code, _, err) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--scope',
+        'top.u_inc',
+        '--instance',
+        r'$add$inc.v:3$1',
+      ]);
+      expect(code, 0, reason: err);
+      final groups = readGroups(File(svg).readAsStringSync());
+      expect(
+        groups.where((g) => g.kind == 'frame').map((g) => g.path),
+        <String>['top.u_inc'],
+      );
+      expect(
+        groups.where((g) => g.kind == 'cell').map((g) => g.path),
+        <String>[r'top.u_inc.$add$inc.v:3$1'],
+      );
+    });
+
+    test('targets in two scopes are two frames, in the order named', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = p.join(dir.path, 'two.svg');
+      final (code, out, err) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--cone',
+        'top.y',
+        '--depth',
+        '1',
+        '--instance',
+        r'top.u_inc.$add$inc.v:3$1',
+        '--json',
+      ]);
+      expect(code, 0, reason: err);
+      final groups = readGroups(File(svg).readAsStringSync());
+      expect(groups.where((g) => g.kind == 'frame').toList(), <SvgGroup>[
+        (kind: 'frame', path: 'top', driver: '', model: 'top'),
+        (kind: 'frame', path: 'top.u_inc', driver: '', model: 'inc'),
+      ]);
+      expect(
+        groups.where((g) => g.kind == 'cell').map((g) => g.path).toSet(),
+        <String>{'top.q_reg', r'top.u_inc.$add$inc.v:3$1'},
+      );
+      final frames =
+          ((jsonDecode(out) as Map<String, Object?>)['body']!
+                  as Map<String, Object?>)['frames']!
+              as List<Object?>;
+      expect(
+        <Object?>[for (final f in frames) (f! as Map)['scope']],
+        <Object?>['top', 'top.u_inc'],
+      );
+    });
+
+    test('an unknown --scope is input_error scope.not_found', () async {
+      final svg = p.join(dir.path, 'never.svg');
+      final (code, out, _) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--scope',
+        'top.nope',
+        '--json',
+      ]);
+      final doc = jsonDecode(out) as Map<String, Object?>;
+      expect(doc['outcome'], 'input_error');
+      expect(code, McpExitCodes.suite.exitCodeFor(McpOutcome.inputError));
+      expect(codes(doc), <String>['scope.not_found']);
+      final error =
+          (doc['diagnostics']! as List<Object?>).single!
+              as Map<String, Object?>;
+      expect(error['message'], contains('top.nope'));
+      expect(error['fix'], contains('netcrux info'));
+      expect(File(svg).existsSync(), isFalse);
+    });
+  });
+
+  group('--liberty', () {
+    final cells = p.absolute('test', 'fixtures', 'liberty', 'cells.lib');
+    final top = p.absolute('spec', 'fixtures', 'top.v');
+    final inc = p.absolute('spec', 'fixtures', 'inc.v');
+
+    /// A command line whose Yosys elaborates every design into counter.json
+    /// and keeps, for each run, the text of the request's first source,
+    /// read while the run is on (the stub file is gone afterwards).
+    (NetCruxCli, _StubReadingElaborator) withYosys() {
+      final yosys = _StubReadingElaborator(counter);
+      return (
+        NetCruxCli(
+          telemetry: () => null,
+          reader: NetDesignReader(elaborator: yosys),
+        ),
+        yosys,
+      );
+    }
+
+    test('the design fingerprint covers the library', () async {
+      // Stopped at an unknown target, after the design is read, so no layout
+      // engine is needed. Fingerprints by hand (`shasum -a 256`): the lines
+      // `739d…b957  counter.json`, `25f8…1acf  cells.lib` and `top=` give
+      // 95fd3c3a…; without the library, the counter's 9c357bbc… as in
+      // spec/mcp/goldens/connections/input_error.json.
+      Future<String> fingerprint(List<String> extra) async {
+        final (_, out, _) = await run(cli(), <String>[
+          'render',
+          counter,
+          '--svg',
+          p.join(dir.path, 'never.svg'),
+          '--cone',
+          'top.nope',
+          ...extra,
+          '--json',
+        ]);
+        final doc = jsonDecode(out) as Map<String, Object?>;
+        expect(codes(doc), <String>['name.not_found']);
+        final design = doc['design']! as Map<String, Object?>;
+        final print = design['fingerprint']! as Map<String, Object?>;
+        return print['value']! as String;
+      }
+
+      expect(
+        await fingerprint(<String>['--liberty', cells]),
+        '95fd3c3a25defd6510f7546553b504a72058e0d09182eb782fe9ffacef64f51a',
+      );
+      expect(
+        await fingerprint(const <String>[]),
+        '9c357bbc1db5232344afdd61faef3f8e7cfee25c52e928c468fa13931db0e388',
+      );
+    });
+
+    test("sources reach Yosys after the library's black-box stubs", () async {
+      final (cli, yosys) = withYosys();
+      final (_, out, _) = await run(cli, <String>[
+        'render',
+        top,
+        inc,
+        '--liberty',
+        cells,
+        '--svg',
+        p.join(dir.path, 'never.svg'),
+        '--cone',
+        'top.nope',
+        '--json',
+      ]);
+      expect(codes(jsonDecode(out) as Map<String, Object?>), <String>[
+        'name.not_found',
+      ]);
+      final request = yosys.requests.single;
+      expect(
+        request.sources.skip(1).map((s) => s.path).toList(),
+        <String>[top, inc],
+      );
+      final stub = yosys.firstSourceText.single;
+      // cells.lib defines INV (A to Y) and NAND2 (A, B to Y).
+      expect(stub, contains('module INV'));
+      expect(stub, contains('module NAND2'));
+      // The stub file is removed once the design is read.
+      expect(File(request.sources.first.path).existsSync(), isFalse);
+    });
+
+    test('without --liberty the sources alone reach Yosys', () async {
+      final (cli, yosys) = withYosys();
+      await run(cli, <String>[
+        'render',
+        top,
+        inc,
+        '--svg',
+        p.join(dir.path, 'never.svg'),
+        '--cone',
+        'top.nope',
+        '--json',
+      ]);
+      expect(
+        yosys.requests.single.sources.map((s) => s.path).toList(),
+        <String>[top, inc],
+      );
+    });
+
+    for (final (what, write) in <(String, void Function(File))>[
+      ('not Liberty', (f) => f.writeAsStringSync('library (x) { cell ( }\n')),
+      ('missing', (_) {}),
+    ]) {
+      test('a library that is $what is input_error liberty.unreadable, and '
+          'Yosys never runs', () async {
+        final bad = File(p.join(dir.path, 'bad.lib'));
+        write(bad);
+        final (cli, yosys) = withYosys();
+        final svg = p.join(dir.path, 'never.svg');
+        final (code, out, _) = await run(cli, <String>[
+          'render',
+          top,
+          inc,
+          '--liberty',
+          bad.path,
+          '--svg',
+          svg,
+          '--json',
+        ]);
+        final doc = jsonDecode(out) as Map<String, Object?>;
+        expect(doc['outcome'], 'input_error');
+        expect(code, McpExitCodes.suite.exitCodeFor(McpOutcome.inputError));
+        expect(codes(doc), <String>['liberty.unreadable']);
+        final error =
+            (doc['diagnostics']! as List<Object?>).single!
+                as Map<String, Object?>;
+        expect(error['message'], contains(bad.path));
+        expect(yosys.requests, isEmpty);
+        expect(File(svg).existsSync(), isFalse);
+      });
+    }
   });
 
   group('targets', () {
@@ -387,6 +742,78 @@ void main() {
       expect(error['message'], contains(elkFfiLibraryFileName()));
       expect(error['fix'], contains(elkFfiLibraryFileName()));
       expect(doc['body'], isNull);
+      expect(File(svg).existsSync(), isFalse);
+    });
+
+    test('a net with nothing drawn is input_error render.not_drawn', () async {
+      // `spare` connects to nothing, so no wire carries it.
+      final svg = p.join(dir.path, 'never.svg');
+      final (code, out, _) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--net',
+        'top.spare',
+        '--json',
+      ]);
+      final doc = jsonDecode(out) as Map<String, Object?>;
+      expect(doc['outcome'], 'input_error');
+      expect(code, McpExitCodes.suite.exitCodeFor(McpOutcome.inputError));
+      expect(codes(doc), <String>['render.not_drawn']);
+      expect(File(svg).existsSync(), isFalse);
+    });
+
+    test(
+      'an SVG that cannot be written is input_error render.unwritable',
+      () async {
+        if (!requireElkFfiLibrary()) return;
+        // The SVG's directory would be a file.
+        final blocker = File(p.join(dir.path, 'blocker'))
+          ..writeAsStringSync('');
+        final svg = p.join(blocker.path, 'out.svg');
+        final (code, out, _) = await run(cli(), <String>[
+          'render',
+          counter,
+          '--svg',
+          svg,
+          '--json',
+        ]);
+        final doc = jsonDecode(out) as Map<String, Object?>;
+        expect(doc['outcome'], 'input_error');
+        expect(code, McpExitCodes.suite.exitCodeFor(McpOutcome.inputError));
+        expect(codes(doc), <String>['render.unwritable']);
+        expect(doc['body'], isNull);
+      },
+    );
+
+    test('a compiled binary whose bundle lacks the library is engine_error '
+        'naming the path it expected, and loads nothing else', () async {
+      // A `dart build cli` bundle with no lib/: the command line's own
+      // resolution, with no stand-in opener. The working directory holds a
+      // development build when tests run from the checkout; it must not be
+      // opened in the bundle's place.
+      final exe = File(p.join(dir.path, 'bundle', 'bin', 'netcrux'))
+        ..createSync(recursive: true);
+      final svg = p.join(dir.path, 'never.svg');
+      final (code, out, _) = await run(
+        cli(
+          solver: () =>
+              NativeElkSolver.open(commandLine: true, executable: exe.path),
+        ),
+        <String>['render', counter, '--svg', svg, '--json'],
+      );
+      final doc = jsonDecode(out) as Map<String, Object?>;
+      expect(doc['outcome'], 'engine_error');
+      expect(code, McpExitCodes.suite.exitCodeFor(McpOutcome.engineError));
+      expect(codes(doc), <String>['engine.missing']);
+      final error =
+          (doc['diagnostics']! as List<Object?>).single!
+              as Map<String, Object?>;
+      expect(
+        error['message'],
+        contains(p.join(dir.path, 'bundle', 'lib', elkFfiLibraryFileName())),
+      );
       expect(File(svg).existsSync(), isFalse);
     });
 

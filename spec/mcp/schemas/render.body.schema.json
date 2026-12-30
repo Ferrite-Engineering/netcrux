@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "netcrux render: the body of its document",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["files", "frames"],
+  "properties": {
+    "files": {
+      "type": "array",
+      "maxItems": 1,
+      "description": "The files written: the one SVG file the svg argument names.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "format", "bytes"],
+        "properties": {
+          "path": {"type": "string", "description": "Absolute."},
+          "format": {"const": "svg"},
+          "bytes": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "description": "One frame a scope drawn, top to bottom in the order its first target names it; the whole scope when no target is given.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scope", "module", "targets", "cells", "ports", "nets"],
+        "properties": {
+          "scope": {"type": "string", "description": "The scope's instance path, rooted at the top module."},
+          "module": {"type": "string"},
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "name"],
+              "properties": {
+                "kind": {"enum": ["cone", "net", "instance", "scope"]},
+                "name": {"type": "string", "description": "As given, or the scope's path for a whole scope."}
+              }
+            }
+          },
+          "cells": {"type": "integer", "minimum": 0},
+          "ports": {"type": "integer", "minimum": 0, "description": "The module ports drawn."},
+          "nets": {"type": "integer", "minimum": 0, "description": "Nets, not bits: every bit of a bus is one net, as the SVG groups them."}
+        }
+      }
+    }
+  }
+}

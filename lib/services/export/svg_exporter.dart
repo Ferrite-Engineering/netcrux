@@ -99,9 +99,11 @@ class SvgExportPalette {
 ///
 /// Every frame, cell, module port and net is one `<g>` with three
 /// attributes: `data-path`, its hierarchical name (`top.u_core.u_alu`);
-/// `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a module
-/// port `top.u_core.a`), empty when nothing drives it in the drawing or the
-/// group is a frame or a cell; and `data-model`, the module or cell type it
+/// `data-driver`, the pins that drive it (`top.u_core.u_alu.Y`, or a module
+/// port `top.u_core.a`), every distinct driver of a bus's bits in bit order
+/// (least significant first) separated by spaces, empty when nothing drives
+/// it in the drawing or the group is a frame or a cell; and `data-model`,
+/// the module or cell type it
 /// belongs to (a cell's type, the scope's module for a frame, a port or a
 /// net).
 @immutable
@@ -347,17 +349,16 @@ class SvgExporter {
 
     // Edges, one group per net (every bit of a bus together), nets in the
     // order of their first wire.
+    final drivers = _Drivers(graph.graph, names);
     final wiresOfNet = <String, List<String>>{};
-    final driverOfNet = <String, String>{};
+    final bitsOfNet = <String, Set<int>>{};
     for (final edge in graph.layout.edges) {
       if (edge.points.length < 2) continue;
       final pts = edge.points.map((p) => '${_n(p.x)},${_n(p.y)}').join(' ');
       final netId =
           netIdOfEdgeId(edge.id) ?? graph.graph.findEdge(edge.id)?.netId;
       final path = netId == null ? '' : names.netPath(netId);
-      if (netId != null) {
-        driverOfNet[path] ??= _netDriver(graph.graph, netId, names);
-      }
+      if (netId != null) (bitsOfNet[path] ??= <int>{}).add(netId);
       (wiresOfNet[path] ??= <String>[]).add(
         '  <polyline points="$pts" fill="none" '
         'stroke="${palette.wire}" stroke-width="1.2" '
@@ -365,7 +366,7 @@ class SvgExporter {
       );
     }
     for (final MapEntry(key: path, value: wires) in wiresOfNet.entries) {
-      final driver = driverOfNet[path] ?? '';
+      final driver = drivers.ofBits(bitsOfNet[path] ?? const <int>{});
       buffer.writeln(
         '  <g class="net" ${_dataAttributes(path, driver, module)}>',
       );
@@ -378,7 +379,7 @@ class SvgExporter {
       final pos = graph.layout.findNode(port.id);
       if (pos == null) continue;
       final b = pos.bounds;
-      final driver = _portDriver(graph.graph, port.id, names);
+      final driver = drivers.ofPort(port.id);
       buffer
         ..writeln(
           '  <g class="port" '
@@ -598,36 +599,6 @@ class SvgExporter {
   static String _dataAttributes(String path, String driver, String model) =>
       'data-path="${_escape(path)}" data-driver="${_escape(driver)}" '
       'data-model="${_escape(model)}"';
-
-  /// The pin driving bit [netId] in [graph] (the source of its first wire),
-  /// as [names] spells it; empty when no wire carries it.
-  static String _netDriver(
-    SchematicGraph graph,
-    int netId,
-    SvgExportNames names,
-  ) {
-    for (final edge in graph.edges) {
-      if (edge.netId == netId) return names.pinPath(edge.sourcePortId);
-    }
-    return '';
-  }
-
-  /// The pin driving the net on module port [portId] in [graph]: the port
-  /// itself when it drives a wire (an input), else the source of the wire
-  /// that ends on it (an output); empty when no wire touches it.
-  static String _portDriver(
-    SchematicGraph graph,
-    String portId,
-    SvgExportNames names,
-  ) {
-    for (final edge in graph.edges) {
-      if (edge.sourcePortId == portId) return names.pinPath(portId);
-    }
-    for (final edge in graph.edges) {
-      if (edge.targetPortId == portId) return names.pinPath(edge.sourcePortId);
-    }
-    return '';
-  }
 
   void _writeShape(
     StringBuffer buffer,
@@ -1022,6 +993,70 @@ String nestableSvgDocument(String document, {required String idPrefix}) {
           return '${m[1]}$css${m[3]}';
         },
       );
+}
+
+/// The `data-driver` values of one drawing, from one pass over its wires.
+///
+/// A group names every distinct pin that drives one of its bits, in bit
+/// order (least significant first, the order of the net's bits in the
+/// design), space-separated: `wire [1:0] q` with `q[0]` from `a.Q` and
+/// `q[1]` from `b.Q` is `top.a.Q top.b.Q`.
+class _Drivers {
+  _Drivers(SchematicGraph graph, this._names) {
+    for (final edge in graph.edges) {
+      _sourceOfBit.putIfAbsent(edge.netId, () => edge.sourcePortId);
+      if (edge.sourcePortId.startsWith('port:')) {
+        _portsDriving.add(edge.sourcePortId);
+      }
+      if (edge.targetPortId.startsWith('port:')) {
+        (_bitsIntoPort[edge.targetPortId] ??= <int>{}).add(edge.netId);
+      }
+    }
+    var i = 0;
+    for (final bit in _names.nets.keys) {
+      _bitOrder[bit] = i++;
+    }
+  }
+
+  final SvgExportNames _names;
+
+  /// The driving pin of each bit a wire carries (the source of its first
+  /// wire).
+  final Map<int, String> _sourceOfBit = <int, String>{};
+
+  /// The module ports that drive a wire (inputs).
+  final Set<String> _portsDriving = <String>{};
+
+  /// The bits of the wires that end on each module port (outputs).
+  final Map<String, Set<int>> _bitsIntoPort = <String, Set<int>>{};
+
+  /// Each bit's place in [SvgExportNames.nets], whose keys run through each
+  /// net's bits in order.
+  final Map<int, int> _bitOrder = <int, int>{};
+
+  /// Every pin driving one of [bits], in bit order; empty for none.
+  String ofBits(Iterable<int> bits) {
+    final ordered = bits.toList()
+      ..sort((a, b) {
+        final byOrder = (_bitOrder[a] ?? 1 << 30).compareTo(
+          _bitOrder[b] ?? 1 << 30,
+        );
+        return byOrder != 0 ? byOrder : a.compareTo(b);
+      });
+    final pins = <String>{
+      for (final bit in ordered)
+        if (_sourceOfBit[bit] case final source?) _names.pinPath(source),
+    };
+    return pins.join(' ');
+  }
+
+  /// The pins driving module port [portId]: the port itself when it drives
+  /// a wire (an input), else every pin driving a wire that ends on it (an
+  /// output), in bit order; empty when no wire touches it.
+  String ofPort(String portId) {
+    if (_portsDriving.contains(portId)) return _names.pinPath(portId);
+    return ofBits(_bitsIntoPort[portId] ?? const <int>{});
+  }
 }
 
 String _stripProlog(String document) => document

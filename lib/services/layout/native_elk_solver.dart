@@ -23,15 +23,28 @@ class NativeElkSolver implements ElkJobSolver {
   /// is the library's file name (`libelk_ffi.dylib`, `libelk_ffi.so` or
   /// `elk_ffi.dll`) when the library cannot be found, cannot be loaded or is
   /// the wrong build. [opener] is the test seam over `dlopen`.
-  factory NativeElkSolver.open({ElkFfiLibraryOpener? opener}) {
+  ///
+  /// [commandLine] resolves the library as the headless command line must
+  /// ([openElkFfiCommandLineLibrary]: a compiled binary opens only its
+  /// bundle's absolute path); otherwise as the desktop app does
+  /// ([openElkFfiLibrary]). [executable] stands in for the running program
+  /// in tests.
+  factory NativeElkSolver.open({
+    ElkFfiLibraryOpener? opener,
+    bool commandLine = false,
+    String? executable,
+  }) {
     // The bare library name until the platform's file name is known (a
     // platform with no native build throws before it is).
     var file = 'elk_ffi';
     try {
       file = elkFfiLibraryFileName();
+      final open = commandLine
+          ? openElkFfiCommandLineLibrary
+          : openElkFfiLibrary;
       final library = opener == null
-          ? openElkFfiLibrary()
-          : openElkFfiLibrary(opener: opener);
+          ? open(executable: executable)
+          : open(opener: opener, executable: executable);
       final bindings = ElkFfiBindings(library);
       return NativeElkSolver._(
         bindings,

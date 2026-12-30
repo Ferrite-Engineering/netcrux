@@ -118,9 +118,11 @@ select reads up-to, `top.b[2:5]`.
 
 A `render` picture is evidence a person can look at: attach it beside the
 citation, not in its place. Every cell, module port, net and scope in the SVG
-is a `<g>` whose `data-path` is its hierarchical name, `data-driver` the pin
-that drives it (`top.u_core.u_alu.Y`, empty for a cell or a scope) and
-`data-model` its module or cell type, so a tool reads the drawing back
+is a `<g>` whose `data-path` is its hierarchical name, `data-driver` the pins
+that drive it (`top.u_core.u_alu.Y`; for a bus every distinct driver of its
+bits, least significant bit first, separated by spaces, such as
+`top.a.Q top.b.Q`; empty for a cell or a scope) and `data-model` its module
+or cell type, so a tool reads the drawing back
 without its geometry. The command line also takes `--direction
 fanin|fanout|both`, `--depth` (1 to 8), `--scope`, `--liberty` (gate shapes
 from a cell library), `--theme dark|light`, `--title`, `--caption` and
