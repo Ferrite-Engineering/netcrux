@@ -12,6 +12,7 @@
 // `flutter test --update-goldens test/accessibility` and read the diff before
 // committing it.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
@@ -58,6 +59,7 @@ import 'package:netcrux/shared/widgets/workspace_managers_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/app_boot_overrides.dart';
+import '../helpers/delete_temp_dir.dart';
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
@@ -149,7 +151,6 @@ Future<TabContainerManager> _pumpApp(
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
   final workspaceDir = Directory.systemTemp.createTempSync('netcrux_a11y_ws_');
-  addTearDown(() => workspaceDir.deleteSync(recursive: true));
 
   SharedPreferences.setMockInitialValues(preferences);
   final prefs = await SharedPreferences.getInstance();
@@ -175,17 +176,48 @@ Future<TabContainerManager> _pumpApp(
       ...overrides,
     ],
   );
-  addTearDown(root.dispose);
   final tabs = TabContainerManager(
     rootContainer: root,
     overridesFactory: netcruxTabOverridesFactory,
   );
-  addTearDown(tabs.dispose);
   final panes = PaneContainerManager(
     rootContainer: root,
     overridesFactory: netcruxPaneOverridesFactory,
   );
-  addTearDown(panes.dispose);
+  // One teardown, in this order: write the pending workspace save and wait for
+  // one in flight, dispose, then delete the folder, so no handle in it is open
+  // when it goes. The notifier's dispose starts a save it does not wait for,
+  // hence the flush first. The save's steps run in the test's fake-async zone
+  // while its file I/O is real, so the wait alternates real time with a pump
+  // until the flush has finished.
+  addTearDown(() async {
+    final workspace = root.read(netcruxWorkspaceProvider.notifier);
+    for (var round = 0; round < 2; round++) {
+      var flushed = false;
+      unawaited(
+        workspace.flushPendingSave().whenComplete(() => flushed = true),
+      );
+      for (var i = 0; i < 300 && !flushed; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(flushed, isTrue, reason: 'the workspace save did not finish');
+    }
+    // Real reads the test left running (the design's load) finish here, and
+    // their refresh timers are run, before the tree and container go.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    panes.dispose();
+    tabs.dispose();
+    root.dispose();
+    await tester.runAsync(() => deleteTempDir(workspaceDir));
+  });
   // The wiring bootstrap performs: the root-scope action-flags mirror
   // resolves tab containers through the holder, and the managers reconcile
   // against workspace shape transitions.

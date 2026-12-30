@@ -12,6 +12,7 @@ import 'package:netcrux/services/workspace/netcrux_workspace_codec.dart';
 import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:netcrux/services/workspace/workspace_recovery_provider.dart';
 import 'package:path/path.dart' as p;
+import '../../helpers/delete_temp_dir.dart';
 import '../../helpers/telemetry_test_overrides.dart';
 
 /// A corrupt `workspace.json` on launch must recover to an empty
@@ -23,8 +24,18 @@ void main() {
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('netcrux-wsrecover-');
   });
-  tearDown(() {
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  final containers = <ProviderContainer>[];
+  // Eager saves are started without being waited for, so each container's
+  // pending save is flushed before it is disposed and the folder deleted.
+  tearDown(() async {
+    for (final container in containers) {
+      await container
+          .read(netcruxWorkspaceProvider.notifier)
+          .flushPendingSave();
+      container.dispose();
+    }
+    containers.clear();
+    if (tempDir.existsSync()) await deleteTempDir(tempDir);
   });
 
   ProviderContainer containerFor() {
@@ -43,7 +54,7 @@ void main() {
         ),
       ],
     );
-    addTearDown(container.dispose);
+    containers.add(container);
     return container;
   }
 

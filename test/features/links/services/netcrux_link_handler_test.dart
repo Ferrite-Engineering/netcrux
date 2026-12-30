@@ -86,6 +86,28 @@ class _RecordingTelemetryService implements TelemetryService {
   ];
 }
 
+/// A workspace service that counts the saves started and not yet finished, so
+/// the teardown can assert that none is still writing into the folder it is
+/// about to delete.
+class _CountingWorkspaceService extends WorkspaceService<NetcruxTabPayload> {
+  _CountingWorkspaceService({
+    required super.directoryFactory,
+  }) : super(codec: const NetcruxWorkspaceCodec(), logger: (_) {});
+
+  /// Saves started and not yet finished.
+  int writing = 0;
+
+  @override
+  Future<void> save(Workspace<NetcruxTabPayload> workspace) async {
+    writing++;
+    try {
+      await super.save(workspace);
+    } finally {
+      writing--;
+    }
+  }
+}
+
 class _Harness {
   _Harness(this.root, this.tabs, this.dir, this.telemetry);
 
@@ -145,6 +167,10 @@ Future<_Harness> _harness({
         .resolveSymbolicLinksSync(),
   );
   final recording = _RecordingTelemetryService();
+  final saves = _CountingWorkspaceService(
+    directoryFactory: () async =>
+        Directory(p.join(dir.path, 'workspace'))..createSync(recursive: true),
+  );
   final root = ProviderContainer(
     overrides: [
       ...?telemetry,
@@ -162,13 +188,7 @@ Future<_Harness> _harness({
       appSettingsProvider.overrideWith(() => _Settings(layoutLimit)),
       netcruxWorkspaceProvider.overrideWith(
         () => NetcruxWorkspaceNotifier(
-          service: WorkspaceService<NetcruxTabPayload>(
-            codec: const NetcruxWorkspaceCodec(),
-            directoryFactory: () async =>
-                Directory(p.join(dir.path, 'workspace'))
-                  ..createSync(recursive: true),
-            logger: (_) {},
-          ),
+          service: saves,
           autoSaveDebounce: const Duration(milliseconds: 10),
           restoreGate: () async => false,
         ),
@@ -197,6 +217,14 @@ Future<_Harness> _harness({
     await workspace.flushPendingSave();
     tabs.dispose();
     root.dispose();
+    // Disposing the workspace starts a last save without waiting for it; one
+    // turn lets it begin, so it is counted.
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      saves.writing,
+      0,
+      reason: 'a workspace save is still writing into the folder',
+    );
     await deleteTempDir(dir);
   });
   return _Harness(root, tabs, dir, recording);
