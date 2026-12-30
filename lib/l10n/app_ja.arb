@@ -3167,6 +3167,8 @@
   "annotationsPanelKeepInSession": "ノートをセッションに保存",
   "annotationsPanelKeptIn": "{folder} に保存",
   "annotationsPanelFolderRemoved": "ノートのフォルダーが削除されました。ノートはここに残り、セッションに保存されます。",
+  "annotationsPanelNotesCopied": "ノートを {folder} にコピーしました。今後はここに保存されます。{previous} には以前のコピーが残ります。",
+  "annotationsPanelNoteNotSaved": "{problem}。ノートは保存されませんでした。ノートはここに残り、次にノートを変更したときに再び保存されます。",
   "annotationsPanelUnreadableNote": "{problem}。ファイルを修正するまで、このノートには返信も解決もできません。",
   "annotationsPanelKeepInSessionBlocked": "読み取れないノートファイルがあります。ノートをセッションに移す前に修正してください。",
   "annotationsPanelHideResolved": "解決済みを隠す",

@@ -3167,6 +3167,8 @@
   "annotationsPanelKeepInSession": "노트를 세션에 보관",
   "annotationsPanelKeptIn": "{folder}에 보관됨",
   "annotationsPanelFolderRemoved": "노트 폴더가 삭제되었습니다. 노트는 여기에 남고 세션에 보관됩니다.",
+  "annotationsPanelNotesCopied": "노트를 {folder}에 복사했습니다. 앞으로는 이곳에 보관됩니다. {previous}에는 이전 사본이 남아 있습니다.",
+  "annotationsPanelNoteNotSaved": "{problem}. 노트가 저장되지 않았습니다. 노트는 여기에 남고 다음에 노트를 변경할 때 다시 저장됩니다.",
   "annotationsPanelUnreadableNote": "{problem}. 파일을 고칠 때까지 이 노트에 답글을 달거나 해결할 수 없습니다.",
   "annotationsPanelKeepInSessionBlocked": "읽을 수 없는 노트 파일이 있습니다. 노트를 세션으로 옮기기 전에 고치십시오.",
   "annotationsPanelHideResolved": "해결됨 숨기기",

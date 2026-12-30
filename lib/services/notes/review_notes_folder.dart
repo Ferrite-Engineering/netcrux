@@ -186,8 +186,115 @@ const String kReviewNoteFingerprintScheme = 'netcrux-design-sha256/1';
 /// The bytes of [note]'s file: UTF-8 JSON, keys sorted at every level, two
 /// spaces of indent, LF line ends and one trailing newline. The same note
 /// always gives the same text.
-String encodeReviewNote(Annotation note) =>
-    '${const JsonEncoder.withIndent('  ').convert(_sorted(reviewNoteRecord(note)))}\n';
+///
+/// [over] is the text of the file this note replaces, when there is one.
+/// Then what this version does not write is kept as it was read: a member
+/// it does not know (a later minor addition to `netcrux-note/1`, or another
+/// tool's), at any level, and the value of every member the note did not
+/// change, so an untouched reply or time keeps its exact spelling. A text
+/// that does not read as a note keeps nothing.
+String encodeReviewNote(Annotation note, {String? over}) {
+  Object? record = reviewNoteRecord(note);
+  if (over != null) record = _keepingWhatWasRead(record, over);
+  return '${const JsonEncoder.withIndent('  ').convert(_sorted(record))}\n';
+}
+
+String _canonicalJson(Object? value) => jsonEncode(_sorted(value));
+
+bool _same(Object? a, Object? b) => _canonicalJson(a) == _canonicalJson(b);
+
+/// [record] merged with the record read from [over] (see [encodeReviewNote]).
+Object? _keepingWhatWasRead(Object? record, String over) {
+  final Object? raw;
+  final Annotation read;
+  try {
+    raw = jsonDecode(over);
+    read = decodeReviewNote(over);
+  } on FormatException {
+    return record;
+  } on ReviewNoteFormatException {
+    return record;
+  }
+  // What this version makes of the file it read: a member of the file that
+  // is not here is one it does not know.
+  final understood = jsonDecode(_canonicalJson(reviewNoteRecord(read)));
+  return _keep(record, understood, raw);
+}
+
+/// [fresh] (the value to write), given [understood] (this version's reading
+/// of the value in the file) and [raw] (the value as the file spells it).
+Object? _keep(Object? fresh, Object? understood, Object? raw) {
+  if (_same(fresh, understood)) return raw;
+  if (fresh is Map<String, Object?> &&
+      understood is Map<String, Object?> &&
+      raw is Map<String, Object?>) {
+    return <String, Object?>{
+      for (final entry in fresh.entries)
+        entry.key: raw.containsKey(entry.key)
+            ? _keep(entry.value, understood[entry.key], raw[entry.key])
+            : entry.value,
+      for (final entry in raw.entries)
+        if (!fresh.containsKey(entry.key) && !understood.containsKey(entry.key))
+          entry.key: entry.value,
+    };
+  }
+  if (fresh is List<Object?> &&
+      understood is List<Object?> &&
+      raw is List<Object?>) {
+    return <Object?>[
+      for (var i = 0; i < fresh.length; i++)
+        if (i < understood.length && i < raw.length)
+          _keep(fresh[i], understood[i], raw[i])
+        else
+          fresh[i],
+    ];
+  }
+  return fresh;
+}
+
+/// [ours] (a note as the app changed it from [base], the version it last
+/// read) applied to [theirs] (the version now on disk, written by someone
+/// else since): every member [ours] changed from [base] takes [ours]'
+/// value, every other member [theirs]'; replies, which are only ever
+/// appended, are [theirs]' followed by each of [ours]' that [theirs] does
+/// not have. With no [base] every member [ours] has is taken as changed.
+Annotation mergeReviewNote({
+  required Annotation? base,
+  required Annotation ours,
+  required Annotation theirs,
+}) {
+  final b = base == null ? const <String, Object?>{} : reviewNoteRecord(base);
+  final o = reviewNoteRecord(ours);
+  final t = reviewNoteRecord(theirs);
+  final merged = <String, Object?>{};
+  for (final key in <String>{...o.keys, ...t.keys}) {
+    if (key == 'replies') continue;
+    final changed = !_same(o[key], b[key]);
+    final value = changed ? o[key] : t[key];
+    if (value != null) merged[key] = value;
+  }
+  final replies = List<Object?>.of(t['replies']! as List<Object?>);
+  for (final reply in o['replies']! as List<Object?>) {
+    if (!replies.any((r) => _same(r, reply))) replies.add(reply);
+  }
+  merged['replies'] = replies;
+  try {
+    return decodeReviewNote(
+      '${const JsonEncoder.withIndent('  ').convert(_sorted(merged))}\n',
+    );
+  } on ReviewNoteFormatException {
+    // Members taken from two valid notes make a valid note; should they not,
+    // ours stands, with every reply of both.
+    final ourReplies = ours.replies.toList();
+    return ours.copyWith(
+      replies: <AnnotationReply>[
+        ...theirs.replies,
+        for (final r in ourReplies)
+          if (!theirs.replies.contains(r)) r,
+      ],
+    );
+  }
+}
 
 // ── decoding ────────────────────────────────────────────────────────────────
 
@@ -539,17 +646,24 @@ int compareReviewNotes(Annotation a, Annotation b) {
 
 /// Writes [note] into [folder] (created when missing) as
 /// [encodeReviewNote]'s bytes: to a temporary file in the same folder, then
-/// renamed over `<id>.json`, so a reader never sees half a note. Returns the
-/// file written. Throws an [ArgumentError] for an id that cannot name a file
-/// and a [FileSystemException] when the write fails.
-String writeReviewNote(String folder, Annotation note) {
+/// renamed over `<id>.json`, so a reader never sees half a note. [over] is
+/// the text of the file it replaces, as read, whose members this version
+/// does not know are kept ([encodeReviewNote]). Returns the file written.
+/// Throws an [ArgumentError] for an id that cannot name a file and a
+/// [FileSystemException] when the write fails.
+String writeReviewNote(String folder, Annotation note, {String? over}) {
   if (!isReviewNoteFileId(note.id)) {
     throw ArgumentError.value(note.id, 'note.id', 'not a file name');
   }
   Directory(folder).createSync(recursive: true);
   final target = reviewNoteFile(folder, note.id);
-  final temp = File(p.join(folder, '.${note.id}.json.$pid.tmp'))
-    ..writeAsStringSync(encodeReviewNote(note), flush: true);
+  final temp = File(p.join(folder, '.${note.id}.json.$pid.tmp'));
+  try {
+    temp.writeAsStringSync(encodeReviewNote(note, over: over), flush: true);
+  } on FileSystemException {
+    if (temp.existsSync()) temp.deleteSync();
+    rethrow;
+  }
   try {
     temp.renameSync(target);
   } on FileSystemException {

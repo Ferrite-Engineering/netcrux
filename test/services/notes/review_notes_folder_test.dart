@@ -11,6 +11,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_annotations/crux_annotations_core.dart';
@@ -104,6 +105,122 @@ void main() {
       expect(text, isNot(contains('\t')));
       expect(text.endsWith('}\n'), isTrue);
       expect(text.endsWith('\n\n'), isFalse);
+    });
+  });
+
+  group('writing over a file as it was read', () {
+    // Written by hand: a later minor version's members (`priority`,
+    // `target.path`, a reply's `mood`), times without milliseconds, no
+    // `updated`, and `hidden`. 21:00 and 22:00 UTC on 2026-12-29 are
+    // 1798578000000 and 1798581600000 ms.
+    const read =
+        '{"created":"2026-12-29T21:00:00Z","format":"netcrux-note/1",'
+        '"hidden":true,"id":"an-1798578000000-1","priority":"high",'
+        '"replies":[{"mood":"calm","text":"First",'
+        '"time":"2026-12-29T22:00:00Z"}],"resolved":false,'
+        '"target":{"id":"q_reg","kind":"cell","module":"top",'
+        '"path":"top.q_reg"},"text":"Reset value?","title":"Old"}\n';
+
+    test('keeps what this version does not know and the spelling of what '
+        'the note did not change; takes every change', () {
+      final note = decodeReviewNote(read);
+      expect(note.createdAtMillis, 1798578000000);
+      final changed = note.copyWith(
+        threadResolved: true,
+        hidden: false,
+        replies: <AnnotationReply>[
+          ...note.replies,
+          const AnnotationReply(createdAtMillis: 1798588800000, text: 'Second'),
+        ],
+      );
+      final text = encodeReviewNote(changed, over: read);
+      expect(text, encodeReviewNote(decodeReviewNote(text), over: text));
+      expect(jsonDecode(text), <String, Object?>{
+        'created': '2026-12-29T21:00:00Z',
+        'format': 'netcrux-note/1',
+        'id': 'an-1798578000000-1',
+        'priority': 'high',
+        'replies': <Object?>[
+          <String, Object?>{
+            'mood': 'calm',
+            'text': 'First',
+            'time': '2026-12-29T22:00:00Z',
+          },
+          <String, Object?>{
+            'text': 'Second',
+            'time': '2026-12-30T00:00:00.000Z',
+          },
+        ],
+        'resolved': true,
+        'target': <String, Object?>{
+          'id': 'q_reg',
+          'kind': 'cell',
+          'module': 'top',
+          'path': 'top.q_reg',
+        },
+        'text': 'Reset value?',
+        'title': 'Old',
+        'updated': '2026-12-29T21:00:00.000Z',
+      });
+      expect(text.endsWith('}\n'), isTrue);
+      expect(text, isNot(contains('\r')));
+    });
+
+    test('a text that does not read as a note keeps nothing', () {
+      expect(
+        encodeReviewNote(plainNote(), over: '<<<<<<< HEAD\n'),
+        encodeReviewNote(plainNote()),
+      );
+    });
+  });
+
+  group("the tab's change applied over another writer's", () {
+    const first = AnnotationReply(
+      createdAtMillis: 1798581600000,
+      text: 'Theirs',
+      author: 'agent',
+    );
+    const second = AnnotationReply(
+      createdAtMillis: 1798588800000,
+      text: 'Ours',
+    );
+
+    test('replies of both, in order; each side keeps the members it '
+        'changed', () {
+      final base = plainNote();
+      final theirs = base.copyWith(
+        title: 'Theirs',
+        replies: const <AnnotationReply>[first],
+      );
+      final ours = base.copyWith(
+        threadResolved: true,
+        body: 'Ours',
+        replies: const <AnnotationReply>[second],
+      );
+      final merged = mergeReviewNote(base: base, ours: ours, theirs: theirs);
+      expect(merged.replies, const <AnnotationReply>[first, second]);
+      expect(merged.title, 'Theirs');
+      expect(merged.body, 'Ours');
+      expect(merged.threadResolved, isTrue);
+    });
+
+    test('a reply both have is there once', () {
+      final base = plainNote();
+      final both = base.copyWith(replies: const <AnnotationReply>[first]);
+      final merged = mergeReviewNote(base: base, ours: both, theirs: both);
+      expect(merged.replies, const <AnnotationReply>[first]);
+    });
+
+    test("with no base the tab's members stand, and their replies are "
+        'kept', () {
+      final theirs = plainNote().copyWith(
+        body: 'Theirs',
+        replies: const <AnnotationReply>[first],
+      );
+      final ours = plainNote().copyWith(body: 'Ours');
+      final merged = mergeReviewNote(base: null, ours: ours, theirs: theirs);
+      expect(merged.body, 'Ours');
+      expect(merged.replies, const <AnnotationReply>[first]);
     });
   });
 

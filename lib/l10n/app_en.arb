@@ -4290,6 +4290,27 @@
   "@annotationsPanelFolderRemoved": {
     "description": "Annotations panel notice when the folder the notes were kept in was deleted while the design was open."
   },
+  "annotationsPanelNotesCopied": "The notes were copied to {folder}, which they are kept in from now on. {previous} keeps the earlier copy.",
+  "@annotationsPanelNotesCopied": {
+    "description": "Annotations panel notice after the design was saved under a new file name (Save Project As) while its notes were kept in a folder: the notes were copied to the folder the new name names. {folder} and {previous} are folder paths.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      },
+      "previous": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelNoteNotSaved": "{problem}. The note was not saved. It stays here and is saved again with the next change to the notes.",
+  "@annotationsPanelNoteNotSaved": {
+    "description": "Annotations panel notice for a note file that could not be written (for example a read-only folder). {problem} is the file and the reason.",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
   "annotationsPanelUnreadableNote": "{problem}. Its note cannot be replied to or resolved until the file is fixed.",
   "@annotationsPanelUnreadableNote": {
     "description": "Annotations panel notice for a note file that could not be read (for example git conflict markers). {problem} is the file, line and reason.",

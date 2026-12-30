@@ -144,6 +144,20 @@ class _AnnotationsPanelState extends ConsumerState<AnnotationsPanel> {
             ),
           if (sync.folderRemoved)
             _Notice(text: l10n.annotationsPanelFolderRemoved),
+          if (sync.active && sync.copiedFrom != null)
+            _Notice(
+              key: const ValueKey<String>('annotationsNotesCopied'),
+              text: l10n.annotationsPanelNotesCopied(
+                sync.folder!,
+                sync.copiedFrom!,
+              ),
+            ),
+          for (final failure in sync.writeFailures)
+            _Notice(
+              key: ValueKey<String>('annotationsNotSaved-${failure.noteId}'),
+              text: l10n.annotationsPanelNoteNotSaved(failure.describe()),
+              error: true,
+            ),
           for (final problem in sync.problems)
             _Notice(
               key: ValueKey<String>('annotationsUnreadable-${problem.noteId}'),

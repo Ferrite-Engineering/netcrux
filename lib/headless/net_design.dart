@@ -591,6 +591,52 @@ McpDesignFingerprint? netDesignFingerprintOf({
   );
 }
 
+/// The fingerprint value `netcrux notes <anchor> --json` reports as
+/// `design.fingerprint` for a design the app opened from [anchor] (the file
+/// that names its notes folder) with [sources] and [defines]; null when a
+/// file cannot be read or there is no design.
+///
+/// A `.crux-project` manifest, a `.f` filelist or a Yosys JSON netlist is
+/// resolved exactly as the command line resolves it, top and all. For
+/// sources the top is never part of it: the app records the top it
+/// elaborated (a session or a restored tab brings it back as if asked for),
+/// so including it would make the same files a different design after a
+/// reopen; the command line given the sources without `--top` agrees.
+Future<String?> netDesignFingerprintForApp({
+  required String? anchor,
+  required List<String> sources,
+  required Map<String, String> defines,
+}) async {
+  if (anchor != null) {
+    switch (netDesignFileKind(anchor)) {
+      case NetDesignFileKind.manifest ||
+          NetDesignFileKind.filelist ||
+          NetDesignFileKind.netlist:
+        try {
+          return netDesignFingerprint(
+            await resolveNetDesign(<String>[anchor]),
+          )?.value;
+        } on NetDesignException {
+          return null;
+        }
+      case NetDesignFileKind.liberty ||
+          NetDesignFileKind.netcruxFile ||
+          NetDesignFileKind.source:
+        break;
+    }
+  }
+  final files = <String>[
+    for (final f in sources)
+      if (!NetcruxProject.isLibertyPath(f)) f,
+  ];
+  if (files.isEmpty) return null;
+  return netDesignFingerprintOf(
+    files: files,
+    top: null,
+    defines: defines,
+  )?.value;
+}
+
 /// The key a [NetDesignReader] holds [input]'s design under: its
 /// [fingerprint] (the files' bytes, the top and the defines), and what the
 /// fingerprint leaves out because it would tie the design to a place: each

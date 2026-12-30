@@ -3167,6 +3167,8 @@
   "annotationsPanelKeepInSession": "将笔记保存在会话中",
   "annotationsPanelKeptIn": "保存在 {folder}",
   "annotationsPanelFolderRemoved": "笔记文件夹已被删除。笔记保留在此处，并保存在会话中。",
+  "annotationsPanelNotesCopied": "笔记已复制到 {folder}，今后保存在此处。{previous} 保留之前的副本。",
+  "annotationsPanelNoteNotSaved": "{problem}。笔记未保存。笔记保留在此处，下次更改笔记时会再次保存。",
   "annotationsPanelUnreadableNote": "{problem}。在修复该文件之前，无法回复或解决此笔记。",
   "annotationsPanelKeepInSessionBlocked": "有笔记文件无法读取。请先修复它，再将笔记移入会话。",
   "annotationsPanelHideResolved": "隐藏已解决",

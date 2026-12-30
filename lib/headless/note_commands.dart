@@ -487,7 +487,8 @@ class AddNoteCommand extends NetCommand {
     }
     final String written;
     try {
-      written = writeReviewNote(folder, note);
+      // A reply keeps what the file holds that this version does not write.
+      written = writeReviewNote(folder, note, over: reading.texts[note.id]);
     } on FileSystemException catch (e) {
       return _fail(
         context,

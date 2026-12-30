@@ -10,12 +10,14 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/annotation.dart';
+import 'package:netcrux/domain/models/annotation_reply.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
@@ -43,6 +45,22 @@ Annotation _note(
   updatedAtMillis: at,
   threadResolved: resolved,
 );
+
+/// The tab payload's project file, as Save Project As sets it.
+class _ProjectFile extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// The tab's project file.
+  String? get projectFile => state;
+  set projectFile(String? path) => state = path;
+}
+
+final _projectFileProvider = NotifierProvider<_ProjectFile, String?>(
+  _ProjectFile.new,
+);
+
+String _read(String file) => File(file).readAsStringSync();
 
 void main() {
   late Directory dir;
@@ -72,6 +90,16 @@ void main() {
         ),
         reviewNotesWatchFactoryProvider.overrideWithValue((_) => watch.stream),
         reviewNotesPollIntervalProvider.overrideWithValue(null),
+        // The tab's project file, which Save Project As sets; else, as in
+        // the app, the first source names the folder.
+        reviewNotesAnchorProvider.overrideWith(
+          (ref) =>
+              ref.watch(_projectFileProvider) ??
+              reviewNotesAnchorForTab(
+                projectFilePath: null,
+                sourceFiles: ref.watch(currentProjectProvider).sourceFiles,
+              ),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -342,6 +370,216 @@ void main() {
       expect(t.read(annotationStateProvider).annotations, hasLength(1));
     });
   });
+
+  group('another writer', () {
+    test('a reply written behind the tab, before the watch says so, is kept '
+        'when the tab then resolves the note', () async {
+      writeReviewNote(folder, _note('an-1-0', body: 'question'));
+      final t = tab();
+      await pumpEventQueue();
+      final file = p.join(folder, 'an-1-0.json');
+      // An agent's `add-note --reply-to an-1-0`; no watch event yet.
+      final theirs = decodeReviewNote(_read(file));
+      writeReviewNote(
+        folder,
+        theirs.copyWith(
+          replies: const <AnnotationReply>[
+            AnnotationReply(createdAtMillis: 5, text: 'From the agent'),
+          ],
+        ),
+        over: _read(file),
+      );
+      expect(setReviewNoteResolved(t, 'an-1-0', resolved: true), isTrue);
+      final saved = decodeReviewNote(_read(file));
+      expect(saved.replies.map((r) => r.text), <String>['From the agent']);
+      expect(saved.threadResolved, isTrue);
+      expect(saved.body, 'question');
+      final shown = t.read(annotationStateProvider).annotations.single;
+      expect(shown.replies.map((r) => r.text), <String>['From the agent']);
+      expect(shown.threadResolved, isTrue);
+    });
+
+    test(
+      "an edit and a reply in the tab over a teammate's reply and edit "
+      'from a pull: both replies stay, each side keeps what it changed',
+      () async {
+        writeReviewNote(folder, _note('an-1-0', body: 'question'));
+        final t = tab();
+        await pumpEventQueue();
+        final file = p.join(folder, 'an-1-0.json');
+        final base = decodeReviewNote(_read(file));
+        writeReviewNote(
+          folder,
+          base.copyWith(
+            title: 'Reset value',
+            replies: const <AnnotationReply>[
+              AnnotationReply(
+                createdAtMillis: 5,
+                text: 'Teammate',
+                author: 'B',
+              ),
+            ],
+          ),
+          over: _read(file),
+        );
+        addReviewNoteReply(
+          t,
+          'an-1-0',
+          'Mine',
+          author: 'A',
+          clock: () => DateTime.fromMillisecondsSinceEpoch(9, isUtc: true),
+        );
+        final saved = decodeReviewNote(_read(file));
+        expect(saved.replies.map((r) => r.text), <String>['Teammate', 'Mine']);
+        expect(saved.title, 'Reset value', reason: 'the teammate changed it');
+        t
+            .read(annotationStoreProvider)
+            .updateAnnotation(
+              t
+                  .read(annotationStateProvider)
+                  .annotations
+                  .single
+                  .copyWith(body: 'edited here'),
+            );
+        final again = decodeReviewNote(_read(file));
+        expect(again.body, 'edited here');
+        expect(again.replies.map((r) => r.text), <String>['Teammate', 'Mine']);
+      },
+    );
+
+    test('a note file spelled differently is left alone when another note '
+        'changes, and keeps the members this version does not know when its '
+        'own note changes', () async {
+      // CRLF, four-space indent, unsorted keys and a member from a later
+      // minor version, as another tool or a Windows checkout may leave it.
+      final record =
+          jsonDecode(encodeReviewNote(_note('an-1-0', body: 'by hand')))
+              as Map<String, Object?>;
+      record['priority'] = 'high';
+      final odd = const JsonEncoder.withIndent(
+        '    ',
+      ).convert(record).replaceAll('\n', '\r\n');
+      Directory(folder).createSync(recursive: true);
+      final file = p.join(folder, 'an-1-0.json');
+      File(file).writeAsStringSync(odd);
+      writeReviewNote(folder, _note('an-2-0', at: 2));
+      final t = tab();
+      await pumpEventQueue();
+      expect(t.read(annotationStateProvider).annotations, hasLength(2));
+
+      t
+          .read(annotationStoreProvider)
+          .updateAnnotation(_note('an-2-0', body: 'edited', at: 2));
+      expect(_read(file), odd, reason: 'a note nobody touched is not written');
+
+      addReviewNoteReply(t, 'an-1-0', 'Agreed', author: null);
+      final written = jsonDecode(_read(file)) as Map<String, Object?>;
+      expect(written['priority'], 'high');
+      expect(decodeReviewNote(_read(file)).replies.single.text, 'Agreed');
+      expect(_read(file), isNot(contains('\r')));
+    });
+  });
+
+  group('the design saved under a new name', () {
+    test("Save Project As in folder mode: the notes go to the new name's "
+        'folder and stay listed; the old folder keeps its copy', () async {
+      final t = tab(
+        notes: <Annotation>[_note('an-1-0'), _note('an-2-0', at: 2)],
+      );
+      await pumpEventQueue();
+      t.read(reviewNotesSyncProvider.notifier).moveToFolder();
+      final project = p.join(dir.path, 'cpu.netcrux-project');
+      final moved = '$project.netcrux-notes';
+      t.read(_projectFileProvider.notifier).projectFile = project;
+      t.read(reviewNotesAnchorProvider);
+      await pumpEventQueue();
+      final sync = t.read(reviewNotesSyncProvider);
+      expect(sync.folder, moved);
+      expect(sync.active, isTrue);
+      expect(sync.copiedFrom, folder);
+      expect(
+        t.read(annotationStateProvider).annotations.map((n) => n.id),
+        <String>['an-1-0', 'an-2-0'],
+      );
+      Set<String> namesIn(String f) =>
+          Directory(f).listSync().map((e) => p.basename(e.path)).toSet();
+      expect(namesIn(moved), <String>{'an-1-0.json', 'an-2-0.json'});
+      expect(filesInFolder(), <String>{'an-1-0.json', 'an-2-0.json'});
+      // Notes from now on go to the new folder.
+      t.read(annotationStoreProvider).addAnnotation(_note('an-3-0', at: 3));
+      expect(namesIn(moved), contains('an-3-0.json'));
+      expect(filesInFolder(), isNot(contains('an-3-0.json')));
+    });
+
+    test("another design opened in the tab: the first design's notes never "
+        "go into the other's folder", () async {
+      final other = p.join(dir.path, 'alu.v');
+      File(other).writeAsStringSync('module alu; endmodule\n');
+      final otherFolder = '$other.netcrux-notes';
+      writeReviewNote(otherFolder, _note('an-9-0', body: 'alu note', at: 9));
+      final t = tab(notes: <Annotation>[_note('an-1-0')]);
+      await pumpEventQueue();
+      t.read(reviewNotesSyncProvider.notifier).moveToFolder();
+      t
+          .read(currentProjectProvider.notifier)
+          .setProject(NetcruxProject.create(sourceFiles: <String>[other]));
+      t.read(reviewNotesAnchorProvider);
+      await pumpEventQueue();
+      expect(
+        t.read(annotationStateProvider).annotations.map((n) => n.id),
+        <String>['an-9-0'],
+      );
+      expect(
+        Directory(otherFolder).listSync().map((e) => p.basename(e.path)),
+        <String>['an-9-0.json'],
+      );
+      expect(t.read(reviewNotesSyncProvider).copiedFrom, isNull);
+    });
+  });
+
+  test(
+    'a note that cannot be written stays listed through a reload, the state '
+    'names its file, and it is written once the folder can be',
+    () async {
+      final t = tab(notes: <Annotation>[_note('an-1-0')]);
+      await pumpEventQueue();
+      t.read(reviewNotesSyncProvider.notifier).moveToFolder();
+      Process.runSync('chmod', <String>['555', folder]);
+      addTearDown(() => Process.runSync('chmod', <String>['755', folder]));
+      final probe = File(p.join(folder, '.probe'));
+      try {
+        probe
+          ..writeAsStringSync('x')
+          ..deleteSync();
+        // A user who can write a read-only folder (root): nothing to prove.
+        return;
+      } on FileSystemException {
+        // As expected.
+      }
+      t.read(annotationStoreProvider).addAnnotation(_note('an-2-0', at: 2));
+      final failed = t.read(reviewNotesSyncProvider).writeFailures;
+      expect(failed.map((f) => f.file), <String>[
+        p.join(folder, 'an-2-0.json'),
+      ]);
+      expect(
+        t.read(annotationStateProvider).annotations.map((n) => n.id),
+        <String>['an-1-0', 'an-2-0'],
+      );
+      t.read(reviewNotesSyncProvider.notifier).reload();
+      expect(
+        t.read(annotationStateProvider).annotations.map((n) => n.id),
+        <String>['an-1-0', 'an-2-0'],
+        reason: "the unwritten note is the tab's until it is written",
+      );
+      expect(t.read(reviewNotesSyncProvider).writeFailures, hasLength(1));
+
+      Process.runSync('chmod', <String>['755', folder]);
+      addReviewNoteReply(t, 'an-1-0', 'Next change', author: null);
+      expect(File(p.join(folder, 'an-2-0.json')).existsSync(), isTrue);
+      expect(t.read(reviewNotesSyncProvider).writeFailures, isEmpty);
+    },
+    skip: Platform.isWindows ? 'POSIX permissions' : false,
+  );
 
   test('the folder state is the newest of the folder and its note files', () {
     writeReviewNote(folder, _note('an-1-0'));
