@@ -263,7 +263,7 @@ See VERIFICATION_GUIDE.md §8 for step-by-step instructions.
 
 - [ ] **Help → About NetCrux** opens the shared dialog (desktop) / route (mobile); title "About NetCrux" + tagline render — `[Coverage: WIDGET]` (`test/features/about/netcrux_about_dialog_test.dart`) + `[Coverage: MANUAL]` (real window).
 - [ ] **Version / Platform sections** show Version, Build, Commit, OS, Architecture, Flutter, Dart from `aboutBuildInfoProvider` — `[Coverage: WIDGET]` (version + SHA from stub) + `[Coverage: MANUAL]` (real package_info / OS).
-- [ ] **Branding banner** shows the Ferrite Engineering logo + "© 2025 Ferrite Engineering" — `[Coverage: WIDGET]` (company name) + `[Coverage: MANUAL]` (logo asset).
+- [ ] **Branding banner** shows the Ferrite Engineering logo + "© 2025 Ferrite Engineering" — `[Coverage: WIDGET]` (company name) + `[Coverage: UNIT]` (`test/core/app_info/about_logo_asset_test.dart`: the logo key loads from the bundle; crux-shared#102) + `[Coverage: MANUAL]` (logo visible in a release build).
 - [ ] **"Public Beta" chip** present under `kBetaPeriod = true`, absent under `false` — `[Coverage: WIDGET]` (`betaPeriodProvider` override true/false).
 - [ ] **Edition chip hidden for open-core; "EDU" badge for `LicenseTier.edu`** (dialog is not tier-gated — opens for every tier) — `[Coverage: WIDGET]` (edition-chip group).
 - [ ] **Two action buttons** — Visit Website + Copy Version Info present; Copy enabled once build info loads — `[Coverage: WIDGET]` (action-button group).

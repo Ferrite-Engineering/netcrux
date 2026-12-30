@@ -2190,7 +2190,7 @@ NetCrux ships **no attribution sections** (unlike WaveCrux, it uses no third-par
 2. **Header.** The schematic app icon (`Icons.account_tree_outlined`, primary-tinted, ~72 dp) renders above the title **"About NetCrux"** and the tagline **"Modern netlist and schematic viewer for hardware engineers"**.
 3. **Version section.** Shows Version, Build, and Commit rows from `aboutBuildInfoProvider` (version/build from `package_info_plus`; commit is `dev` until CI injects a SHA).
 4. **Platform section.** Shows OS, Architecture, Flutter, and Dart rows. OS resolves to the host (`macOS …` / `Linux …` / `Windows …`); the others are best-effort (`unknown`) until CI injects them, except Dart which reads `Platform.version`.
-5. **Branding banner.** The bottom banner shows the square Ferrite Engineering logo, the company tagline ("Ferrite Engineering"), and "© 2025 Ferrite Engineering".
+5. **Branding banner.** The bottom banner shows the square Ferrite Engineering logo, the company tagline ("Ferrite Engineering"), and "© 2025 Ferrite Engineering". Check it in a release build of the app as shipped: the logo is the copy `crux_about_dialog` ships, loaded by its package-qualified key.
 6. **Public Beta chip.** While `kBetaPeriod` is `true` (the `betaPeriodProvider` default), a red "Public Beta" chip appears in the header. With a build where `betaPeriodProvider` resolves to `false`, the chip is absent.
 7. **Edition chip / EDU badge.** Open-core build: no edition chip ("Pro" / "Enterprise" absent). EDU build: the `EditionBadge` ("EDU") renders in the header.
 8. **Visit Website.** Tapping **Visit Website** opens `https://ferriteengineering.com` in the system browser.
@@ -2207,7 +2207,7 @@ The About box is **not** tier-gated; it opens for every tier. Only the header ch
 ### Edge cases
 
 - **Build info fails to resolve.** The Version/Platform section hides (the shared widget's `error` branch) and **Copy Version Info** stays disabled — no crash, the rest of the dialog renders.
-- **Missing branding asset.** The banner logo falls back to an empty box (the shared banner's `errorBuilder`); text still renders.
+- **Missing branding asset.** The banner logo falls back to an empty box (the shared banner's `errorBuilder`); text still renders. An empty box in a real build is a defect, not this fallback: `test/core/app_info/about_logo_asset_test.dart` loads the logo key from the bundle so a bad path fails a test.
 - **Mobile route form.** On a phone/tablet the dialog is a full-screen route with an app-bar back button rather than a modal.
 
 ### Automation Assessment

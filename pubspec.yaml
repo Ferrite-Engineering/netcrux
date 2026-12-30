@@ -338,8 +338,9 @@ flutter:
     # Program in object-code form. Bundling it as an asset makes the text
     # travel with the binary, not just the source tree. See NOTICES §2.
     - assets/elk/LICENSE.epl-2.0.txt
-    # Ferrite Engineering branding shown in the About box banner. Referenced
-    # by aboutBrandingProvider (lib/core/app_info/about_providers.dart).
+    # Ferrite Engineering wide logo, referenced by aboutBrandingProvider
+    # (lib/core/app_info/about_providers.dart). The square logo the About box
+    # banner shows ships in crux_about_dialog (kCruxFerriteSquareLogoAsset).
     - assets/branding/
     # The NetCrux app icon (the VS Code-style title-bar logo via
     # NetcruxIconImage). The master lives under macos/.../AppIcon; this is the
