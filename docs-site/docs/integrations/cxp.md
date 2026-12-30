@@ -192,8 +192,8 @@ asks NetCrux what those lines became:
 { "kind": "request_highlight", "payload": { "element": { "kind": "source", "path": "rtl/alu.v:12-18" } } }
 ```
 
-The path is `<file>:<line>[-<line>]`: the file relative to the project root
-with `/` separators, lines counted from 1, both ends included.
+The path is `<file>:<line>[-<line>]`: the file relative to the project root,
+or absolute, with `/` separators, lines counted from 1, both ends included.
 `<file>:<line>:<col>` is read as that line. NetCrux selects every cell whose
 Yosys `src` attribute (or, for a gate-level netlist, the line the native
 reader recorded) covers one of the lines, shows the scope they are in and
@@ -230,7 +230,7 @@ This is the part another tool has to get right.
 | `net` | `top.parent.netName`; an anonymous wire is `top.parent:net:<edgeId>` |
 | `scope` | `top.parent.cellName` |
 | `source` | `file:///abs/path.v#L<line>[:C<column>]`, opened in your editor |
-| `source` (from NetCrux 2.1) | `<file>:<line>[-<line>]`, relative to the project root: [shown on the schematic](#show-in-schematic) |
+| `source` (from NetCrux 2.1) | `<file>:<line>[-<line>]`, relative to the project root, or absolute: [shown on the schematic](#show-in-schematic) |
 | `signal` (from NetCrux 1.2) | `top.parent.netName`, an RTL name |
 | `cell` (from NetCrux 1.2) | `top.<flat cell name>`, as the netlist names the cell |
 | `property` (from NetCrux 1.2) | `<file>:<line>[:<col>]`, relative to the project root |
