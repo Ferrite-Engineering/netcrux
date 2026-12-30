@@ -204,7 +204,7 @@ void main() {
         'search': 635,
         'connections': 568,
         // netcrux#103, and #105's `overlay` (28 characters) paid for by a
-        // shorter description (17) and the Pro instructions (13).
+        // shorter description (17) and the Pro instructions (14).
         'render': 430,
         'notes': 481,
         'add_note': 711,
