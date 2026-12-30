@@ -78,6 +78,7 @@ The answer carries `total`, `returned` and `truncated`. Narrow the query or rais
 | `--fanout-limit <n>` | From NetCrux 2.1: a net with more sinks than this draws its first sinks and gathers the rest into [summary boxes](../navigating.md#high-fanout), as the app does. The default is 32, the app's; `0` leaves such a net undrawn, as the app's **Off**. |
 | `--fanout-group <key>` | How the summary boxes are grouped: `cell-type` (the default), `module` or `pin-role`. |
 | `--theme <theme>` | The app theme's colours, `dark` (the default) or `light`. |
+| `--overlay <file>` | From NetCrux 2.1: an [overlay file](../reference/overlay-format.md) of cells, pins and nets to colour, label and flag, drawn as **File → Load Overlay…** draws it. Repeatable. A file that does not follow the format is an input error naming its line, and nothing is drawn; an item the design does not have is a warning and the rest are drawn. |
 | `--title <text>` | A title above the drawing. |
 | `--caption <text>` | A caption below the drawing; `\n` in the text starts a new line. |
 | `--legend` | A legend below the drawing: the marks (module port, pin, undriven pin, constant input), then what each part shows. |

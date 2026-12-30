@@ -72,6 +72,7 @@ nav:
       - Project file format: reference/project-format.md
       - Session file format: reference/session-format.md
       - Notes folder format, from 2.1: reference/notes-format.md
+      - Overlay file format, from 2.1: reference/overlay-format.md
       - Navigating the schematic: navigating.md
       - Tracing signals: tracing.md
       - Structural analysis: analysis.md

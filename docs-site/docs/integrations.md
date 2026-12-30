@@ -27,6 +27,10 @@ Every edition can **receive** cross-probes. When another suite tool asks NetCrux
 
     A peer's subscription filter is tested against **every** element a message references, not just the first one, so a multi-element selection routes the same way whatever order it was made in. And a **cleared** selection reaches every subscriber, whatever filters they carry, so a peer is never left holding a stale highlight after the selection it was told about has been withdrawn.
 
+### Receiving an overlay, from NetCrux 2.1 {#receive-overlay}
+
+A peer can send an [overlay file](reference/overlay-format.md) of findings as an `overlay` artifact. NetCrux loads it into the active tab, as **File → Load Overlay…** does, in every edition. Only an absolute path to a file is accepted, and it is checked before the file is read; a file that does not follow the format is refused with the line of the problem, and the reason never repeats the path.
+
 ## Formal and implementation-flow results, from NetCrux 1.2 {#formal-flow}
 
 From NetCrux 1.2, SimCrux's formal verification and implementation-flow results

@@ -30,6 +30,7 @@ A NetCrux session is a JSON document capturing one tab's view state. It is writt
 | `overlayMode` | `fanin` or `fanout`; absent when no trace overlay was showing. |
 | `expandedScopes` | Expanded hierarchy-tree nodes, each an instance-name path joined with `/`. `""` is the root. |
 | `annotations` | This tab's annotations, written only when non-empty. From NetCrux 1.1 every edition can author them. See below and [Annotations](../annotations.md). |
+| `overlays` | From NetCrux 2.1: the tab's [overlay files](overlay-format.md), by absolute path, in the order they were loaded; written only when there is one. |
 
 ## Selection
 
@@ -105,7 +106,7 @@ Older files may contain `bookmarks`; NetCrux reads them as annotations.
 
 ## What loading restores
 
-Loading re-elaborates `sourceFiles` with `topModule` as the top and restores the tab's annotations straight away, replacing the ones the tab had. Once the design has elaborated it opens `scopePath`, expands `expandedScopes`, restores `selection`, and reinstates `zoom` / `panX` / `panY` when that scope is laid out, in place of the usual fit-to-view.
+Loading re-elaborates `sourceFiles` with `topModule` as the top and restores the tab's annotations straight away, replacing the ones the tab had. It reads each of `overlays` again, replacing the tab's overlay files; one that cannot be read is listed in **Diagnostics**. Once the design has elaborated it opens `scopePath`, expands `expandedScopes`, restores `selection`, and reinstates `zoom` / `panX` / `panY` when that scope is laid out, in place of the usual fit-to-view.
 
 - A `scopePath` that no longer resolves leaves the tab at the root, fitted to the view.
 - Element ids in `selection` that the re-elaborated design no longer has select nothing.

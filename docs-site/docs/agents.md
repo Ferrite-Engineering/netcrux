@@ -36,7 +36,7 @@ module.
 | `info` | The top module, the module count, the cells and named nets of each module, and the instances in pre-order |
 | `search` | Cells, nets, ports or modules whose name contains the query (or matches a glob): path, module, type, width and location |
 | `connections` | For a cell, each pin with its direction and net; for a net, the pins that drive it and the pins it drives. One step, inside the module that holds it |
-| `render` | Writes an SVG file of the cones (`cone`), nets (`net`) and instances (`instance`) asked for, or of the whole top scope, drawn as the desktop app draws them, and returns the file written. Every cell, port, net and scope in the file is a `<g>` with `data-path`, `data-driver` and `data-model`, so the drawing reads back without its geometry |
+| `render` | Writes an SVG file of the cones (`cone`), nets (`net`) and instances (`instance`) asked for, or of the whole top scope, drawn as the desktop app draws them, and returns the file written. Every cell, port, net and scope in the file is a `<g>` with `data-path`, `data-driver` and `data-model`, so the drawing reads back without its geometry. From NetCrux 2.1, `overlay` names an [overlay file](reference/overlay-format.md) whose marks are drawn too |
 | `notes` | From NetCrux 2.1: the review notes kept beside the design, with their replies, whether each thread is resolved, and whether each note's element is still in the design |
 | `add_note` | From NetCrux 2.1: writes a note on a cell or net (`target`), or a reply to a note (`reply_to`), into the design's notes folder, for a person to read in the NetCrux app; the answer names the file it wrote |
 
