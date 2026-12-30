@@ -73,7 +73,9 @@ Dialogs that are about the whole app still cover the window: **Settings**, **Abo
 
 ## Tabs & split panes {#workspace}
 
-NetCrux is a **multi-tab workspace**: every design you open gets its own tab with its own scope, zoom, selection and overlay. ++cmd+w++ / ++ctrl+w++ closes the active tab (**Close Tab**) and ++cmd+shift+w++ / ++ctrl+shift+w++ is **Close Project**, which does the same. ++ctrl+tab++ and ++ctrl+shift+tab++ cycle tabs on every platform. Drag a tab to reorder it, or drop it on the other pane. **Split Pane Right** (++cmd+backslash++ / ++ctrl+backslash++) puts two canvases side by side, so you can compare two revisions at once. The workspace is saved automatically and its tabs come back at the next launch.
+NetCrux is a **multi-tab workspace**: every design you open gets its own tab with its own scope, zoom, selection and overlay. ++cmd+w++ / ++ctrl+w++ closes the active tab (**Close Tab**) and ++cmd+shift+w++ / ++ctrl+shift+w++ is **Close Project**, which does the same. ++ctrl+tab++ and ++ctrl+shift+tab++ cycle tabs on every platform. Drag a tab to reorder it, or drop it on the other pane. **Split Pane Right** (++cmd+backslash++ / ++ctrl+backslash++) puts two canvases side by side, so you can compare two revisions at once. It needs two or more tabs in the one pane, so neither pane starts empty: the active tab moves to the new pane on the right. The same command is the **Split Pane Right** button at the right end of the tab strip, which appears while there is a second tab to split off and goes once the workspace is split.
+
+Drag the divider between the two panes to give one more room; neither pane shrinks below a minimum width. Double-click the divider to return to an even split. The divider is for the pointer: it is not a Tab stop. The proportion you leave is saved with the workspace and comes back at the next launch, until you close a pane, which forgets it. The workspace is saved automatically and its tabs come back at the next launch.
 
 ## Status bar, Settings & About {#status-settings}
 
