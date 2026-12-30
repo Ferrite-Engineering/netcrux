@@ -9,7 +9,6 @@ import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/features/viewer/providers/reveal_request_notifier.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
-import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 
@@ -64,8 +63,8 @@ Future<String?> showFanoutSummaryMenu({
 }
 
 /// Selects the sink pin [sinkPortId] (a cell's pin, or a module port) and
-/// brings its cell into view, clearing any trace overlay, as a click on
-/// the pin would.
+/// brings its cell into view, keeping the traces on show, as a click on the
+/// pin would.
 void goToFanoutSink(WidgetRef ref, LaidOutGraph laidOut, String sinkPortId) {
   final cellId = cellIdOfPinId(sinkPortId);
   final SelectedElement element;
@@ -85,7 +84,6 @@ void goToFanoutSink(WidgetRef ref, LaidOutGraph laidOut, String sinkPortId) {
     );
   }
   ref.read(selectedElementProvider.notifier).select(element);
-  ref.read(traceOverlayProvider.notifier).clear();
   ref.read(revealRequestProvider.notifier).request(cellId ?? sinkPortId);
 }
 

@@ -195,6 +195,44 @@ void main() {
         reason: 'fanin of the newest selection (sink) reaches its driver',
       );
     });
+
+    // netcrux#107: adding a trace keeps the ones on show.
+    test('a second trace from another root is added beside the first', () {
+      final container = _container(laidOut: _fixture());
+      final selection = container.read(selectedElementProvider.notifier);
+      final controller = TraceOverlayController.fromContainer(container);
+      selection.select(const SelectedElement.cell(cellId: 'sink'));
+      controller.showFanin();
+      selection.select(const SelectedElement.cell(cellId: 'driver'));
+      controller.showFanout();
+
+      final overlay = container.read(traceOverlayProvider);
+      expect(overlay.layers, hasLength(2));
+      expect(overlay.layers.map((l) => l.rootLabel), <String>[
+        'sink',
+        'driver',
+      ]);
+      expect(overlay.layers.map((l) => l.mode), <TraceOverlayMode>[
+        TraceOverlayMode.fanin,
+        TraceOverlayMode.fanout,
+      ]);
+      expect(overlay.layers.map((l) => l.colorSlot), <int>[0, 1]);
+      expect(
+        overlay.layers.every((l) => l.source == TraceSource.fanTrace),
+        isTrue,
+      );
+    });
+
+    test('the same trace again replaces itself rather than stacking', () {
+      final container = _container(laidOut: _fixture());
+      container
+          .read(selectedElementProvider.notifier)
+          .select(const SelectedElement.cell(cellId: 'sink'));
+      TraceOverlayController.fromContainer(container)
+        ..showFanin()
+        ..showFanin();
+      expect(container.read(traceOverlayProvider).layers, hasLength(1));
+    });
   });
 
   group('TraceOverlayController(WidgetRef)', () {

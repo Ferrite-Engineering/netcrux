@@ -725,6 +725,75 @@ void main() {
       expect(text, contains('<g class="legend">'));
       expect(text, contains('cone of top.y, fan-in, 2 levels'));
       expect(readGroups(text).where((g) => g.kind == 'frame'), hasLength(1));
+      // One cone is drawn plain, as the app draws one trace.
+      expect(text, isNot(contains('class="traces"')));
+      expect(text, isNot(contains('class="legend-trace"')));
+    });
+
+    // netcrux#107. The colours are the trace palette's first two on the dark
+    // theme, Okabe and Ito's sky blue (86,180,233) and vermillion (213,94,0),
+    // written out by hand.
+    test('two cones in one scope are two traces, each in its colour, and the '
+        'legend gives each line its swatch', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = p.join(dir.path, 'two-cones.svg');
+      final (code, _, err) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--cone',
+        'top.y',
+        '--cone',
+        'top.u_inc',
+        '--depth',
+        '1',
+        '--legend',
+      ]);
+      expect(code, 0, reason: err);
+      final text = File(svg).readAsStringSync();
+      expect(readGroups(text).where((g) => g.kind == 'frame'), hasLength(1));
+      expect(text, contains('<g class="traces">'));
+      expect(text, contains('class="trace"'));
+      expect(text, contains('stroke="#56B4E9"'));
+      expect(text, contains('stroke="#D55E00"'));
+      expect(
+        RegExp(
+          '<line class="legend-trace"[^>]*stroke="#56B4E9"',
+        ).hasMatch(text),
+        isTrue,
+      );
+      expect(
+        RegExp(
+          '<line class="legend-trace"[^>]*stroke="#D55E00"',
+        ).hasMatch(text),
+        isTrue,
+      );
+    });
+
+    test('two cones without a legend still carry both colours', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = p.join(dir.path, 'two-cones-plain.svg');
+      final (code, _, err) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--cone',
+        'top.y',
+        '--cone',
+        'top.u_inc',
+        '--depth',
+        '1',
+        '--theme',
+        'light',
+      ]);
+      expect(code, 0, reason: err);
+      final text = File(svg).readAsStringSync();
+      // The light theme's first two: blue (0,114,178) and vermillion.
+      expect(text, contains('stroke="#0072B2"'));
+      expect(text, contains('stroke="#D55E00"'));
+      expect(text, isNot(contains('class="legend-trace"')));
     });
   });
 

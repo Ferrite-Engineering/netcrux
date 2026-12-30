@@ -3190,5 +3190,59 @@
   "annotationThreadReplyButton": "添加回复",
   "annotationThreadUnsigned": "未署名",
   "annotationThreadSetName": "在设置中填写名称即可为回复署名。",
-  "annotationCalloutReplyTooltip": "在注释面板中回复"
+  "annotationCalloutReplyTooltip": "在注释面板中回复",
+  "traceLegendTitle": "追踪",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}：{kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "扇入",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "扇出",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "影响锥（扇入）",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "影响锥（扇出）",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X 追溯",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "移除追踪 {entry}",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{显示 1 条追踪。按 Esc 清除。} other{显示 {count} 条追踪。按 Esc 全部清除。}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

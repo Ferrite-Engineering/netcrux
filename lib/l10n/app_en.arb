@@ -4384,5 +4384,59 @@
   "annotationCalloutReplyTooltip": "Reply in the Annotations panel",
   "@annotationCalloutReplyTooltip": {
     "description": "Tooltip on a callout's reply button, which opens the note's thread in the Annotations panel."
+  },
+  "traceLegendTitle": "Traces",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}: {kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "fan-in",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "fan-out",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "cone of influence, fan-in",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "cone of influence, fan-out",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X-Trace",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "Remove trace {entry}",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{1 trace on show. Escape clears it.} other{{count} traces on show. Escape clears them all.}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

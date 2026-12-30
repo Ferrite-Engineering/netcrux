@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:meta/meta.dart';
+import 'package:netcrux/domain/models/selection/selected_element.dart';
 
 /// Direction of a one-step trace overlay.
 enum TraceOverlayMode {
@@ -12,11 +13,103 @@ enum TraceOverlayMode {
   fanout,
 }
 
+/// Which command drew a trace: the legend names it, and the narrower clear
+/// commands (Clear Cone of Influence, Clear X-Trace) remove only their own.
+enum TraceSource {
+  /// Show Fan-in / Show Fan-out: one step from the root.
+  fanTrace,
+
+  /// Show Cone of Influence: the transitive cone.
+  coneOfInfluence,
+
+  /// Show X-Trace: the back cone of an unknown value.
+  xTrace,
+}
+
+/// One of several traces shown at once: what it started from, which command
+/// drew it, the palette slot its colour comes from, and what it reaches.
+///
+/// The colour itself is not stored: [colorSlot] indexes the trace palette of
+/// the theme on show (`trace_palette.dart`), so a theme change recolours every
+/// trace without touching the overlay.
+@immutable
+class TraceLayer {
+  /// A trace from [root] (named [rootLabel] in the legend), drawn by
+  /// [source] in direction [mode], coloured by [colorSlot], reaching
+  /// [members].
+  const TraceLayer({
+    required this.root,
+    required this.rootLabel,
+    required this.source,
+    required this.mode,
+    required this.colorSlot,
+    required this.members,
+  });
+
+  /// The element the trace started from.
+  final SelectedElement root;
+
+  /// The root's name as the legend writes it.
+  final String rootLabel;
+
+  /// The command that drew the trace.
+  final TraceSource source;
+
+  /// The trace's direction.
+  final TraceOverlayMode mode;
+
+  /// The trace palette slot: unique among the traces on show, the lowest
+  /// slot free when the trace was added.
+  final int colorSlot;
+
+  /// The cells, wires and module ports the trace reaches, with no layers of
+  /// its own.
+  final TraceOverlay members;
+
+  /// Whether this trace and [other] are the same trace: the same root, drawn
+  /// by the same command in the same direction. Adding a trace that is the
+  /// same as one on show replaces it in place.
+  bool isSameTraceAs(TraceLayer other) =>
+      other.root == root && other.source == source && other.mode == mode;
+
+  /// This trace with [members] and the slot [colorSlot] in place of its own.
+  TraceLayer copyWith({TraceOverlay? members, int? colorSlot}) => TraceLayer(
+    root: root,
+    rootLabel: rootLabel,
+    source: source,
+    mode: mode,
+    colorSlot: colorSlot ?? this.colorSlot,
+    members: members ?? this.members,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TraceLayer &&
+          other.root == root &&
+          other.rootLabel == rootLabel &&
+          other.source == source &&
+          other.mode == mode &&
+          other.colorSlot == colorSlot &&
+          other.members == members);
+
+  @override
+  int get hashCode =>
+      Object.hash(root, rootLabel, source, mode, colorSlot, members);
+}
+
 /// Snapshot of which elements the fanin / fanout overlay should
 /// highlight on the next paint.
 ///
 /// All other elements are dimmed at paint time. An [TraceOverlay.empty]
 /// snapshot means "no overlay active — paint everything normally".
+///
+/// Several traces can be on show at once ([layers]); the three id sets are
+/// then their union, so every reader that asks only "is this element lit"
+/// (zoom to selection, the filter view, a collaborator's view) reads the
+/// overlay as before. With fewer than two layers the painter draws exactly
+/// what it drew for one overlay; with two or more each trace takes its own
+/// colour ([hasSeveralTraces]).
 @immutable
 class TraceOverlay {
   /// Creates a trace overlay snapshot.
@@ -25,7 +118,27 @@ class TraceOverlay {
     required this.highlightedCellIds,
     required this.highlightedEdgeIds,
     required this.highlightedBoundaryPortIds,
+    this.layers = const <TraceLayer>[],
   });
+
+  /// The overlay of [layers]: their union, in the mode of the last one.
+  /// No layers is [empty].
+  factory TraceOverlay.ofLayers(List<TraceLayer> layers) {
+    if (layers.isEmpty) return empty;
+    return TraceOverlay(
+      mode: layers.last.mode,
+      highlightedCellIds: <String>{
+        for (final l in layers) ...l.members.highlightedCellIds,
+      },
+      highlightedEdgeIds: <String>{
+        for (final l in layers) ...l.members.highlightedEdgeIds,
+      },
+      highlightedBoundaryPortIds: <String>{
+        for (final l in layers) ...l.members.highlightedBoundaryPortIds,
+      },
+      layers: List<TraceLayer>.unmodifiable(layers),
+    );
+  }
 
   /// Empty overlay — paint normally.
   static const TraceOverlay empty = TraceOverlay(
@@ -49,12 +162,19 @@ class TraceOverlay {
   /// intensity.
   final Set<String> highlightedBoundaryPortIds;
 
+  /// The traces on show, oldest first; empty for an overlay set whole (a
+  /// peer's cone, a single computed membership).
+  final List<TraceLayer> layers;
+
   /// True when no overlay is active.
   bool get isEmpty =>
       mode == null &&
       highlightedCellIds.isEmpty &&
       highlightedEdgeIds.isEmpty &&
       highlightedBoundaryPortIds.isEmpty;
+
+  /// True when two or more traces are on show, each drawn in its own colour.
+  bool get hasSeveralTraces => layers.length > 1;
 
   /// True when [id] is part of the highlighted cell set.
   bool highlightsCell(String id) => highlightedCellIds.contains(id);
@@ -65,6 +185,26 @@ class TraceOverlay {
   /// True when [id] is part of the highlighted boundary-port set.
   bool highlightsBoundaryPort(String id) =>
       highlightedBoundaryPortIds.contains(id);
+
+  /// The traces that reach cell [id], oldest first.
+  List<TraceLayer> layersOfCell(String id) => <TraceLayer>[
+    for (final l in layers)
+      if (l.members.highlightsCell(id)) l,
+  ];
+
+  /// The traces that reach wire [id], oldest first.
+  List<TraceLayer> layersOfEdge(String id) => <TraceLayer>[
+    for (final l in layers)
+      if (l.members.highlightsEdge(id)) l,
+  ];
+
+  /// Whether a trace drawn by [source] is on show. An overlay set whole,
+  /// with no layers, counts as any source: it is cleared by every narrower
+  /// clear, as it always was.
+  bool hasSource(TraceSource source) {
+    if (layers.isEmpty) return !isEmpty;
+    return layers.any((l) => l.source == source);
+  }
 
   @override
   bool operator ==(Object other) {
@@ -90,6 +230,10 @@ class TraceOverlay {
     for (final id in highlightedBoundaryPortIds) {
       if (!other.highlightedBoundaryPortIds.contains(id)) return false;
     }
+    if (other.layers.length != layers.length) return false;
+    for (var i = 0; i < layers.length; i++) {
+      if (other.layers[i] != layers[i]) return false;
+    }
     return true;
   }
 
@@ -99,5 +243,6 @@ class TraceOverlay {
     Object.hashAllUnordered(highlightedCellIds),
     Object.hashAllUnordered(highlightedEdgeIds),
     Object.hashAllUnordered(highlightedBoundaryPortIds),
+    Object.hashAll(layers),
   );
 }

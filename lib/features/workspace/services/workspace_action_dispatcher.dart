@@ -221,11 +221,12 @@ class WorkspaceActionDispatcher {
             _dispatchConeOfInfluence(context, ConeOfInfluenceMode.fanout),
           );
         }
+      // The cones go; a fan-in or X-trace on show beside them stays.
       case NetcruxAction.clearConeOfInfluence:
         _ref
             .activeTabContainerOrNull(context)
             ?.read(traceOverlayProvider.notifier)
-            .clear();
+            .removeSource(TraceSource.coneOfInfluence);
       // The cone view lays out the selection's neighbourhood in place of the
       // scope. The depth-limited form is open core; the unlimited form is
       // Pro, gated here and walked by the resolver the Pro overlay binds.

@@ -141,6 +141,29 @@ class SvgExportNames {
   String netPath(int netId) => path(nets[netId] ?? '\$$netId');
 }
 
+/// One trace an export draws in its own colour, over the drawing: one of
+/// several traces on show in the app, or one of several `--cone` targets of
+/// `netcrux render` in the same scope.
+@immutable
+class SvgExportTrace {
+  /// A trace in CSS colour [color] reaching [cellIds] and the wires
+  /// [edgeIds] (layout edge ids).
+  const SvgExportTrace({
+    required this.color,
+    this.cellIds = const <String>{},
+    this.edgeIds = const <String>{},
+  });
+
+  /// The trace's colour, `#RRGGBB`.
+  final String color;
+
+  /// The cells it reaches.
+  final Set<String> cellIds;
+
+  /// The wires it lights.
+  final Set<String> edgeIds;
+}
+
 /// One frame of a [SvgExporter.toDocument] document: a laid-out scope, or
 /// part of one, its design [names], and the [heading] written above it.
 @immutable
@@ -150,6 +173,7 @@ class SvgExportFrame {
     required this.graph,
     this.names = SvgExportNames.none,
     this.heading,
+    this.traces = const <SvgExportTrace>[],
   });
 
   /// What the frame draws.
@@ -160,6 +184,9 @@ class SvgExportFrame {
 
   /// The line above it, or none.
   final String? heading;
+
+  /// The traces drawn over it in their colours ([SvgExporter.writeFrame]).
+  final List<SvgExportTrace> traces;
 }
 
 /// Produces an SVG document representing a [LaidOutGraph].
@@ -223,6 +250,10 @@ class SvgExporter {
   /// [fanoutLabel] words each summary box of a high-fanout net
   /// (`DFF ×812`); the export controller passes the canvas's localized
   /// label, a script the English fallback.
+  ///
+  /// [traces] are drawn over the drawing in their colours (see
+  /// [writeFrame]); the export controller passes the traces on show when
+  /// there are several, none otherwise.
   String toSvg(
     LaidOutGraph graph, {
     BoundingBox? frame,
@@ -232,6 +263,7 @@ class SvgExporter {
     SvgExportNames names = SvgExportNames.none,
     String Function(FanoutSummary summary) fanoutLabel =
         fanoutSummaryFallbackLabel,
+    List<SvgExportTrace> traces = const <SvgExportTrace>[],
   }) {
     final bounds = graph.layout.bounds;
     final x = frame?.x ?? 0;
@@ -266,6 +298,7 @@ class SvgExporter {
       customSymbols: customSymbols,
       palette: palette,
       fanoutLabel: fanoutLabel,
+      traces: traces,
     );
 
     if (eduMark != null) {
@@ -288,6 +321,13 @@ class SvgExporter {
   /// `transform` value, for a document of several frames). A net with summary
   /// boxes ([NetlistLayout.fanoutSummaries]) is drawn dashed, and each box is
   /// worded by [fanoutLabel].
+  ///
+  /// [traces], when given, are drawn last, in one `<g class="traces">`, as
+  /// the canvas draws several traces: a wire one trace lights in that
+  /// trace's colour, a wire several light striped in their colours (one
+  /// dashed polyline per colour, each dash offset by the ones before), a cell
+  /// one trace reaches outlined in its colour, and a cell several reach
+  /// outlined just outside its body in their colours in turn.
   void writeFrame(
     StringBuffer buffer,
     LaidOutGraph graph, {
@@ -297,6 +337,7 @@ class SvgExporter {
     String? transform,
     String Function(FanoutSummary summary) fanoutLabel =
         fanoutSummaryFallbackLabel,
+    List<SvgExportTrace> traces = const <SvgExportTrace>[],
   }) {
     final module = graph.graph.moduleName;
     buffer.writeln(
@@ -517,6 +558,80 @@ class SvgExporter {
     for (final (cell, pos) in outsideLabels) {
       _writeOutsideLabel(buffer, graph, cell, pos, palette);
     }
+    if (traces.isNotEmpty) _writeTraces(buffer, graph, traces);
+    buffer.writeln('  </g>');
+  }
+
+  /// Length of one colour's stripe on a wire or outline several traces
+  /// share, as the canvas draws it (`kTraceStripeLength`).
+  static const double traceStripeLength = 6;
+
+  /// Gap between a cell several traces reach and its striped outline
+  /// (`kTraceOutlineGap` on the canvas).
+  static const double traceOutlineGap = 3;
+
+  void _writeTraces(
+    StringBuffer buffer,
+    LaidOutGraph graph,
+    List<SvgExportTrace> traces,
+  ) {
+    buffer.writeln('  <g class="traces">');
+    // One mark per colour; several colours share the mark's length in
+    // stripes, each colour's dashes starting where the previous colour's end.
+    void stroke(String element, String attributes, List<String> colors) {
+      if (colors.length == 1) {
+        buffer.writeln(
+          '  <$element class="trace" $attributes stroke="${colors.single}" />',
+        );
+        return;
+      }
+      const s = traceStripeLength;
+      final gap = s * (colors.length - 1);
+      for (var i = 0; i < colors.length; i++) {
+        // Never `-0.00` for the first colour.
+        final offset = i == 0 ? 0.0 : -s * i;
+        buffer.writeln(
+          '  <$element class="trace" $attributes stroke="${colors[i]}" '
+          'stroke-dasharray="${_n(s)} ${_n(gap)}" '
+          'stroke-dashoffset="${_n(offset)}" />',
+        );
+      }
+    }
+
+    for (final edge in graph.layout.edges) {
+      if (edge.points.length < 2) continue;
+      final colors = <String>[
+        for (final t in traces)
+          if (t.edgeIds.contains(edge.id)) t.color,
+      ];
+      if (colors.isEmpty) continue;
+      final pts = edge.points.map((p) => '${_n(p.x)},${_n(p.y)}').join(' ');
+      stroke(
+        'polyline',
+        'points="$pts" fill="none" stroke-width="2" '
+            'stroke-linecap="${colors.length == 1 ? 'round' : 'butt'}"',
+        colors,
+      );
+    }
+    for (final cell in graph.graph.cells) {
+      final colors = <String>[
+        for (final t in traces)
+          if (t.cellIds.contains(cell.id)) t.color,
+      ];
+      if (colors.isEmpty) continue;
+      final pos = graph.layout.findNode(cell.id);
+      if (pos == null) continue;
+      final b = pos.bounds;
+      final inset = colors.length == 1 ? 0.0 : traceOutlineGap;
+      stroke(
+        'rect',
+        'x="${_n(b.x - inset)}" y="${_n(b.y - inset)}" '
+            'width="${_n(b.width + 2 * inset)}" '
+            'height="${_n(b.height + 2 * inset)}" fill="none" '
+            'stroke-width="${colors.length == 1 ? '2' : '2.5'}"',
+        colors,
+      );
+    }
     buffer.writeln('  </g>');
   }
 
@@ -536,11 +651,17 @@ class SvgExporter {
   /// given, names the marks (module port, pin, undriven pin, constant input)
   /// and then lists its own lines (what each frame shows). The caption may
   /// hold several lines, split at `\n`.
+  ///
+  /// [legendColors] gives the legend line at the same index a swatch in
+  /// that CSS colour, a short wire as the trace is drawn, before its text: a
+  /// line that names a trace drawn in its own colour. A line with no entry,
+  /// or a `null` one, has no swatch.
   String toDocument(
     List<SvgExportFrame> frames, {
     String? title,
     String? caption,
     List<String>? legend,
+    List<String?> legendColors = const <String?>[],
     CellSymbolSvgSource customSymbols = noCellSymbolSvg,
     SvgExportPalette palette = SvgExportPalette.dark,
   }) {
@@ -597,6 +718,7 @@ class SvgExporter {
         customSymbols: customSymbols,
         palette: palette,
         transform: 'translate(${_n(pad - left)},${_n(y - top)})',
+        traces: frame.traces,
       );
       wider(b.width + 2 * documentFrameMargin);
       y += b.height + 2 * documentFrameMargin + pad;
@@ -645,11 +767,21 @@ class SvgExporter {
         );
         y += row;
       }
-      for (final line in legend) {
+      for (var i = 0; i < legend.length; i++) {
+        final line = legend[i];
+        final swatch = i < legendColors.length ? legendColors[i] : null;
+        if (swatch != null) {
+          body.writeln(
+            '  <line class="legend-trace" x1="${_n(pad)}" y1="${_n(y + 8)}" '
+            'x2="${_n(pad + 12)}" y2="${_n(y + 8)}" stroke="$swatch" '
+            'stroke-width="3" stroke-linecap="round" />',
+          );
+        }
+        final indent = swatch == null ? 0.0 : 16.0;
         _writeText(
           body,
           line,
-          x: pad,
+          x: pad + indent,
           y: y + 8,
           anchor: 'start',
           baseline: 'middle',
@@ -657,7 +789,7 @@ class SvgExporter {
           fill: palette.label,
           cssClass: 'legend-label',
         );
-        wider(estimateTextWidth(line, labelFontSize));
+        wider(indent + estimateTextWidth(line, labelFontSize));
         y += row;
       }
       body.writeln('  </g>');

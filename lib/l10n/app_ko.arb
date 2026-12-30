@@ -3190,5 +3190,59 @@
   "annotationThreadReplyButton": "답글 추가",
   "annotationThreadUnsigned": "서명 없음",
   "annotationThreadSetName": "답글에 서명하려면 설정에서 이름을 지정하십시오.",
-  "annotationCalloutReplyTooltip": "주석 패널에서 답글"
+  "annotationCalloutReplyTooltip": "주석 패널에서 답글",
+  "traceLegendTitle": "추적",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}: {kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "팬인",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "팬아웃",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "영향 콘 (팬인)",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "영향 콘 (팬아웃)",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X 추적",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "추적 {entry} 제거",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{추적 1개 표시 중. Esc 키로 지웁니다.} other{추적 {count}개 표시 중. Esc 키로 모두 지웁니다.}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -38,6 +38,7 @@ import 'package:netcrux/features/viewer/widgets/netcrux_ide_layout.dart';
 import 'package:netcrux/features/viewer/widgets/netcrux_status_bar.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_gesture_handler.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_scrollbars.dart';
+import 'package:netcrux/features/viewer/widgets/trace_legend.dart';
 import 'package:netcrux/features/workspace/widgets/netcrux_docks.dart';
 import 'package:netcrux/features/workspace/widgets/restored_design_guard.dart';
 import 'package:netcrux/features/workspace/widgets/schematic_elaboration_progress_view.dart';
@@ -400,19 +401,28 @@ class _SchematicCenter extends ConsumerWidget {
             ),
           ),
         );
-        return SchematicScrollbars(
-          bounds: laidOut.layout.bounds,
-          child: SchematicGestureHandler(
-            // Outside the RepaintBoundary the PNG export captures: a callout
-            // is an on-screen aid, not part of the exported schematic.
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                canvas,
-                const Positioned.fill(child: SchematicCalloutLayer()),
-              ],
+        // The trace legend sits above the gesture handler, so a click on it
+        // never reaches the canvas, and outside the export boundary.
+        return Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            SchematicScrollbars(
+              bounds: laidOut.layout.bounds,
+              child: SchematicGestureHandler(
+                // Outside the RepaintBoundary the PNG export captures: a
+                // callout is an on-screen aid, not part of the exported
+                // schematic.
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    canvas,
+                    const Positioned.fill(child: SchematicCalloutLayer()),
+                  ],
+                ),
+              ),
             ),
-          ),
+            const Positioned(top: 8, left: 8, child: TraceLegend()),
+          ],
         );
       },
       loading: () => const _SchematicLayoutLoading(),

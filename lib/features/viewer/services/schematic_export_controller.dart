@@ -16,9 +16,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/license/netcrux_edu_export_mark.dart';
 import 'package:netcrux/domain/enums/netcrux_export_kind.dart';
+import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/trace_palette.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.dart';
 import 'package:netcrux/features/viewer/symbols/cell_symbol_svg_source_provider.dart';
@@ -131,6 +134,7 @@ class SchematicExportController {
     // Read the theme before the picker's await, as [exportPng] captures its
     // render object.
     final palette = svgExportPaletteFromTheme(Theme.of(context));
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final path = await _pickSavePath('schematic.svg');
     if (path == null) return;
     try {
@@ -152,6 +156,10 @@ class SchematicExportController {
             ? SvgExportNames.none
             : svgExportNamesFor(model, node),
         fanoutLabel: (summary) => fanoutSummaryLabel(summary, l10n),
+        traces: svgExportTracesOf(
+          container.read(traceOverlayProvider),
+          dark: dark,
+        ),
       );
       await File(path).writeAsString(svg);
       _success(NetcruxExportKind.svg, path);
@@ -188,6 +196,26 @@ class SchematicExportController {
     } on Object catch (e) {
       _fail(e.toString());
     }
+  }
+
+  /// The traces of [overlay] an SVG export draws in their colours: each
+  /// trace, in its palette slot's colour on a [dark] or light canvas, when
+  /// several are on show; none for one trace or none, which the export has
+  /// always drawn plain.
+  @visibleForTesting
+  static List<SvgExportTrace> svgExportTracesOf(
+    TraceOverlay overlay, {
+    required bool dark,
+  }) {
+    if (!overlay.hasSeveralTraces) return const <SvgExportTrace>[];
+    return <SvgExportTrace>[
+      for (final layer in overlay.layers)
+        SvgExportTrace(
+          color: traceCssColor(layer.colorSlot, dark: dark),
+          cellIds: layer.members.highlightedCellIds,
+          edgeIds: layer.members.highlightedEdgeIds,
+        ),
+    ];
   }
 
   /// The educational-licence mark for a picture export, or `null` for every

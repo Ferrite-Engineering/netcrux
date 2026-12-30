@@ -40,6 +40,7 @@ import 'package:netcrux/features/viewer/rendering/annotation_badge_layout.dart';
 import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/rendering/lod_band.dart';
 import 'package:netcrux/features/viewer/rendering/overview_batch.dart';
+import 'package:netcrux/features/viewer/rendering/trace_paint.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 import 'package:netcrux/features/viewer/symbols/cell_body_painter_factory.dart';
 import 'package:netcrux/features/viewer/symbols/symbol_painters.dart';
@@ -848,9 +849,14 @@ class SchematicCanvasRenderObject extends RenderBox {
         }
       }
       // Accent the cone cell in ALL bands (drawn under any selection
-      // overlay so a selected cone cell still reads as selected).
+      // overlay so a selected cone cell still reads as selected). With
+      // several traces on show, in the colours of the traces that reach it.
       if (isConeCell) {
-        _paintCellConeAccent(canvas, rect.size);
+        if (_overlay.hasSeveralTraces) {
+          _paintCellTraceAccent(canvas, rect.size, cell.id);
+        } else {
+          _paintCellConeAccent(canvas, rect.size);
+        }
       }
       if (isSelected) {
         _paintCellSelectionOverlay(canvas, rect.size);
@@ -932,7 +938,11 @@ class SchematicCanvasRenderObject extends RenderBox {
         ..save()
         ..translate(rect.left, rect.top);
       if (!_overlay.isEmpty && _overlay.highlightsCell(cell.id)) {
-        _paintCellConeAccent(canvas, rect.size);
+        if (_overlay.hasSeveralTraces) {
+          _paintCellTraceAccent(canvas, rect.size, cell.id);
+        } else {
+          _paintCellConeAccent(canvas, rect.size);
+        }
       }
       if (selectedCellIds.contains(cell.id)) {
         _paintCellSelectionOverlay(canvas, rect.size);
@@ -1173,6 +1183,75 @@ class SchematicCanvasRenderObject extends RenderBox {
       ..drawRect(rect, stroke);
   }
 
+  /// The cone accent of a cell while several traces are on show: reached by
+  /// one trace, that trace's colour as the tint and the outline, as
+  /// [_paintCellConeAccent] draws the one cone; reached by several, a neutral
+  /// tint and a striped outline just outside the cell, one stripe per trace
+  /// colour in turn, so a shared cell reads as shared at a glance.
+  void _paintCellTraceAccent(Canvas canvas, Size size, String cellId) {
+    final colors = <Color>[
+      for (final layer in _overlay.layersOfCell(cellId))
+        traceLayerColor(_overlay, layer, _theme.brightness),
+    ];
+    if (colors.isEmpty) {
+      _paintCellConeAccent(canvas, size);
+      return;
+    }
+    final rect = Offset.zero & size;
+    if (colors.length == 1) {
+      canvas
+        ..drawRect(
+          rect,
+          Paint()
+            ..color = colors.single.withValues(alpha: 0.2)
+            ..style = PaintingStyle.fill,
+        )
+        ..drawRect(
+          rect,
+          Paint()
+            ..color = colors.single
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+      return;
+    }
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..color = _theme.colorScheme.onSurface.withValues(alpha: 0.12)
+        ..style = PaintingStyle.fill,
+    );
+    strokeStriped(
+      canvas,
+      Path()..addRect(rect.inflate(kTraceOutlineGap)),
+      colors,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = kTraceOutlineWidth,
+    );
+  }
+
+  /// The colours of the traces that light wire [edgeId], oldest first. The
+  /// wire into a summary box is in no trace itself ([_isLitSummaryWire]); it
+  /// takes the colours of the traces that light the box.
+  List<Color> _traceColorsOfEdge(String edgeId) {
+    var layers = _overlay.layersOfEdge(edgeId);
+    if (layers.isEmpty) {
+      final summary = _laidOut.layout.findFanoutSummaryOfWire(edgeId);
+      if (summary != null) {
+        layers = <TraceLayer>[
+          for (final layer in _overlay.layers)
+            if (summary.edgeIds.any(layer.members.highlightsEdge)) layer,
+        ];
+      }
+    }
+    if (layers.isEmpty) return const <Color>[NetcruxColors.coneAccent];
+    return <Color>[
+      for (final layer in layers)
+        traceLayerColor(_overlay, layer, _theme.brightness),
+    ];
+  }
+
   void _paintCellSelectionOverlay(Canvas canvas, Size size) {
     final tint = Paint()
       ..color = NetcruxColors.selectionFillTint
@@ -1366,6 +1445,32 @@ class SchematicCanvasRenderObject extends RenderBox {
       ..style = PaintingStyle.stroke
       ..strokeWidth = _strokeWidth(band, overview: 1, other: 2)
       ..strokeCap = StrokeCap.round;
+    // With several traces on show, a wire one trace lights is stroked in that
+    // trace's colour at the cone width; a wire several light is striped in
+    // their colours, with butt ends so the stripes do not run into each
+    // other.
+    final traceSolidPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = conePaint.strokeWidth
+      ..strokeCap = StrokeCap.round;
+    final traceStripePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = conePaint.strokeWidth
+      ..strokeCap = StrokeCap.butt;
+    final zoom = _transform.zoom;
+    // Stripes never shorter than four device pixels, so they still read as
+    // stripes in the overview band.
+    final stripeLength = zoom > 0
+        ? math.max(kTraceStripeLength, 4 / zoom)
+        : kTraceStripeLength;
+    void strokeTrace(Path path, List<Color> colors) => strokeStriped(
+      canvas,
+      path,
+      colors,
+      colors.length > 1 ? traceStripePaint : traceSolidPaint,
+      stripeLength: stripeLength,
+    );
+    final traceWires = <(Path, List<Color>)>[];
     final selectedEdgeIds = _selectedEdgeIds();
     final selectedWireNetIds = _selectedWireNetIds();
     final dashedNets = _laidOut.layout.dashedNetIds;
@@ -1439,6 +1544,15 @@ class SchematicCanvasRenderObject extends RenderBox {
             activityColor,
             OverviewLineBatch.new,
           );
+        } else if (_overlay.hasSeveralTraces) {
+          // Few wires, each in its own colours: stroked one by one after
+          // the batches, under the selection.
+          traceWires.add((
+            _polylinePath(edge.points),
+            _traceColorsOfEdge(edge.id),
+          ));
+          count++;
+          continue;
         } else if (!_overlay.isEmpty) {
           batch = overview.cone;
         } else {
@@ -1448,10 +1562,7 @@ class SchematicCanvasRenderObject extends RenderBox {
         count++;
         continue;
       }
-      final path = Path()..moveTo(edge.points.first.x, edge.points.first.y);
-      for (var i = 1; i < edge.points.length; i++) {
-        path.lineTo(edge.points[i].x, edge.points[i].y);
-      }
+      final path = _polylinePath(edge.points);
       // Selected wires: glow underlay + bright core, drawn on top of
       // everything else so the selection reads at a glance. Every drawn
       // edge of a selected net matches (see [_selectedWireNetIds]), so a
@@ -1479,6 +1590,18 @@ class SchematicCanvasRenderObject extends RenderBox {
             ..style = PaintingStyle.stroke
             ..strokeWidth = _strokeWidth(band, overview: 1, other: 2)
             ..strokeCap = StrokeCap.round;
+        } else if (_overlay.hasSeveralTraces) {
+          // Several traces on show: the wire in the colours of the traces
+          // that light it, striped where they share it.
+          final colors = _traceColorsOfEdge(edge.id);
+          strokeTrace(
+            colors.length == 1 && dashedNets.contains(edge.netId)
+                ? dashedPath(path)
+                : path,
+            colors,
+          );
+          count++;
+          continue;
         } else if (!_overlay.isEmpty) {
           // Highlighted wire under an active cone/trace overlay: paint it
           // in the cone accent so the cone's wiring pops.
@@ -1506,9 +1629,23 @@ class SchematicCanvasRenderObject extends RenderBox {
         activityWidth: _strokeWidth(band, overview: 1, other: 2),
         selectedGlow: selectedGlowPaint,
         selectedCore: selectedCorePaint,
+        beforeSelected: () {
+          for (final (path, colors) in traceWires) {
+            strokeTrace(path, colors);
+          }
+        },
       );
     }
     return count;
+  }
+
+  /// [points] as one open path.
+  static Path _polylinePath(List<LayoutPoint> points) {
+    final path = Path()..moveTo(points.first.x, points.first.y);
+    for (var i = 1; i < points.length; i++) {
+      path.lineTo(points[i].x, points[i].y);
+    }
+    return path;
   }
 
   /// Strokes the overview band's wire [batches]: one `drawRawPoints` call
@@ -1524,6 +1661,7 @@ class SchematicCanvasRenderObject extends RenderBox {
     required double activityWidth,
     required Paint selectedGlow,
     required Paint selectedCore,
+    VoidCallback? beforeSelected,
   }) {
     batches.base.paint(canvas, base);
     batches.dim.paint(canvas, dim);
@@ -1541,6 +1679,7 @@ class SchematicCanvasRenderObject extends RenderBox {
         );
       }
     }
+    beforeSelected?.call();
     batches.selected
       ..paint(canvas, selectedGlow)
       ..paint(canvas, selectedCore);

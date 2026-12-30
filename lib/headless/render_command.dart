@@ -26,6 +26,7 @@ import 'package:netcrux/domain/models/schematic/scope_layout_gate.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/trace_palette.dart';
 import 'package:netcrux/headless/net_commands.dart';
 import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
@@ -364,7 +365,7 @@ class RenderCommand extends NetCommand {
           return refuse(McpOutcome.inputError, code, message, fix: fix);
         case _Resolved(:final scope, :final members, :final label):
           (parts[scope] ??= _Part(scope))
-            ..add(members, label)
+            ..add(members, label, cone: kind == RenderTargetKind.cone)
             ..targets.add(<String, Object?>{'kind': kind.name, 'name': target});
       }
     }
@@ -413,8 +414,32 @@ class RenderCommand extends NetCommand {
     );
     final frames = <SvgExportFrame>[];
     final described = <Object?>[];
+    // Several cones in one scope are several traces, as on the canvas: each
+    // drawn in the next colour of the trace palette, its legend line given a
+    // swatch of it. One cone in a scope is drawn plain, as the app draws one
+    // trace.
+    final legendColors = <String?>[];
+    var traceSlot = 0;
     try {
       for (final part in parts.values) {
+        final traces = <SvgExportTrace>[];
+        final severalCones = part.coneCount > 1;
+        for (var i = 0; i < part.labels.length; i++) {
+          final cone = i < part.cones.length ? part.cones[i] : null;
+          if (severalCones && cone != null) {
+            final color = traceCssColor(traceSlot++, dark: theme == 'dark');
+            traces.add(
+              SvgExportTrace(
+                color: color,
+                cellIds: cone.highlightedCellIds,
+                edgeIds: cone.highlightedEdgeIds,
+              ),
+            );
+            legendColors.add(color);
+          } else {
+            legendColors.add(null);
+          }
+        }
         final graph = graphOf(part.scope);
         final laidOut = part.whole
             ? layOutScope(
@@ -441,6 +466,7 @@ class RenderCommand extends NetCommand {
             graph: laidOut,
             names: names,
             heading: '$scopePath ($module)',
+            traces: traces,
           ),
         );
         described.add(<String, Object?>{
@@ -482,6 +508,7 @@ class RenderCommand extends NetCommand {
             frames.single.graph,
             palette: palette,
             names: frames.single.names,
+            traces: frames.single.traces,
           )
         : exporter.toDocument(
             frames,
@@ -490,6 +517,7 @@ class RenderCommand extends NetCommand {
             legend: legend
                 ? <String>[for (final part in parts.values) ...part.labels]
                 : null,
+            legendColors: legendColors,
             palette: palette,
           );
     try {
@@ -564,13 +592,21 @@ class _Part {
   final Set<String> edges = <String>{};
   final List<String> labels = <String>[];
   final List<Object?> targets = <Object?>[];
+
+  /// Each target's members when it is a cone, `null` for a net or an
+  /// instance, by the index of its line in [labels].
+  final List<TraceOverlay?> cones = <TraceOverlay?>[];
   bool whole = false;
 
-  void add(TraceOverlay members, String label) {
+  /// How many of the part's targets are cones.
+  int get coneCount => cones.whereType<TraceOverlay>().length;
+
+  void add(TraceOverlay members, String label, {required bool cone}) {
     cells.addAll(members.highlightedCellIds);
     ports.addAll(members.highlightedBoundaryPortIds);
     edges.addAll(members.highlightedEdgeIds);
     labels.add(label);
+    cones.add(cone ? members : null);
   }
 
   TraceOverlay overlay() => TraceOverlay(

@@ -134,7 +134,11 @@ from a cell library), `--fanout-limit` and `--fanout-group
 cell-type|module|pin-role` (a net with more sinks than the limit, 32 by
 default, draws its first sinks and the rest as summary boxes, each a
 `<g class="fanout-summary">` with `data-net` and `data-count`; `0` leaves it
-unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`. It
+unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`.
+Several `--cone` targets in one scope are drawn as several traces: each
+cone's cells and wires get a mark in its own colour in a
+`<g class="traces">` (a shared wire striped, a shared cell outlined in each
+colour), and with `--legend` each cone's line carries a swatch of it. It
 writes no PNG: convert the SVG if you need one.
 ### Review notes
 

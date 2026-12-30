@@ -7,6 +7,7 @@ import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/trace_root_label.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/schematic_canvas_key_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
@@ -48,17 +49,27 @@ class ConeOfInfluenceController {
     final laidOut = _container.read(currentLaidOutGraphProvider).value;
     if (laidOut == null || laidOut.isEmpty) return null;
     final service = _container.read(coneOfInfluenceServiceProvider);
+    // Read the notifier before the await: a `Ref` is invalid across an async
+    // gap (`lifecycle_ref_use_test`).
+    final overlayNotifier = _container.read(traceOverlayProvider.notifier);
+    final root = selection.primary;
     // Prefer the async seam so the Pro overlay can offload a large trace to
     // a background isolate; the open-core default resolves it inline.
     final overlay = await service.computeAsync(
       ConeOfInfluenceRequest(
         laidOut: laidOut,
-        selection: selection.primary,
+        selection: root,
         mode: mode,
         depth: null,
       ),
     );
-    _container.read(traceOverlayProvider.notifier).set(overlay);
+    // Added beside the traces already on show, so two cones can be compared.
+    overlayNotifier.add(
+      root: root,
+      rootLabel: traceRootLabel(root, laidOut),
+      source: TraceSource.coneOfInfluence,
+      members: overlay,
+    );
     _fitToCone(laidOut, overlay);
     return overlay.highlightedCellIds.length;
   }

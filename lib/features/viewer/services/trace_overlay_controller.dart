@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/trace_root_label.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
@@ -62,14 +63,21 @@ class TraceOverlayController {
       currentLaidOutGraphProvider,
     ).value;
     if (laidOut == null || laidOut.isEmpty) return;
+    // Trace anchors on the primary selection — when the user has
+    // multi-selected, the most recently clicked element drives the
+    // overlay (mirrors the inspector's "follow the click" rule).
+    final root = selection.primary;
     final overlay = _service.compute(
       laidOut: laidOut,
-      // Trace anchors on the primary selection — when the user has
-      // multi-selected, the most recently clicked element drives the
-      // overlay (mirrors the inspector's "follow the click" rule).
-      selection: selection.primary,
+      selection: root,
       mode: mode,
     );
-    _read<TraceOverlayNotifier>(traceOverlayProvider.notifier).set(overlay);
+    // Added beside the traces already on show, each in its own colour.
+    _read<TraceOverlayNotifier>(traceOverlayProvider.notifier).add(
+      root: root,
+      rootLabel: traceRootLabel(root, laidOut),
+      source: TraceSource.fanTrace,
+      members: overlay,
+    );
   }
 }

@@ -401,9 +401,12 @@ class _SchematicGestureHandlerState
     } else {
       notifier.select(hit);
     }
-    // Selection changes invalidate the trace overlay — drop any existing
-    // overlay so the canvas doesn't dim against a stale anchor.
-    ref.read(traceOverlayProvider.notifier).clear();
+    // The traces on show stay: each remembers the element it started from
+    // (the trace legend names it), so a new selection does not make one
+    // stale, and selecting a second root is how a second trace is added
+    // beside the first. Escape, Clear Selection / Overlay and the legend's
+    // remove buttons take traces away; a scope change still drops them, as
+    // their ids belong to the scope they were traced in.
   }
 
   void _onDoubleTapDown(TapDownDetails details) {
@@ -470,9 +473,9 @@ class _SchematicGestureHandlerState
     if (badge == null) return false;
     final marker = badge.marker;
     final element = _elementOfMarker(laidOut, marker);
+    // A selection in the same scope: the traces on show stay (see _selectAt).
     if (element != null) {
       ref.read(selectedElementProvider.notifier).select(element);
-      ref.read(traceOverlayProvider.notifier).clear();
     }
     ref.read(showAnnotationForTargetOpenerProvider)(
       context,
@@ -932,7 +935,8 @@ class _SchematicGestureHandlerState
     } else {
       selection.select(placed);
     }
-    ref.read(traceOverlayProvider.notifier).clear();
+    // The traces on show stay, as for a click (see _selectAt): walking to the
+    // next root is how a keyboard user adds a second trace.
     final bounds = navigator.boundsOf(next);
     if (bounds != null) _ensureVisible(bounds);
     announceCrux(context, _describe(next, navigator));
