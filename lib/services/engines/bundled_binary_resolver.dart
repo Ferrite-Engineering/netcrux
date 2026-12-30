@@ -9,15 +9,14 @@ import 'dart:io';
 /// Resolution order, in priority:
 ///
 ///   1. `NETCRUX_BUNDLED_BIN_DIR` env var — points at a directory
-///      containing every engine binary by canonical name. The CI helper
-///      (`.github/workflows/bundled-engines.yml`) uses this to point
-///      integration tests at the downloaded artifact cache without
-///      bundling them into the Flutter binary.
+///      containing every engine binary by canonical name. It lets a
+///      packager or a test point NetCrux at a directory of engines
+///      without bundling them into the Flutter binary.
 ///   2. The asset path relative to the Flutter app bundle:
 ///      `<assetsRoot>/bin/<platform>/<engineId>`. The platform string
 ///      is one of `linux-x86_64`, `macos-universal`,
-///      `windows-x86_64` and matches the directory layout produced by
-///      `tool/bundled_engines.yaml`.
+///      `windows-x86_64`. NetCrux ships no engine binary today, so
+///      this path finds nothing in a release build.
 ///   3. Returns `null` — the caller falls back to PATH discovery
 ///      (the historical behavior).
 ///
@@ -89,10 +88,9 @@ class BundledBinaryResolver {
 
   static String _archHint() {
     // `Platform.version` does not reliably expose arch on every host.
-    // The bundled-engines manifest commits one entry per platform-arch
-    // pair; if the runtime arch doesn't match the bundled set, the
-    // resolver returns null and the engine falls back to PATH. Phase
-    // 2 manifest covers x86_64 only on linux/windows.
+    // The bundled layout has one directory per platform-arch pair; if the
+    // runtime arch doesn't match, the resolver returns null and the
+    // engine falls back to PATH. Only x86_64 is named on linux/windows.
     return 'x86_64';
   }
 

@@ -50,11 +50,11 @@ through to the host `PATH`. `crux_yosys`'s own README states the same:
 "The runner and availability service today resolve the Yosys executable via
 PATH search… bundling itself is a separate piece of work."
 
-The version pins in `tool/bundled_engines.yaml` and the
-`.github/workflows/bundled-engines.yml` workflow are preparatory
-infrastructure for a future bundled-binary release. When bundling
-activates, each engine's own license obligations attach to that
-distribution — for the GPL components below, including source-conveyance
+There is no version manifest or fetch workflow for engines. If bundling is
+ever decided, it needs a recorded licence analysis first
+(`crux-shared/tool/no-bundled-engines.py` refuses an engine binary until
+then). When bundling activates, each engine's own license obligations
+attach to that distribution — for the GPL components below, including source-conveyance
 obligations for the binaries being distributed. See §11.
 
 1.2 Yosys
@@ -68,7 +68,7 @@ obligations for the binaries being distributed. See §11.
   Upstream:  https://github.com/YosysHQ/yosys
   Copyright: Claire Xen (formerly Clifford Wolf) and the Yosys
              contributors
-  Pinned:    0.42 in `tool/bundled_engines.yaml`
+  Pinned:    none (resolved from PATH at runtime)
 
 1.3 GHDL — wired, as a separate program
 
@@ -98,10 +98,9 @@ obligations for the binaries being distributed. See §11.
              source headers state "or later")
   Upstream:  https://github.com/ghdl/ghdl
   Copyright: Tristan Gingold and the GHDL contributors
-  Pinned:    4.1.0 in `tool/bundled_engines.yaml`
+  Pinned:    none (resolved from PATH at runtime)
 
-  `tool/bundled_engines.yaml` pins no `ghdl-yosys-plugin`, and the
-  bundled-engine fetch workflow neither downloads nor caches one.
+  NetCrux pins, downloads and caches no `ghdl-yosys-plugin`.
 
 1.4 Verification status of the engine licenses above
 
@@ -504,9 +503,8 @@ open-source flip.
 
 11.6 Engine licenses are HEAD-verified, not release-verified (§1.4).
 
-11.7 GPL redistribution obligations for the future bundled-binary path.
-    `tool/bundled_engines.yaml` already describes a layout that would ship
-    `yosys` and `ghdl` executables. Shipping GPL-2.0 GHDL triggers its
+11.7 GPL redistribution obligations for any future bundled-binary path.
+    Shipping `yosys` and `ghdl` executables with GPL-2.0 GHDL triggers its
     source-conveyance obligations. This should be reviewed by
     counsel before the first release that bundles an engine binary.
 
@@ -531,7 +529,7 @@ For each new or upgraded dependency, locate its license file (typically
 and either add a new section here or extend the relevant existing section.
 
 Re-check §2.1 after any refresh of `native/vendor/elkrs` or the crates its
-wrappers lock, and §1 after any change to `tool/bundled_engines.yaml`.
+wrappers lock, and §1 after any change to the engines NetCrux invokes.
 
 -- BEGIN GENERATED INVENTORY --
 
