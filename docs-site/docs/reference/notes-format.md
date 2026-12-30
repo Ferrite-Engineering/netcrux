@@ -72,6 +72,16 @@ UTF-8 JSON, with LF line ends, two spaces of indent, the keys of every object so
 | `hidden` | no | `true` when the note is hidden from the schematic. |
 | `session` | no | A note written in a collaborative session: `authorId`, `color`, `layer`, `layerLabel`. |
 
+`fingerprint` is the value `netcrux notes` reports for the design given as the file that names the folder. For a design opened from its source files it leaves the top module out, so the same files are the same design whichever top the app picked.
+
+## Files written by other tools {#other-tools}
+
+NetCrux reads a note file in any JSON layout: other indents, unsorted keys and CRLF line ends are all read. It writes a file only when its note changes in NetCrux, so a note nobody touched keeps its bytes. When it does write one, it writes the layout above and keeps every key it does not know, at any level (a key a later version adds, or one your tool adds), as well as the exact text of every value the change left alone.
+
+## Several writers {#writers}
+
+NetCrux, `netcrux add-note` and a pull can all change a note file. Before NetCrux writes a note it checks that the file is still what it last read. If someone else changed it, NetCrux reads the folder again and applies its own change to the new version: replies from both are kept, and each key takes the value from whichever side changed it. A note that cannot be written (a read-only folder, a full disk) stays in the Annotations tab with a notice naming the file, and is written with the next change.
+
 ## A file NetCrux cannot read {#unreadable}
 
 A file with git conflict markers (a line starting with `<<<<<<< `, `>>>>>>> `, or `=======` alone), broken JSON, a missing or wrong key, or an `id` that is not its file name is not a note. NetCrux names the file, the line where it can, and the reason, in the Annotations tab and in `netcrux notes`; the file is left exactly as it is, and NetCrux does not write over it or delete it.
