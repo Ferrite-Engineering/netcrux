@@ -99,7 +99,9 @@ CXP defines: `hello`, `hello_ack`, `goodbye`, `subscribe`,
 `unsubscribe`, `notify_selection`, `request_highlight`,
 `request_highlight_ack`, `request_open_source`,
 `request_open_source_ack`, `request_open_artifact`,
-`request_open_artifact_ack`, `error_response`.
+`request_open_artifact_ack`, `error_response`, and from revision 13
+`notify_cursor`, `request_signal_values` and `request_signal_values_ack`
+([values at the waveform cursor](#signal-values)).
 
 Every message is one JSON object on one line:
 
@@ -218,6 +220,29 @@ have open, as an editor path does; a path with `..` is refused.
 
 A `source` sent as a `file://` URI, or as a path with no line, still opens in
 your editor.
+
+### Values at the waveform cursor (from NetCrux 2.1) {#signal-values}
+
+`View → Show Values from WaveCrux` draws, on the schematic of the active tab,
+the value each wire carries at the time cursor of a WaveCrux window showing
+the same design's waveform. It is off until you turn it on, each tab keeps its
+own choice, and it is free in every edition. It uses three messages of CXP 1.3
+revision 13:
+
+| Kind | Direction | What NetCrux does |
+| --- | --- | --- |
+| `notify_cursor` | WaveCrux → NetCrux | Follows the cursor of a WaveCrux that advertises `request_signal_values` and names this tab's design in `design_id`. A cursor that names another design, or none, is not followed. `time: null` removes it. |
+| `request_signal_values` | NetCrux → WaveCrux | Asks, once the cursor comes to rest, for the named nets the schematic draws in the scope on screen: `net` elements with paths `top.<instance path>.<net>`, the nets on screen first, at most 256 per request and one request at a time. It sends back the cursor's `trace_id` and `design_id`, the `root` WaveCrux last answered with, and `radix_hint: hex`. |
+| `request_signal_values_ack` | WaveCrux → NetCrux | Each `known`, `x` or `z` value is drawn beside its wire. A bus value is shown in the radix WaveCrux returned (`'h0f`, `'b0101`, `'o17`, decimal unmarked). `unknown_path`, `ambiguous_path` and `unavailable` draw nothing. |
+
+The status bar reads **Values from WaveCrux at 41250 ps**, with the time
+WaveCrux's answer names (not the time NetCrux asked for), or **Waiting for a
+WaveCrux cursor on this design**. NetCrux never shows values that may be
+stale: an answer to an older request is dropped, and every value disappears at
+once when WaveCrux quits or removes its cursor, when you move to another scope,
+or when WaveCrux declines a request. `File → Export SVG` includes the values
+and the caption **Signal values from WaveCrux at 41250 ps**; `netcrux render`
+has no WaveCrux to ask and draws no values.
 
 ## Path formats: the interop contract {#path-formats}
 
