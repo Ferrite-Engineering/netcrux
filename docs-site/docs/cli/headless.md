@@ -73,6 +73,8 @@ The answer carries `total`, `returned` and `truncated`. Narrow the query or rais
 | `--depth <n>` | How many levels a cone walks, from 1 to 8. The default is 2. |
 | `--scope <path>` | The instance path of the scope to draw whole when no target is given (the top by default). A target name that does not start at the top is also looked for here. |
 | `--liberty <file>` | A Liberty cell library, repeatable: its cells are drawn as the app draws them, and sources are elaborated with its cells as black boxes. A library that cannot be read is an input error. |
+| `--fanout-limit <n>` | From NetCrux 2.1: a net with more sinks than this draws its first sinks and gathers the rest into [summary boxes](../navigating.md#high-fanout), as the app does. The default is 32, the app's; `0` leaves such a net undrawn, as the app's **Off**. |
+| `--fanout-group <key>` | How the summary boxes are grouped: `cell-type` (the default), `module` or `pin-role`. |
 | `--theme <theme>` | The app theme's colours, `dark` (the default) or `light`. |
 | `--title <text>` | A title above the drawing. |
 | `--caption <text>` | A caption below the drawing; `\n` in the text starts a new line. |
@@ -80,7 +82,7 @@ The answer carries `total`, `returned` and `truncated`. Narrow the query or rais
 
 Targets in one scope are drawn together, as one part of that scope laid out on its own. Targets in several scopes are drawn one scope under another, each under a line naming the scope and its module. A part larger than 40,000 cells is refused: draw a cone, net or instance of it instead.
 
-Every cell, module port, net and scope in the file is a `<g>` element with three attributes, so a script can read the drawing back without its geometry: `data-path`, its hierarchical name; `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a port such as `top.a`), and for a bus every distinct pin driving one of its bits, least significant bit first, separated by spaces (`top.a.Q top.b.Q`), empty for a cell or a scope; and `data-model`, the module or cell type it belongs to. The app's **Export as SVG…** writes the same attributes.
+Every cell, module port, net and scope in the file is a `<g>` element with three attributes, so a script can read the drawing back without its geometry: `data-path`, its hierarchical name; `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a port such as `top.a`), and for a bus every distinct pin driving one of its bits, least significant bit first, separated by spaces (`top.a.Q top.b.Q`), empty for a cell or a scope; and `data-model`, the module or cell type it belongs to. The app's **Export as SVG…** writes the same attributes. A summary box is a `<g class="fanout-summary">` element whose `data-net` is the net's id and `data-count` the number of sinks it holds.
 
 `render` writes SVG only. A picture drawn without the app would differ from the one the app draws, so `--png` is refused: convert the SVG with a tool such as `rsvg-convert` or Inkscape, or use **Export as PNG…** in the app.
 
