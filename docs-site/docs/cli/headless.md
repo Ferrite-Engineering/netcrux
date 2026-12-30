@@ -1,17 +1,18 @@
 # The headless command line
 
-From NetCrux 2.0, a second executable, `netcrux`, answers questions about a design without opening a window: what the top module is, which cells and nets have a given name, what a cell is wired to or what drives a net. It has no graphical interface and needs no display, so it runs in a terminal, a script, a CI job or an SSH session. The desktop application's own options are on [Command-line usage](usage.md); this page is the headless executable.
+From NetCrux 2.0, a second executable, `netcrux`, answers questions about a design without opening a window: what the top module is, which cells and nets have a given name, what a cell is wired to or what drives a net. From 2.1 it also draws part of a design to an SVG file, as the app draws it. It has no graphical interface and needs no display, so it runs in a terminal, a script, a CI job or an SSH session. The desktop application's own options are on [Command-line usage](usage.md); this page is the headless executable.
 
 ```text
 netcrux info <design>... [--top <module>] [--json]
 netcrux search <design>... <query> [--top <module>] [--kind <kind>] [--glob] [--limit <n>] [--json]
 netcrux connections <design>... <name> [--top <module>] [--json]
+netcrux render <design>... --svg <file> [--cone <name>]... [--net <name>]... [--instance <path>]... [options] [--json]
 netcrux mcp [--root <dir>] [--license-file <path>]
 netcrux --version
 netcrux --help
 ```
 
-`netcrux <command> --help` prints the flags of one command. The three commands are free in every edition, and none of them reads a license.
+`netcrux <command> --help` prints the flags of one command. The four commands are free in every edition, and none of them reads a license.
 
 ## What a design can be
 
@@ -27,7 +28,7 @@ The command line does not read everything the app does. These are refused with a
 | Given | Outcome | What to do |
 | --- | --- | --- |
 | A `.netcrux-project`, a `.netcrux` session or a `.netcrux-workspace` | Usage error | Give its sources, a Yosys JSON netlist, a `.crux-project` or a `.f` filelist. |
-| A Liberty cell library (`.lib`, `.liberty`), alone or named by a filelist or a manifest | Input error | Give the design as a Yosys JSON netlist, or open it in the app. |
+| A Liberty cell library (`.lib`, `.liberty`) as a design file, alone or named by a filelist or a manifest | Input error | Give the design as a Yosys JSON netlist, or open it in the app. `render` takes cell libraries with its own `--liberty` flag. |
 | A directory | Input error | Give the manifest file inside it. |
 
 `--yosys-path` and `--netlist-reader` belong to the desktop app and are not flags of the headless commands: the headless executable runs the Yosys on `PATH`, plus the engine directories the app adds. The native gate-level reader is the app's, so a gate-level Verilog netlist is elaborated by Yosys here.
@@ -58,6 +59,33 @@ The answer carries `total`, `returned` and `truncated`. Narrow the query or rais
 
 `netcrux connections <design>... <name>` takes the hierarchical, dot-separated name of a cell or a net, rooted at the top module (`top.u_core.alu_y`), as `search` returns it. A name written from just below the top (`u_core.alu_y`) is read the same way. For a cell it lists each pin with its direction and the net on it. For a net it lists the pins that drive it and the pins it drives. It is one step, inside the module that holds the cell or net, and stops at 500 pins. A name that is both a cell and a net resolves to the cell, with a warning. A name that is neither is an input error.
 
+### render
+
+`netcrux render <design>... --svg <file>` draws part of the design to an SVG file, laid out and drawn as the desktop app draws it: the same layout engine, the same symbols, and Liberty gate shapes when you give the libraries. With no target it draws the whole top scope, and the file is the one **Export as SVG…** writes for that scope in the app. Names are read as `connections` reads them.
+
+| Flag | Effect |
+| --- | --- |
+| `--svg <file>` | The SVG file to write, required. Its directory is made when missing. |
+| `--cone <name>` | The cone of a cell, a cell pin (`<cell>.<pin>`, such as `top.q_reg.D`), a net or a module port, as the app's cone view shows it. Repeatable. |
+| `--net <name>` | A net with its driver and its loads. Repeatable. |
+| `--instance <path>` | An instance with the cells one step before and after it. Repeatable. |
+| `--direction <way>` | Which way a cone walks: `fanin` (its drivers, the default), `fanout` (its loads) or `both`. |
+| `--depth <n>` | How many levels a cone walks, from 1 to 8. The default is 2. |
+| `--scope <path>` | The instance path of the scope to draw whole when no target is given (the top by default). A target name that does not start at the top is also looked for here. |
+| `--liberty <file>` | A Liberty cell library, repeatable: its cells are drawn as the app draws them, and sources are elaborated with its cells as black boxes. A library that cannot be read is an input error. |
+| `--theme <theme>` | The app theme's colours, `dark` (the default) or `light`. |
+| `--title <text>` | A title above the drawing. |
+| `--caption <text>` | A caption below the drawing; `\n` in the text starts a new line. |
+| `--legend` | A legend below the drawing: the marks (module port, pin, undriven pin, constant input), then what each part shows. |
+
+Targets in one scope are drawn together, as one part of that scope laid out on its own. Targets in several scopes are drawn one scope under another, each under a line naming the scope and its module. A part larger than 40,000 cells is refused: draw a cone, net or instance of it instead.
+
+Every cell, module port, net and scope in the file is a `<g>` element with three attributes, so a script can read the drawing back without its geometry: `data-path`, its hierarchical name; `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a port such as `top.a`), empty for a cell or a scope; and `data-model`, the module or cell type it belongs to. The app's **Export as SVG…** writes the same attributes.
+
+`render` writes SVG only. A picture drawn without the app would differ from the one the app draws, so `--png` is refused: convert the SVG with a tool such as `rsvg-convert` or Inkscape, or use **Export as PNG…** in the app.
+
+The answer lists the file written (its path, format and size in bytes) and, for each scope drawn, its path, module, targets and the number of cells, module ports and nets drawn. The layout engine ships in the `lib/` directory beside `bin/netcrux`; if it is missing, `render` is an engine error that names the file.
+
 ## Reading the answer
 
 Without `--json`, a command writes a short summary to standard output and any warnings and errors to standard error, each error with a `fix` line when there is one.
@@ -70,8 +98,8 @@ With `--json`, a command writes one JSON document to standard output and nothing
 | --- | --- | --- |
 | `completed` | 0 | An answer. Check the warnings. |
 | `usage_error` | 64 | A missing or bad argument, an unknown command or flag, a project, session or workspace file, a flag value out of range. Running `netcrux` with no arguments also exits 64. |
-| `input_error` | 65 | No such file, a Liberty library, a netlist that is not one, no such top module, no cell or net by that name, an unusable manifest. |
-| `engine_error` | 3 | Yosys is missing, stopped with an error (including an error in the HDL), or timed out. |
+| `input_error` | 65 | No such file, a Liberty library given as a design file, a netlist that is not one, no such top module, no cell or net by that name, an unusable manifest; for `render`, an unknown target or scope, a target with nothing drawn, an unreadable `--liberty` library, a part too large to lay out, or an SVG file that cannot be written. |
+| `engine_error` | 3 | Yosys is missing, stopped with an error (including an error in the HDL), or timed out; for `render`, the layout engine library is missing or the layout failed. |
 
 `--help` and `--version` exit 0.
 
@@ -94,6 +122,12 @@ netcrux search design.crux-project 'fifo*' --kind cell --glob --limit 20
 
 # What drives a net, and what it drives
 netcrux connections design.crux-project top.u_core.alu_y --json
+
+# A picture of what feeds a register, three levels deep, with a title
+netcrux render build/top.json --cone top.u_core.acc_q --depth 3 --title "acc_q fan-in" --svg acc_q.svg
+
+# A gate-level net with its driver and loads, in the library's gate shapes
+netcrux render build/top_gl.json --net top.u_core.n42 --liberty pdk/sky130_fd_sc_hd__tt_025C_1v80.lib --svg n42.svg
 ```
 
 In a script, test the exit code, then read `body`:
@@ -110,14 +144,14 @@ esac
 
 ## netcrux mcp
 
-`netcrux mcp --root <dir>` serves the same three commands as tools over the Model Context Protocol, on standard input and output (newline-delimited JSON-RPC), for an MCP client such as an editor or an assistant that you configure to start it. Each tool takes the same inputs as its command's flags and returns, as its first text content, the same document the command writes with `--json`, byte for byte.
+`netcrux mcp --root <dir>` serves the same four commands as tools over the Model Context Protocol, on standard input and output (newline-delimited JSON-RPC), for an MCP client such as an editor or an assistant that you configure to start it. Each tool takes the same inputs as its command's flags and returns, as its first text content, the same document the command writes with `--json`, byte for byte.
 
 | Flag | Effect |
 | --- | --- |
 | `--root <dir>` | Every path a tool receives must be inside this directory, and so must every file a `.crux-project` or `.f` filelist names. The default is the working directory. A path outside it, a symbolic link that leads outside it or a network path is refused and never opened. |
-| `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The three tools here read no license. |
+| `--license-file <path>` | Accepted for compatibility with the editions that serve licensed tools. The four tools here read no license. |
 
-The server writes nothing into the directory and opens no listening socket. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
+The `render` tool takes `design`, `top`, `cone`, `net`, `instance` and `svg`; its other flags are for the command line only. The server writes nothing into the directory except the SVG file a `render` call names, which must be inside `--root` like every other path, and it opens no listening socket. It keeps the two designs it read last, so several calls about one design elaborate it once, and elaborates a design again when a source changes. A root that does not exist is a usage error and exits 64. The server exits 0 when its input closes.
 
 Its only network traffic is a usage count: for each tool call, the tool's name, its outcome and how long it took, never an argument, a path or a name from your design. The count is sent only when usage sharing is on in the NetCrux desktop app on that machine (`Settings → Privacy → Send anonymous usage statistics`), and never when the `CI` environment variable is set. See [Updates, issues & privacy](../user-guide/updates-and-feedback.md).
 

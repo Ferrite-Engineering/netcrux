@@ -9,7 +9,8 @@ Every answer is also a command, with the same output.
 
 The server is started with `netcrux mcp --root <project directory>`. It speaks
 MCP over standard input and output, runs on your machine, writes nothing into
-your tree and opens no listening socket. Every path a tool receives must
+your tree except the SVG file a `render` call names, and opens no listening
+socket. Every path a tool receives, the SVG file included, must
 be inside `--root` (the working directory when omitted), and so must every file
 a `.crux-project` manifest or a `.f` filelist names; a path outside it, a
 symbolic link that leads outside it, or a network path is refused and never
@@ -33,6 +34,12 @@ module.
 | `info` | The top module, the module count, the cells and named nets of each module, and the instances in pre-order |
 | `search` | Cells, nets, ports or modules whose name contains the query (or matches a glob): path, module, type, width and location |
 | `connections` | For a cell, each pin with its direction and net; for a net, the pins that drive it and the pins it drives. One step, inside the module that holds it |
+| `render` | Writes an SVG file of the cones (`cone`), nets (`net`) and instances (`instance`) asked for, or of the whole top scope, drawn as the desktop app draws them, and returns the file written. Every cell, port, net and scope in the file is a `<g>` with `data-path`, `data-driver` and `data-model`, so the drawing reads back without its geometry |
+
+A `render` picture is for a person to look at beside the citation, not in its
+place. The `render` command takes more options than the tool, such as the
+cone's direction and depth and cell libraries for gate shapes: see
+[The headless command line](cli/headless.md#render).
 
 NetCrux Pro adds two, served by the Pro command, `netcrux_pro`. It is not part
 of the desktop app: it comes in the Pro command-line archive on the
@@ -48,7 +55,7 @@ from, not a proven cause. Check it against the simulation. Both Pro tools need a
 Pro license, read on every call from `--license-file`, then the
 `NETCRUX_LICENSE_FILE` environment variable, then the organization's
 `.crux-policy.json`, and checked offline. Below Pro each answers with a license
-error and runs nothing; the three other tools answer at every tier.
+error and runs nothing; the four other tools answer at every tier.
 
 Each tool is also a command, with the same inputs as flags and the same output
 with `--json`:
@@ -57,6 +64,7 @@ with `--json`:
 netcrux info rtl/top.sv rtl/alu.sv --json
 netcrux search build/top.json fifo --kind cell --json
 netcrux connections design.crux-project top.u_core.alu_y --json
+netcrux render build/top.json --cone top.u_core.alu_y --svg alu_y.svg --json
 ```
 
 A tool's text is byte for byte what the command writes, so a script and an
