@@ -52,6 +52,7 @@ class TraceOverlayNotifier extends _$TraceOverlayNotifier {
       highlightedCellIds: members.highlightedCellIds,
       highlightedEdgeIds: members.highlightedEdgeIds,
       highlightedBoundaryPortIds: members.highlightedBoundaryPortIds,
+      leavingPinIds: members.leavingPinIds,
     );
     final candidate = TraceLayer(
       root: root,
