@@ -21,7 +21,7 @@ Elaborate the design ([Installation & first elaboration](getting-started.md)) an
 
 2. **Walk back, or widen to the cone.**
 
-    In Open Core, click a highlighted driver and press ++bracket-left++ again, one level at a time, until you reach a register (the value comes from the previous cycle: now you want its data input), a constant, or a module port. With Pro, right-click the driving cell or port and choose **Show Cone of Influence (Fan-in)** to pull in the whole transitive driver chain at once. NetCrux frames the view to the cone and reports its size; choose **Show Only Cone** to hide everything else. Clear it any time with ++escape++.
+    In Open Core, click a highlighted driver and press ++bracket-left++ again, one level at a time, until you reach a register (the value comes from the previous cycle: now you want its data input), a constant, or a module port. With Pro, right-click the driving cell or port and choose **Show Cone of Influence (Fan-in)** to pull in the whole transitive driver chain at once. NetCrux frames the view to the cone and reports its size; choose **Show Only Cone** to hide everything else. Clear it any time with ++escape++. From NetCrux 2.1 the cone follows the signal through submodules and into the module above: the pins where it leaves the scope you are in are marked, and the readout offers **Cone View, All Levels** to draw the whole chain with each module as a frame.
 
 3. **Run X-Trace for one concrete chain.** <span class="tier tier-pro">Pro</span>
 
@@ -33,7 +33,7 @@ Elaborate the design ([Installation & first elaboration](getting-started.md)) an
 
 !!! tip "When the trace crosses a module boundary"
 
-    A driver that is a module port, or a **Boundary reached** result, means the signal comes from the parent scope. Pop out with ++cmd+bracket-left++ / ++ctrl+bracket-left++, select the matching port on the instance you came from, and continue from there.
+    A driver that is a module port, or a **Boundary reached** result, means the signal comes from the parent scope. Pop out with ++cmd+bracket-left++ / ++ctrl+bracket-left++, select the matching port on the instance you came from, and continue from there. With Pro from NetCrux 2.1 the Cone of Influence and **Cone View, All Levels** cross the boundary for you; one-step fanin and X-Trace stay in the scope.
 
 ## Gotchas {#gotchas}
 

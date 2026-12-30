@@ -1,6 +1,6 @@
 # Tracing signals
 
-"What drives this?" is the most valuable question a schematic browser can answer. NetCrux answers it at three levels of depth: one-step fanin and fanout in Open Core, and the transitive Cone of Influence and the X-Trace driver chain in Pro. All three work within the current scope.
+"What drives this?" is the most valuable question a schematic browser can answer. NetCrux answers it at three levels of depth: one-step fanin and fanout in Open Core, and the transitive Cone of Influence and the X-Trace driver chain in Pro. One-step fanin and fanout and X-Trace work within the current scope; from NetCrux 2.1 the Cone of Influence follows a signal across module boundaries.
 
 ## One-step fan-in & fan-out {#fanin-fanout}
 
@@ -26,11 +26,13 @@ Open Core tracing is one hop. Click a highlighted driver and press ++bracket-lef
 
 ## Cone of Influence <span class="tier tier-pro">Pro</span> {#cone}
 
-Where the one-step overlay stops at the immediate neighbors, the **Cone of Influence** walks the whole transitive chain. From a selected cell or port it does a breadth-first traversal back through every driver (fanin cone) or forward through every load (fanout cone) until it runs out of connections, at the scope's boundary ports, or at cells with nothing further to follow. Registers do not stop the walk. It stays inside the current scope: it does not descend into submodule instances or climb into the parent.
+Where the one-step overlay stops at the immediate neighbors, the **Cone of Influence** walks the whole transitive chain. From a selected cell or port it does a breadth-first traversal back through every driver (fanin cone) or forward through every load (fanout cone) until it runs out of connections, at the top module's ports, or at cells with nothing further to follow. Registers do not stop the walk.
 
 1. **Run the cone from the selection.**
 
     Right-click a cell or port and choose **Show Cone of Influence (Fan-in)** or **Show Cone of Influence (Fan-out)**: the same commands are on the `Navigate` menu and the command palette. NetCrux paints the cone with an azure accent that stays visible at every zoom level, frames the view to the cone, and reports its size ("*N* cells in cone").
+
+    From NetCrux 2.1 the cone follows the signal across module boundaries: through a submodule instance into the submodule, and through a port of the scope you are in into the module above. On the schematic of the scope you are in, NetCrux lights the cells of that scope the signal really reaches: a submodule instance it passes through is lit, but an input of that instance that does not drive the output you asked about is not followed. Each instance pin where the cone goes into a submodule or comes back out of one is ringed, and each port of the scope through which it carries on in the module above is outlined. The readout then says the cone continues through the marked pins and offers **Cone View, All Levels**, which draws the whole cone with the modules it passes through as frames (see [across module boundaries](#cone-view-across-modules)). To trace the scope alone, as NetCrux 2.0 did, turn on **Stay in this scope** in a cone view's bar: NetCrux remembers the switch for the tab, and the Cone of Influence then steps through each submodule instance as one cell. Inside a cone view the trace covers the cone on show.
 
 2. **Show only the cone.**
 
@@ -88,7 +90,7 @@ Crossing a port does not count as a level: one level is one cell, however many m
 
 Selecting, the Inspector, Copy Path and cross-probing name a cell inside a frame by its own path, such as `top.u_mid.g_and`. To start a new cone from a cell inside a frame, right-click it and choose **Cone View**: NetCrux moves to that cell's module and keeps the direction, the depth and the switch below.
 
-To see the cone of the scope alone, as NetCrux 2.0 drew it, turn on **Stay in this scope** in the bar: the cone stops at the scope's ports, and each submodule instance is one cell again. **All levels** <span class="tier tier-pro">Pro</span> stays in the scope for now, and the switch shows on while it is chosen.
+To see the cone of the scope alone, as NetCrux 2.0 drew it, turn on **Stay in this scope** in the bar: the cone stops at the scope's ports, and each submodule instance is one cell again. **All levels** <span class="tier tier-pro">Pro</span> crosses module boundaries too, and the switch works the same way with it. NetCrux remembers the switch for the tab: the next cone view and the [Cone of Influence](#cone) use the setting you chose last.
 
 The cone view is in NetCrux Open Core, at every depth up to eight levels, in the desktop app and the web viewer. Panning moves over the cone only: the rest of the scope is not drawn, and wires that leave the cone are not shown. In a cone that stays in one scope, a clock or reset net with more sinks than the [high fan-out limit](navigating.md#high-fanout) in the whole scope draws its sinks in the cone up to the limit and gathers the rest into summary boxes; with the limit **Off**, and in a cone drawn across module boundaries, such a net is not drawn in the cone, as in the whole scope with the limit **Off**. A cone view is not saved in a session or a workspace.
 
