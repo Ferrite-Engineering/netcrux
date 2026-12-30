@@ -1,10 +1,10 @@
 # Structural analysis <span class="tier tier-pro">Pro</span>
 
-Beyond browsing and tracing, Pro adds structural-analysis views that answer questions about the design as a whole: what changed between revisions, where clock domains cross, how reset propagates, and where state machines live.
+Beyond browsing and tracing, Pro adds structural-analysis views that answer questions about the design as a whole: what changed between revisions, where clock domains cross, how reset propagates, whether every cell is powered, and where state machines live.
 
 !!! note "Analyses dock beside the schematic"
 
-    Every analysis here (diff, CDC, reset-domain, FSM and the activity heatmap) opens as a tab in the dock beside the schematic rather than as a modal dialog. The drawing stays visible while you read the results, several analyses can be open at once, and you can drag a tab into the bottom dock. Selecting a row in a panel highlights the matching element on the canvas, and each panel header carries an **Open in WaveCrux** button that sends the selected element to a connected WaveCrux.
+    Every analysis here (diff, CDC, reset-domain, power and ground, FSM and the activity heatmap) opens as a tab in the dock beside the schematic rather than as a modal dialog. The drawing stays visible while you read the results, several analyses can be open at once, and you can drag a tab into the bottom dock. Selecting a row in a panel highlights the matching element on the canvas, and each panel header carries an **Open in WaveCrux** button that sends the selected element to a connected WaveCrux.
 
 ## Netlist Diff View <span class="tier tier-pro">Pro</span> {#diff}
 
@@ -91,6 +91,43 @@ Crossings are ranked by severity (**Critical**, **Warnings**, **Info**) with fil
 A reset crossing clears the same ways a CDC crossing does: ++escape++, clicking the selected row again, **Clear** in the panel header, closing the Reset Domain Analysis panel, or `View → Clear Reset Analysis Selection`. **Show Reset Crossings for This Signal** follows the CDC rules too: it reuses a current result, appears only on elements that take part in a reset crossing once a result exists, filters the panel to that signal's crossings behind a chip when there are several, and always scrolls to the selected crossing and flashes it.
 
 Both **asynchronous and synchronous** resets are recognized. Yosys lowers the two to different primitives (an async reset becomes an `$adff` carrying an `ARST` port, a synchronous one an `$sdff` carrying `SRST`) and each domain is classified accordingly, so a design that mixes them shows both, with the synchronicity reported per domain rather than assumed.
+
+## Power and ground check <span class="tier tier-pro">Pro</span> {#power-ground}
+
+From NetCrux 2.1, the **power and ground check** reads a powered gate-level netlist against the `pg_pin` declarations of the project's Liberty libraries and lists what is wrong with the supply connections, without a power-intent (UPF or CPF) file. Add the cell libraries under `File → Cell Libraries (Liberty)…`, then choose `Tools → Check Power and Ground`; `View → Power and Ground` opens the docked **Power and Ground** panel on its own.
+
+The check needs two things: a netlist written **with** its power connections (a flow writes a netlist both ways; the one without power has no supply pins to check), and libraries whose `pg_pin`s carry a `pg_type`. A pin's class comes from its `pg_type` alone, never from its name:
+
+| Class | `pg_type` |
+|---|---|
+| Power | `primary_power`, `backup_power`, `internal_power` |
+| Ground | `primary_ground`, `backup_ground`, `internal_ground` |
+| N-well bias | `nwell`, `deepnwell` |
+| P-well bias | `pwell`, `deeppwell` |
+
+A `1'b1` tie or a `supply1` net counts as power, `1'b0` or `supply0` as ground.
+
+What it finds:
+
+| Finding | Severity | When |
+|---|---|---|
+| **Unconnected supply pin** | Error | A supply pin is left out, connected to nothing, or to `x` or `z`, directly or through a port its parent leaves unconnected |
+| **Module without power** | Error | Every supply pin inside a block instance is unconnected, in a design that is otherwise powered. Reported once, at the block, not once per cell inside it |
+| **Power and ground on one net** | Error | One net carries both a power pin and a ground pin. Both sides are listed; neither is guessed to be the wrong one |
+| **Supply pin tied to the opposite constant** | Error | A ground or p-well pin on `1`, or a power or n-well pin on `0` |
+| **Well tie on the wrong rail** | Error | An n-well pin on a ground rail, or a p-well pin on a power rail |
+| **N-well and p-well bias on one net** | Error | A net with no power or ground pin carries both well biases |
+| **Supply net with no source** | Warning | A net carries supply pins and nothing in the netlist drives it: no top-level port, no constant, no power switch output, no cell the libraries do not describe. A warning, because a source modelled outside the netlist (an analog block read as a plain module) is possible |
+| **Supply pins without a pg_type** | Note | A library cell declares `pg_pin`s with no `pg_type`. They are checked for connection only |
+| **Library cells hidden by source modules** | Note | The project also reads a Verilog module with a library cell's name (a PDK's cell models), so that cell's instances are not checked. The note names each such cell with its instance count |
+
+A power switch's switched rail (a `pg_pin` with `direction : output`, or `pg_type : internal_power`) powers the net it drives, so the cells on it are not reported. A separate n-well bias rail is fine.
+
+The check never shows a clean result it did not earn. Instead of a list, the panel says why it did not check: the project lists no Liberty library; no cell of the libraries declares a `pg_pin`; no instance's cell type is a library cell with a `pg_pin` (the cells are hidden by source modules, or the libraries do not match the netlist); or every supply pin is unconnected, because the netlist was written without power.
+
+When it does run, the panel header says what was checked, as a count of instances, supply pins and supply nets, so "No findings." reads as a result. A clean result means every supply pin is connected and none sits on a rail of the opposite class. **It does not prove the rails are the right ones:** a rail swapped for another of the same class passes (`vccd1` where `vccd2` belongs, a switched rail where the always-on one belongs), pins without a `pg_type` are checked for connection only, and signals crossing between supply domains are not judged (that needs to know which rails differ in voltage or can be off, which only power intent says).
+
+A defective cell inside a block used many times is one row, listing the instance paths; every list shows its first 20 entries and "and *N* more". Click a row to select its cell (the first instance path) or its net on the schematic; open its chevron to see the instance paths, or a net's pins by class, and click one to select that cell. The **Errors**, **Warnings** and **Notes** chips filter the list, and **Check Again** runs the check again after a change. Re-elaborating the design clears the result.
 
 ## FSM detection <span class="tier tier-pro">Pro</span> {#fsm}
 
