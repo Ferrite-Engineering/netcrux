@@ -2423,7 +2423,7 @@
   "diagnosticsColumnNets": "넷",
   "diagnosticsNoTabs": "열려 있는 탭이 없습니다.",
   "diagnosticsDisabledSnack": "진단 화면이 꺼져 있습니다. 설정 > {section}에서 켜세요.",
-  "diagnosticsSettingsLabel": "진단 화면 사용",
+  "diagnosticsSettingsLabel": "진단 사용",
   "diagnosticsSettingsDescription": "탭 진단 서랍, 앱 진단 대화 상자, 창별 렌더링 통계를 표시합니다. 디버그 빌드에서는 항상 켜져 있습니다.",
   "paneRenderStatsTitle": "창 렌더링 통계",
   "paneRenderStatsTooltip": "이 창의 렌더링 통계",

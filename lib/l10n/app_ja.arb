@@ -2423,7 +2423,7 @@
   "diagnosticsColumnNets": "ネット",
   "diagnosticsNoTabs": "開いているタブがありません。",
   "diagnosticsDisabledSnack": "診断画面は無効になっています。設定 > {section}で有効にしてください。",
-  "diagnosticsSettingsLabel": "診断画面を有効にする",
+  "diagnosticsSettingsLabel": "診断を有効にする",
   "diagnosticsSettingsDescription": "タブ診断ドロワー、アプリ診断ダイアログ、ペイン別レンダリング統計を表示します。デバッグビルドでは常に有効です。",
   "paneRenderStatsTitle": "ペインレンダリング統計",
   "paneRenderStatsTooltip": "このペインのレンダリング統計",

@@ -2423,7 +2423,7 @@
   "diagnosticsColumnNets": "线网",
   "diagnosticsNoTabs": "没有打开的标签。",
   "diagnosticsDisabledSnack": "诊断界面已关闭。可在设置 > {section}中启用。",
-  "diagnosticsSettingsLabel": "启用诊断界面",
+  "diagnosticsSettingsLabel": "启用诊断",
   "diagnosticsSettingsDescription": "显示标签诊断抽屉、应用诊断对话框和各窗格渲染统计。调试版本中始终启用。",
   "paneRenderStatsTitle": "窗格渲染统计",
   "paneRenderStatsTooltip": "此窗格的渲染统计",

@@ -2868,7 +2868,7 @@
       }
     }
   },
-  "diagnosticsSettingsLabel": "Enable diagnostics surfaces",
+  "diagnosticsSettingsLabel": "Enable diagnostics",
   "@diagnosticsSettingsLabel": {
     "description": "Settings toggle label for the release-build diagnostics gate."
   },
