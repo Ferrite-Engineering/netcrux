@@ -44,7 +44,7 @@ A clock, reset or enable net can reach hundreds or thousands of cells. Drawing a
 
 - **Click a summary box** to list the sinks it holds, one per row as `cell.pin`. Choose a row to select that pin and bring its cell into view. The hidden sinks keep their own cells and places on the canvas; only their wires are left out.
 - **Click a box's wire** to select the net, as a click on any of its wires does.
-- **Group the boxes** by cell type (the default), by the module a sink sits in, or by pin role: clock, reset, enable or data. A cell-library cell's role comes from its Liberty data sheet; a Yosys flip-flop's from its port names (`CLK`, `ARST`, `EN`, ...).
+- **Group the boxes** by cell type (the default), by the module a sink sits in (read from the instance path in its name, as in a design Yosys has flattened), or by pin role: clock, reset, enable or data. A cell-library cell's role comes from its Liberty data sheet, so an integrated clock gate's clock pin is a clock, and from the pin's name where the data sheet leaves it open; a Yosys flip-flop's comes from its port names (`CLK`, `ARST`, `EN`, ...).
 - **Change the limit or turn boxes off** in `Settings → Engines → High fan-out nets`. With **Off**, a net with more than 32 wires is not drawn at all, as before 2.1.
 
 Summary boxes appear in the whole-scope view, in a [Cone View](tracing.md#cone-view) and in an SVG or PNG export.
