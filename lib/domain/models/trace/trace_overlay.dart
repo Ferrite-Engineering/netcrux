@@ -119,6 +119,7 @@ class TraceOverlay {
     required this.highlightedEdgeIds,
     required this.highlightedBoundaryPortIds,
     this.layers = const <TraceLayer>[],
+    this.leavingPinIds = const <String>{},
   });
 
   /// The overlay of [layers]: their union, in the mode of the last one.
@@ -137,6 +138,9 @@ class TraceOverlay {
         for (final l in layers) ...l.members.highlightedBoundaryPortIds,
       },
       layers: List<TraceLayer>.unmodifiable(layers),
+      leavingPinIds: <String>{
+        for (final l in layers) ...l.members.leavingPinIds,
+      },
     );
   }
 
@@ -166,12 +170,21 @@ class TraceOverlay {
   /// peer's cone, a single computed membership).
   final List<TraceLayer> layers;
 
+  /// The pins where a trace that follows the signal across module
+  /// boundaries carries on outside the scope on show: pins of submodule
+  /// instances (`<instance>:<port>`) it passes into or out of, and the
+  /// scope's own boundary ports (`port:<name>`) through which it carries on
+  /// in the parent module. The painter marks each one. Empty for a trace
+  /// that stays in the scope.
+  final Set<String> leavingPinIds;
+
   /// True when no overlay is active.
   bool get isEmpty =>
       mode == null &&
       highlightedCellIds.isEmpty &&
       highlightedEdgeIds.isEmpty &&
-      highlightedBoundaryPortIds.isEmpty;
+      highlightedBoundaryPortIds.isEmpty &&
+      leavingPinIds.isEmpty;
 
   /// True when two or more traces are on show, each drawn in its own colour.
   bool get hasSeveralTraces => layers.length > 1;
@@ -206,6 +219,10 @@ class TraceOverlay {
     return layers.any((l) => l.source == source);
   }
 
+  /// True when the trace carries on outside the scope through the pin or
+  /// boundary port [id] ([leavingPinIds]).
+  bool leavesAt(String id) => leavingPinIds.contains(id);
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -234,6 +251,10 @@ class TraceOverlay {
     for (var i = 0; i < layers.length; i++) {
       if (other.layers[i] != layers[i]) return false;
     }
+    if (other.leavingPinIds.length != leavingPinIds.length) return false;
+    for (final id in leavingPinIds) {
+      if (!other.leavingPinIds.contains(id)) return false;
+    }
     return true;
   }
 
@@ -244,5 +265,6 @@ class TraceOverlay {
     Object.hashAllUnordered(highlightedEdgeIds),
     Object.hashAllUnordered(highlightedBoundaryPortIds),
     Object.hashAll(layers),
+    Object.hashAllUnordered(leavingPinIds),
   );
 }

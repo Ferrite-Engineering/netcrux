@@ -2,24 +2,41 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
+import 'package:netcrux/domain/interfaces/transitive_cone_resolver.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
+import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
+import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
+import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/services/cone_of_influence_controller.dart';
+import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/schematic/cone_of_influence_service_provider.dart';
+import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
+import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
+
+import '../../../helpers/telemetry_test_overrides.dart';
 
 /// `driver -> sink` over net 1, laid out at distinct positions so the cone
 /// has real bounds to frame.
@@ -181,4 +198,208 @@ void main() {
       );
     });
   });
+
+  group('across module boundaries (netcrux#104)', () {
+    // The two-level fixture, top selected, laid out whole.
+    late NetlistModel model;
+    late LaidOutGraph whole;
+    const top = HierarchyNode(path: <String>[], moduleName: 'top');
+
+    setUpAll(() {
+      model = NetlistModel.fromJson(
+        jsonDecode(
+              File('test/fixtures/cone/cone_two_level.json').readAsStringSync(),
+            )
+            as Map<String, Object?>,
+      );
+      whole = LaidOutGraph(
+        graph: const SchematicGraphBuilder().build(model, top),
+        layout: const NetlistLayout(
+          nodes: <NodePosition>[
+            NodePosition(
+              id: 'g_out',
+              bounds: BoundingBox(x: 0, y: 0, width: 60, height: 40),
+            ),
+          ],
+          edges: <EdgeRoute>[],
+          bounds: BoundingBox(x: 0, y: 0, width: 60, height: 40),
+        ),
+      );
+    });
+
+    ({ProviderContainer container, _RecordingConeService service}) rig({
+      LaidOutGraph? laidOut,
+      TraceOverlay overlay = _coneOverlay,
+      List<Override> overrides = const <Override>[],
+    }) {
+      final service = _RecordingConeService(overlay);
+      final container = ProviderContainer(
+        overrides: [
+          ...netcruxTelemetryTestOverrides(),
+          currentLaidOutGraphProvider.overrideWith(
+            (ref) async => laidOut ?? whole,
+          ),
+          coneOfInfluenceServiceProvider.overrideWithValue(service),
+          libertyCellSymbolsProvider.overrideWith(
+            (ref) async => LibertyCellSymbols.none,
+          ),
+          ...overrides,
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(hierarchyTreeProvider.notifier).setModel(model);
+      container
+          .read(selectedElementProvider.notifier)
+          .select(const SelectedElement.cell(cellId: 'g_out'));
+      return (container: container, service: service);
+    }
+
+    test(
+      'on the whole scope the request carries the graphs to cross',
+      () async {
+        final (:container, :service) = rig();
+        await container.read(currentLaidOutGraphProvider.future);
+        await ConeOfInfluenceController.fromContainer(
+          container,
+        ).run(ConeOfInfluenceMode.fanin);
+        final crossing = service.last!.crossing;
+        expect(crossing, isNotNull);
+        expect(crossing!.scope, top);
+        expect(crossing.model, same(model));
+        // The scope's own graph is the one on the canvas, not a second build.
+        expect(crossing.graphOf(top), same(whole.graph));
+      },
+    );
+
+    test('Stay in this scope, chosen in the tab, keeps the trace in the '
+        'scope', () async {
+      final (:container, :service) = rig();
+      await container.read(currentLaidOutGraphProvider.future);
+      container.read(coneViewProvider.notifier)
+        ..show(
+          const ConeViewRequest(
+            scope: top,
+            root: SelectedElement.cell(cellId: 'g_out'),
+            stayInScope: true,
+          ),
+        )
+        ..exit();
+      await ConeOfInfluenceController.fromContainer(
+        container,
+      ).run(ConeOfInfluenceMode.fanin);
+      expect(service.last!.crossing, isNull);
+    });
+
+    test('on a cone view the trace stays in the cone on show', () async {
+      final (:container, :service) = rig(
+        laidOut: LaidOutGraph(
+          graph: whole.graph,
+          layout: whole.layout,
+          cone: const ConeViewExtent(
+            request: ConeViewRequest(
+              scope: top,
+              root: SelectedElement.cell(cellId: 'g_out'),
+            ),
+            scopeCellCount: 3,
+          ),
+        ),
+      );
+      await container.read(currentLaidOutGraphProvider.future);
+      await ConeOfInfluenceController.fromContainer(
+        container,
+      ).run(ConeOfInfluenceMode.fanin);
+      expect(service.last!.crossing, isNull);
+    });
+
+    group('coneViewOffer', () {
+      final l10n = lookupL10N(const Locale('en'));
+      const leaving = TraceOverlay(
+        mode: TraceOverlayMode.fanin,
+        highlightedCellIds: <String>{'g_out', 'u_mid'},
+        highlightedEdgeIds: <String>{'e_8_0'},
+        highlightedBoundaryPortIds: <String>{},
+        leavingPinIds: <String>{'u_mid:y'},
+      );
+
+      Future<ConeOfInfluenceController> traced(
+        ProviderContainer container,
+      ) async {
+        await container.read(currentLaidOutGraphProvider.future);
+        final controller = ConeOfInfluenceController.fromContainer(container);
+        await controller.run(ConeOfInfluenceMode.fanin);
+        return controller;
+      }
+
+      test('offers Cone View, All Levels when the trace leaves the scope, '
+          'and choosing it opens that view on the selection', () async {
+        final (:container, service: _) = rig(
+          overlay: leaving,
+          overrides: <Override>[
+            transitiveConeResolverProvider.overrideWithValue(_NoResolver()),
+          ],
+        );
+        final controller = await traced(container);
+        expect(controller.leavesScope, isTrue);
+        final offer = controller.coneViewOffer(l10n);
+        expect(offer?.label, 'Cone View, All Levels');
+        offer!.onPressed();
+        final shown = container.read(coneViewProvider);
+        expect(shown?.isTransitive, isTrue);
+        expect(shown?.root, const SelectedElement.cell(cellId: 'g_out'));
+        expect(container.read(traceOverlayProvider).isEmpty, isTrue);
+      });
+
+      test('offers nothing for a trace that stays in the scope', () async {
+        final (:container, service: _) = rig(
+          overrides: <Override>[
+            transitiveConeResolverProvider.overrideWithValue(_NoResolver()),
+          ],
+        );
+        final controller = await traced(container);
+        expect(controller.leavesScope, isFalse);
+        expect(controller.coneViewOffer(l10n), isNull);
+      });
+
+      test('offers nothing when no walk for every level is bound', () async {
+        final (:container, service: _) = rig(overlay: leaving);
+        final controller = await traced(container);
+        expect(controller.leavesScope, isTrue);
+        expect(controller.coneViewOffer(l10n), isNull);
+      });
+    });
+  });
+}
+
+/// Returns a fixed overlay and records the request it was asked for.
+class _RecordingConeService implements ConeOfInfluenceService {
+  _RecordingConeService(this._overlay);
+  final TraceOverlay _overlay;
+  ConeOfInfluenceRequest? last;
+
+  @override
+  TraceOverlay compute(ConeOfInfluenceRequest request) {
+    last = request;
+    return _overlay;
+  }
+
+  @override
+  Future<TraceOverlay> computeAsync(ConeOfInfluenceRequest request) async =>
+      compute(request);
+}
+
+/// A bound walk for every level; never asked to walk here.
+class _NoResolver implements TransitiveConeResolver {
+  @override
+  Future<TraceOverlay> resolve(
+    SchematicGraph graph,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) => throw UnimplementedError();
 }

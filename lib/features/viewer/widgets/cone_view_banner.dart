@@ -67,7 +67,7 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
       });
     }
     final controller = ConeViewController(ref.read);
-    final oneScopeOnly = request.isTransitive || extent.crossingFellBack;
+    final oneScopeOnly = extent.crossingFellBack;
     return Material(
       color: theme.colorScheme.secondaryContainer,
       child: Padding(
@@ -124,10 +124,10 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
               ],
             ),
             // Stay in this scope: on, the cone stops at the scope's ports, as
-            // before netcrux#104. All levels walks one scope until the Pro
-            // walk crosses too, and a cone that could not be drawn across
-            // modules is drawn in one scope, so the switch then shows on and
-            // is fixed: the bar never claims a crossing it does not draw.
+            // before netcrux#104, at every depth including All levels. A cone
+            // that could not be drawn across modules is drawn in one scope,
+            // so the switch then shows on and is fixed: the bar never claims
+            // a crossing it does not draw.
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[

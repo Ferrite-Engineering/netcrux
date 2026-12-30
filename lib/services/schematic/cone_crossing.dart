@@ -1,192 +1,21 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:meta/meta.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
-import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 
-/// The schematic graphs of the scopes a crossing cone walks, built the first
-/// time the walk enters each one.
-///
-/// [scope] is the cone's own scope, whose [scopeGraph] the canvas has already
-/// built; every other scope's graph comes from [build] (in the app,
-/// `SchematicGraphBuilder.build`), once.
-class ConeScopeGraphs {
-  /// Creates the graphs of a cone cut from [scope] of [model].
-  ConeScopeGraphs({
-    required this.model,
-    required this.scope,
-    required SchematicGraph scopeGraph,
-    required this.build,
-  }) {
-    _graphs[scope] = scopeGraph;
-  }
-
-  /// The design.
-  final NetlistModel model;
-
-  /// The cone's own scope.
-  final HierarchyNode scope;
-
-  /// Builds the schematic graph of a scope the walk enters.
-  final SchematicGraph Function(HierarchyNode node) build;
-  final Map<HierarchyNode, SchematicGraph> _graphs =
-      <HierarchyNode, SchematicGraph>{};
-  final Map<HierarchyNode, Map<String, List<String>>> _pins =
-      <HierarchyNode, Map<String, List<String>>>{};
-  final Map<(HierarchyNode, String), HierarchyNode?> _children =
-      <(HierarchyNode, String), HierarchyNode?>{};
-  final Map<HierarchyNode, HierarchyNode?> _parents =
-      <HierarchyNode, HierarchyNode?>{};
-
-  /// The schematic graph of [node].
-  SchematicGraph graphOf(HierarchyNode node) => _graphs[node] ??= build(node);
-
-  /// The pin ids of each cell of [node]'s graph, by cell id (the first cell
-  /// of an id owns it, as everywhere else an id is looked up).
-  Map<String, List<String>> pinsOf(HierarchyNode node) => _pins[node] ??= () {
-    final byCell = <String, List<String>>{};
-    for (final cell in graphOf(node).cells) {
-      byCell.putIfAbsent(
-        cell.id,
-        () => <String>[for (final port in cell.ports) port.id],
-      );
-    }
-    return byCell;
-  }();
-
-  /// The scope inside the submodule instance [cellId] of [node], or null
-  /// when the cell is a primitive, a cell-library cell or a black box.
-  HierarchyNode? childOf(HierarchyNode node, String cellId) =>
-      _children.putIfAbsent((node, cellId), () => node.child(model, cellId));
-
-  /// The scope [node] is instantiated in, or null for the top module.
-  HierarchyNode? parentOf(HierarchyNode node) =>
-      _parents.putIfAbsent(node, () => node.parent(model));
-}
-
-/// What a crossing cone holds in one scope, by the ids that scope's
-/// [SchematicGraph] gives them.
-@immutable
-class ConeScopeMembers {
-  /// Creates one scope's members.
-  const ConeScopeMembers({
-    this.cells = const <String>{},
-    this.edges = const <String>{},
-    this.boundaryPorts = const <String>{},
-    this.frames = const <String>{},
-  });
-
-  /// The leaf cells (primitives, cell-library cells, black boxes) reached.
-  final Set<String> cells;
-
-  /// The wires the walk crossed.
-  final Set<String> edges;
-
-  /// The scope's own boundary ports (`port:<name>`) the cone reaches. For the
-  /// outermost scope drawn these are boundary ports; for every other scope
-  /// they are the pins on the edge of its frame.
-  final Set<String> boundaryPorts;
-
-  /// The submodule instances of this scope the cone enters, by cell id: each
-  /// is drawn as a frame, never as a cell.
-  final Set<String> frames;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is ConeScopeMembers &&
-          _setEquals(other.cells, cells) &&
-          _setEquals(other.edges, edges) &&
-          _setEquals(other.boundaryPorts, boundaryPorts) &&
-          _setEquals(other.frames, frames));
-
-  @override
-  int get hashCode => Object.hash(
-    cells.length,
-    edges.length,
-    boundaryPorts.length,
-    frames.length,
-  );
-
-  @override
-  String toString() =>
-      'ConeScopeMembers(cells: $cells, edges: $edges, '
-      'boundaryPorts: $boundaryPorts, frames: $frames)';
-}
-
-bool _setEquals(Set<String> a, Set<String> b) =>
-    a.length == b.length && a.containsAll(b);
-
-/// A cone that may span several scopes: the members it holds in each scope
-/// it entered, keyed by scope, the cone's own [scope] first and every other
-/// scope in the order the walk first entered it.
-@immutable
-class CrossingCone {
-  /// Creates a cone.
-  const CrossingCone({required this.scope, required this.scopes});
-
-  /// The scope the cone was cut from.
-  final HierarchyNode scope;
-
-  /// The members in each scope the cone entered.
-  final Map<HierarchyNode, ConeScopeMembers> scopes;
-
-  /// Whether the cone left [scope]: it entered a submodule or climbed into
-  /// the parent. A cone that did not is exactly the cone the walk in one
-  /// scope gives (`coneViewMembership`), and is laid out as one.
-  bool get crossesScopes => scopes.length > 1;
-
-  /// The outermost scope the cone reached: [scope] or one of its ancestors.
-  /// Every scope the cone entered lies inside it.
-  HierarchyNode get outermost {
-    var best = scope;
-    for (final node in scopes.keys) {
-      if (node.depth < best.depth) best = node;
-    }
-    return best;
-  }
-
-  /// The members in [node], or none.
-  ConeScopeMembers membersOf(HierarchyNode node) =>
-      scopes[node] ?? const ConeScopeMembers();
-
-  /// The members in [scope] as a [TraceOverlay] in [mode]: what the canvas
-  /// lays out when the cone did not cross ([crossesScopes] false).
-  TraceOverlay overlayOfScope(TraceOverlayMode mode) {
-    final own = membersOf(scope);
-    return TraceOverlay(
-      mode: mode,
-      highlightedCellIds: Set<String>.unmodifiable(own.cells),
-      highlightedEdgeIds: Set<String>.unmodifiable(own.edges),
-      highlightedBoundaryPortIds: Set<String>.unmodifiable(own.boundaryPorts),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! CrossingCone || other.scope != scope) return false;
-    if (other.scopes.length != scopes.length) return false;
-    for (final entry in scopes.entries) {
-      if (other.scopes[entry.key] != entry.value) return false;
-    }
-    return true;
-  }
-
-  @override
-  int get hashCode => Object.hash(scope, scopes.length);
-
-  @override
-  String toString() => 'CrossingCone(${scope.path}, $scopes)';
-}
+// The walk's inputs and result live in the domain layer, so the extension
+// points that hand them across (the transitive cone resolver, the Cone of
+// Influence request) can name them.
+export 'package:netcrux/domain/models/trace/crossing_cone.dart';
 
 /// The cone of [root] in [graphs]' scope, walked [mode] for [depth] levels,
-/// following the signal through module boundaries.
+/// or with no limit when [depth] is null, following the signal through
+/// module boundaries.
 ///
 /// Each level is the one-step trace of `coneMembership`, per scope: every wire
 /// whose near end (fan-in: its sink; fan-out: its driver) is on the frontier
@@ -203,8 +32,8 @@ class CrossingCone {
 /// ends of a wire, the boundary port), each treated as a pin just reached, so
 /// a seed on a submodule instance also continues inside it and a seed on a
 /// boundary port also continues in the parent. A (scope, pin) pair is
-/// visited once. [depth] below one walks nothing; the cone then holds
-/// [root]'s own anchor.
+/// visited once, so a walk with no limit ends when nothing new is reached.
+/// [depth] below one walks nothing; the cone then holds [root]'s own anchor.
 ///
 /// Within a level each scope's wires are taken in its graph's order, and the
 /// scopes in the order the walk entered them, so the result does not depend
@@ -213,20 +42,20 @@ CrossingCone crossingConeMembership(
   ConeScopeGraphs graphs,
   SelectedElement root, {
   required ConeOfInfluenceMode mode,
-  required int depth,
+  required int? depth,
 }) => _CrossingWalk(
   graphs,
   fanIn: mode == ConeOfInfluenceMode.fanin,
 ).run(root, depth);
 
 /// The crossing cone of [root] for a cone view walked [direction] for
-/// [depth] levels: [crossingConeMembership] fan-in, or the union of the
-/// fan-in and fan-out cones.
+/// [depth] levels (null: no limit): [crossingConeMembership] fan-in, or the
+/// union of the fan-in and fan-out cones.
 CrossingCone crossingConeViewMembership(
   ConeScopeGraphs graphs,
   SelectedElement root, {
   required ConeViewDirection direction,
-  required int depth,
+  required int? depth,
 }) {
   final fanIn = crossingConeMembership(
     graphs,
@@ -296,7 +125,7 @@ class _CrossingWalk {
   _MutableMembers _of(HierarchyNode node) =>
       _members.putIfAbsent(node, _MutableMembers.new);
 
-  CrossingCone run(SelectedElement root, int depth) {
+  CrossingCone run(SelectedElement root, int? depth) {
     final scope = graphs.scope;
     _of(scope);
     _addAnchor(scope, root);
@@ -305,12 +134,16 @@ class _CrossingWalk {
     // scopes were entered; a crossing adds to it while the level runs.
     var frontier = <HierarchyNode, Set<String>>{};
 
-    if (depth >= 1) {
+    if (depth == null || depth >= 1) {
       for (final pin in _seedPins(scope, root)) {
         _enter(frontier, scope, pin);
       }
     }
-    for (var level = 0; level < depth && frontier.isNotEmpty; level++) {
+    for (
+      var level = 0;
+      (depth == null || level < depth) && frontier.isNotEmpty;
+      level++
+    ) {
       final next = <HierarchyNode, Set<String>>{};
       // The pins already walked from in this level, per scope, so a crossing
       // into a scope already walked in it walks only the pins it added.
@@ -377,9 +210,16 @@ class _CrossingWalk {
   ) {
     final members = _of(node);
     final pinsByCell = graphs.pinsOf(node);
-    for (final edge in graphs.graphOf(node).edges) {
-      final nearPin = fanIn ? edge.targetPortId : edge.sourcePortId;
-      if (!near.contains(nearPin)) continue;
+    final edges = graphs.graphOf(node).edges;
+    // The wires whose near end is on the frontier, in the graph's order: the
+    // same wires, in the same order, as a scan of every wire, without the
+    // scan (an edge has one sink and one driver, so no index repeats).
+    final byPin = graphs.edgesAt(node, sink: fanIn);
+    final hits = <int>[
+      for (final pin in near) ...?byPin[pin],
+    ]..sort();
+    for (final i in hits) {
+      final edge = edges[i];
       members.edges.add(edge.id);
       final far = fanIn ? edge.sourcePortId : edge.targetPortId;
       if (far.startsWith('port:')) {

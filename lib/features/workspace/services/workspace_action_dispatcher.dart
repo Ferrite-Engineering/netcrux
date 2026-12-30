@@ -1120,12 +1120,19 @@ class WorkspaceActionDispatcher {
     // Route through the shared controller so this palette / menu-bar path
     // gets the exact same painting, fit-to-cone, and cell-count readout as
     // the schematic context-menu entries.
-    final count = await ConeOfInfluenceController.fromContainer(
-      container,
-    ).run(mode);
+    final controller = ConeOfInfluenceController.fromContainer(container);
+    final count = await controller.run(mode);
     if (!context.mounted || count == null || count == 0) return;
     hideCruxSnack(context);
-    showCruxInfoSnack(context, l10n.coneOfInfluenceCellCount(count));
+    // A trace that leaves the scope says so, and offers Cone View, All
+    // Levels, which draws the modules it passes through.
+    showCruxInfoSnack(
+      context,
+      controller.leavesScope
+          ? l10n.coneOfInfluenceCellCountLeavesScope(count)
+          : l10n.coneOfInfluenceCellCount(count),
+      action: controller.coneViewOffer(l10n),
+    );
   }
 
   /// Lays out the whole cone of the active tab's selection, or re-lays the

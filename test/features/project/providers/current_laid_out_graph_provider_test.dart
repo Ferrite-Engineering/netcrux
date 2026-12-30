@@ -25,6 +25,7 @@ import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
@@ -608,4 +609,16 @@ class _ChainResolver implements TransitiveConeResolver {
       highlightedBoundaryPortIds: <String>{},
     );
   }
+
+  /// large_chain is one flat module: the crossing walk never leaves it, so
+  /// the provider lays out [resolve]'s cone, as with Stay in this scope.
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async => CrossingCone(
+    scope: graphs.scope,
+    scopes: {graphs.scope: const ConeScopeMembers()},
+  );
 }

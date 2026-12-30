@@ -454,6 +454,18 @@ abstract final class SchematicDetailMarks {
   /// Radius of the dot on a selected cell pin.
   static const double selectedPinDotRadius = 3.5;
 
+  /// Radius of the ring around a pin where a trace leaves the scope: into a
+  /// submodule instance, or out through a module port into the parent.
+  static const double leavingPinRingRadius = 6;
+
+  /// Stroke width of that ring, and of the outline around a module port the
+  /// trace leaves the scope through.
+  static const double leavingPinRingWidth = 1.8;
+
+  /// How far the outline around a module port a trace leaves the scope
+  /// through stands off the port.
+  static const double leavingPortOutset = 3;
+
   /// Length of the stub drawn out of a constant-tied or undriven pin. Short
   /// enough to stay inside the gap the layout leaves between layers.
   static const double tieStubLength = 9;

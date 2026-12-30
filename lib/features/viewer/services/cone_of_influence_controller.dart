@@ -1,19 +1,28 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxToastAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:netcrux/core/shortcuts/netcrux_action.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/domain/models/trace/trace_root_label.dart';
+import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
+import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
+import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/features/viewer/providers/schematic_canvas_key_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/providers/viewport_transform_notifier.dart';
+import 'package:netcrux/features/viewer/services/cone_view_controller.dart';
+import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/schematic/cone_of_influence_service_provider.dart';
+import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
 
 /// Runs a cone-of-influence (fanin / fanout) trace for the active tab's
 /// selection, paints it, and FRAMES it — the single funnel both the
@@ -40,6 +49,12 @@ class ConeOfInfluenceController {
   /// Computes the cone for the current selection in [mode], paints it into
   /// the trace overlay, and fits the viewport to the cone's bounds.
   ///
+  /// On the whole scope, unless Stay in this scope is on in this tab, the
+  /// trace follows the signal across module boundaries
+  /// ([ConeOfInfluenceRequest.crossing]): it lights the cells of this scope
+  /// the signal really reaches and marks the pins where it leaves the scope
+  /// ([leavesScope]). On a cone view it traces the cone on show alone.
+  ///
   /// Returns the number of cells in the cone, or `null` when there was
   /// nothing to compute (empty selection or an empty / unavailable layout)
   /// so the caller can skip the "N cells in cone" readout.
@@ -53,6 +68,7 @@ class ConeOfInfluenceController {
     // gap (`lifecycle_ref_use_test`).
     final overlayNotifier = _container.read(traceOverlayProvider.notifier);
     final root = selection.primary;
+    final crossing = await _crossingGraphs(laidOut);
     // Prefer the async seam so the Pro overlay can offload a large trace to
     // a background isolate; the open-core default resolves it inline.
     final overlay = await service.computeAsync(
@@ -61,6 +77,7 @@ class ConeOfInfluenceController {
         selection: root,
         mode: mode,
         depth: null,
+        crossing: crossing,
       ),
     );
     // Added beside the traces already on show, so two cones can be compared.
@@ -72,6 +89,42 @@ class ConeOfInfluenceController {
     );
     _fitToCone(laidOut, overlay);
     return overlay.highlightedCellIds.length;
+  }
+
+  /// Whether the trace on show leaves the scope through a marked pin: the
+  /// cone carries on in a submodule or the parent module.
+  bool get leavesScope =>
+      _container.read(traceOverlayProvider).leavingPinIds.isNotEmpty;
+
+  /// What the trace readout offers when the trace leaves the scope: the
+  /// existing View > Cone View, All Levels on the selection, which draws the
+  /// modules the cone passes through. Null when the trace stays in the
+  /// scope, or when no walk for every level is bound (the licence does not
+  /// admit it, or a build without the Pro overlay).
+  CruxToastAction? coneViewOffer(L10N l10n) {
+    if (!leavesScope) return null;
+    if (_container.read(transitiveConeResolverProvider) == null) return null;
+    return CruxToastAction(
+      label: NetcruxAction.showConeViewAllLevels.label(l10n),
+      onPressed: () => ConeViewController(_container.read).enter(
+        transitive: true,
+      ),
+    );
+  }
+
+  /// The graphs a trace on [laidOut] follows the signal through, or null
+  /// when it stays in the scope: the canvas shows a cone view (its ids are a
+  /// drawing, not the scope's), Stay in this scope is on in this tab, or no
+  /// design or scope is loaded.
+  Future<ConeScopeGraphs?> _crossingGraphs(LaidOutGraph laidOut) async {
+    if (laidOut.cone != null) return null;
+    if (_container.read(coneViewProvider.notifier).stayInScope) return null;
+    final tree = _container.read(hierarchyTreeProvider);
+    final model = tree.model;
+    final scope = tree.selected;
+    if (model == null || scope == null) return null;
+    final liberty = await _container.read(libertyCellSymbolsProvider.future);
+    return coneScopeGraphsOf(model, scope, laidOut.graph, liberty);
   }
 
   /// Frames the cone (the set of highlighted cells) in the viewport. No-op

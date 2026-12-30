@@ -28,6 +28,7 @@ import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
@@ -52,6 +53,16 @@ class _NoopResolver implements TransitiveConeResolver {
     SelectedElement root,
     ConeOfInfluenceMode mode,
   ) async => TraceOverlay.empty;
+
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async => CrossingCone(
+    scope: graphs.scope,
+    scopes: {graphs.scope: const ConeScopeMembers()},
+  );
 }
 
 typedef _Rig = ({

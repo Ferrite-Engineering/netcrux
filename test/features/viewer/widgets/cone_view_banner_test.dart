@@ -21,6 +21,7 @@ import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
@@ -79,6 +80,16 @@ class _Resolver implements TransitiveConeResolver {
     SelectedElement root,
     ConeOfInfluenceMode mode,
   ) async => TraceOverlay.empty;
+
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async => CrossingCone(
+    scope: graphs.scope,
+    scopes: {graphs.scope: const ConeScopeMembers()},
+  );
 }
 
 Future<ProviderContainer> _pump(

@@ -33,7 +33,8 @@ class ConeViewController {
   ///
   /// A cone already on show in this scope lends its direction, its Stay in
   /// this scope setting and, unless [transitive] or it was unlimited, its
-  /// depth. [transitive] asks for every level (the Pro form). A trace
+  /// depth. With none on show, Stay in this scope is the setting last chosen
+  /// in this tab. [transitive] asks for every level (the Pro form). A trace
   /// overlay is cleared: its ids belong to the layout being replaced.
   ///
   /// A root drawn from another module in a crossing cone (one with an
@@ -62,7 +63,8 @@ class ConeViewController {
       root: start,
       direction: direction,
       depth: transitive ? null : previous?.depth ?? kDefaultConeViewDepth,
-      stayInScope: previous?.stayInScope ?? false,
+      stayInScope:
+          previous?.stayInScope ?? _read(coneViewProvider.notifier).stayInScope,
     );
     if (origin != null) {
       _read(selectedElementProvider.notifier).select(start);

@@ -2253,6 +2253,7 @@
     "description": "Secondary action of the blocking beta-expired modal; terminates the application."
   },
   "coneOfInfluenceCellCount": "{count, plural, =1{影響範囲内に 1 セル} other{影響範囲内に {count} セル}}",
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{このスコープの影響範囲内に 1 セル。印の付いたピンの先へ続きます} other{このスコープの影響範囲内に {count} セル。印の付いたピンの先へ続きます}}",
   "actionCategoryFileMnemonic": "ファイル(&F)",
   "actionCategoryEditMnemonic": "編集(&E)",
   "actionCategoryViewMnemonic": "表示(&V)",

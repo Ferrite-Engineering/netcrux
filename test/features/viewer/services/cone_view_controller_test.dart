@@ -138,6 +138,22 @@ void main() {
     expect(shown()?.depth, 6);
   });
 
+  test('Stay in this scope outlives the cone view in the tab', () {
+    controller
+      ..enter(root: const SelectedElement.cell(cellId: 'u_inv_4'))
+      ..setStayInScope(true)
+      ..exit();
+    expect(shown(), isNull);
+    expect(container.read(coneViewProvider.notifier).stayInScope, isTrue);
+    controller.enter(root: const SelectedElement.cell(cellId: 'u_inv_9'));
+    expect(shown()?.stayInScope, isTrue);
+    controller
+      ..setStayInScope(false)
+      ..exit()
+      ..enter(root: const SelectedElement.cell(cellId: 'u_inv_4'));
+    expect(shown()?.stayInScope, isFalse);
+  });
+
   test('every level keeps the root on show when nothing is selected', () {
     controller.enter(root: const SelectedElement.cell(cellId: 'u_inv_4'));
     container.read(selectedElementProvider.notifier).clear();

@@ -2253,6 +2253,7 @@
     "description": "Secondary action of the blocking beta-expired modal; terminates the application."
   },
   "coneOfInfluenceCellCount": "{count, plural, =1{影响锥中有 1 个单元} other{影响锥中有 {count} 个单元}}",
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{此作用域的影响锥中有 1 个单元，并经标记的引脚继续延伸} other{此作用域的影响锥中有 {count} 个单元，并经标记的引脚继续延伸}}",
   "actionCategoryFileMnemonic": "文件(&F)",
   "actionCategoryEditMnemonic": "编辑(&E)",
   "actionCategoryViewMnemonic": "视图(&V)",

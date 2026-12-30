@@ -2253,6 +2253,7 @@
     "description": "Secondary action of the blocking beta-expired modal; terminates the application."
   },
   "coneOfInfluenceCellCount": "{count, plural, =1{콘에 셀 1개} other{콘에 셀 {count}개}}",
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{이 스코프의 콘에 셀 1개. 표시된 핀을 지나 계속됩니다} other{이 스코프의 콘에 셀 {count}개. 표시된 핀을 지나 계속됩니다}}",
   "actionCategoryFileMnemonic": "파일(&F)",
   "actionCategoryEditMnemonic": "편집(&E)",
   "actionCategoryViewMnemonic": "보기(&V)",

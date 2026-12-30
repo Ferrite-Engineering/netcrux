@@ -1379,6 +1379,15 @@
       }
     }
   },
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{1 cell in this scope's cone; it continues through the marked pins} other{{count} cells in this scope's cone; it continues through the marked pins}}",
+  "@coneOfInfluenceCellCountLeavesScope": {
+    "description": "Readout shown after a cone-of-influence trace on the whole scope that follows the signal across module boundaries: how many cells of the current scope the cone holds, and that it carries on into a submodule or the parent module through the pins marked on the schematic. Shown with a button that opens Cone View, All Levels.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "actionShowXTrace": "Show X-Trace",
   "@actionShowXTrace": {
     "description": "Command palette / menu label for the Pro X-trace causal chain that walks backward from the selected net at the current simulation time."

@@ -128,16 +128,26 @@ void main() {
     expect(container.read(coneViewProvider)?.stayInScope, isFalse);
   });
 
-  testWidgets('with All levels it shows on and cannot be changed', (
-    tester,
-  ) async {
+  testWidgets('with All levels it is off and can be turned on: the Pro walk '
+      'crosses too', (tester) async {
     final container = await _pump(tester, limited.withDepth(null));
     final toggle = find.byType(CruxSwitch);
-    expect(tester.widget<CruxSwitch>(toggle).value, isTrue);
-    expect(tester.widget<CruxSwitch>(toggle).onChanged, isNull);
+    expect(tester.widget<CruxSwitch>(toggle).value, isFalse);
+    expect(tester.widget<CruxSwitch>(toggle).onChanged, isNotNull);
     await tester.tap(toggle);
     await tester.pump();
-    expect(container.read(coneViewProvider)?.stayInScope, isFalse);
+    expect(container.read(coneViewProvider)?.stayInScope, isTrue);
+    expect(container.read(coneViewProvider)?.isTransitive, isTrue);
+  });
+
+  testWidgets('the setting outlives the cone view: the next cone and the '
+      "tab's Cone of Influence trace use it", (tester) async {
+    final container = await _pump(tester, limited);
+    await tester.tap(find.byType(CruxSwitch));
+    await tester.pump();
+    container.read(coneViewProvider.notifier).exit();
+    expect(container.read(coneViewProvider), isNull);
+    expect(container.read(coneViewProvider.notifier).stayInScope, isTrue);
   });
 
   testWidgets('a cone that could not be drawn across modules shows it on '

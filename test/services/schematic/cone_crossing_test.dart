@@ -73,7 +73,7 @@ void main() {
   CrossingCone walk(
     HierarchyNode scope,
     SelectedElement root, {
-    required int depth,
+    required int? depth,
     ConeOfInfluenceMode mode = ConeOfInfluenceMode.fanin,
   }) => crossingConeMembership(
     _graphs(model, scope),
@@ -294,6 +294,33 @@ void main() {
       expect(leafCellsAt(1), <String>['g_leaf', 'g_out']);
       expect(leafCellsAt(2), <String>['g_and', 'g_leaf', 'g_out']);
       expect(leafCellsAt(3), <String>['g_and', 'g_in', 'g_leaf', 'g_out']);
+    });
+
+    test('no limit walks until nothing new is reached', () {
+      // The fan-in of g_out stops growing at depth 4 (port:x0 behind g_in
+      // is the last thing reached), so the walk with no limit is the
+      // depth-4 cone; the fan-out of mid.g_and stops at depth 3 (top's
+      // port:z). Both cross two module boundaries.
+      expect(
+        walk(_top, const SelectedElement.cell(cellId: 'g_out'), depth: null),
+        walk(_top, const SelectedElement.cell(cellId: 'g_out'), depth: 4),
+      );
+      final up = walk(
+        _mid,
+        const SelectedElement.cell(cellId: 'g_and'),
+        mode: ConeOfInfluenceMode.fanout,
+        depth: null,
+      );
+      expect(
+        up,
+        walk(
+          _mid,
+          const SelectedElement.cell(cellId: 'g_and'),
+          mode: ConeOfInfluenceMode.fanout,
+          depth: 3,
+        ),
+      );
+      expect(up.scopes.keys, <HierarchyNode>[_mid, _leaf, _top]);
     });
 
     test('depth 0 is the root alone', () {

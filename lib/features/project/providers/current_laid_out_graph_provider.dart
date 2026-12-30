@@ -142,7 +142,18 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
     // out exactly as before; the second is recorded on the extent, so the
     // bar shows Stay in this scope on rather than claim a crossing.
     if (!coneHere.stayInScope) {
-      final crossing = _crossingDrawing(model, node, graph, liberty, coneHere);
+      final graphs = coneScopeGraphsOf(model, node, graph, liberty);
+      final crossing = _drawCrossing(
+        crossingConeViewMembership(
+          graphs,
+          coneHere.root,
+          direction: coneHere.direction,
+          depth: coneDepth,
+        ),
+        graphs,
+        model,
+        liberty,
+      );
       drawing = crossing.drawing;
       crossingFellBack = crossing.fellBack;
     }
@@ -155,9 +166,25 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
       );
     }
   } else if (coneHere != null && transitive != null) {
-    // All levels walks one scope until the Pro resolver gains a crossing
-    // mode; the bar then shows Stay in this scope on and fixed.
-    members = await _transitiveMembers(transitive, graph, coneHere);
+    // All levels: the Pro resolver walks the whole cone, across module
+    // boundaries unless the user chose Stay in this scope, and the crossing
+    // cone is drawn as the depth-limited one is. A cone that never left the
+    // scope, or one that cannot be drawn across scopes, is the resolver's
+    // walk in one scope, laid out exactly as before.
+    if (!coneHere.stayInScope) {
+      final graphs = coneScopeGraphsOf(model, node, graph, liberty);
+      final crossing = _drawCrossing(
+        await _transitiveCrossing(transitive, graphs, coneHere),
+        graphs,
+        model,
+        liberty,
+      );
+      drawing = crossing.drawing;
+      crossingFellBack = crossing.fellBack;
+    }
+    if (drawing == null) {
+      members = await _transitiveMembers(transitive, graph, coneHere);
+    }
   }
   // Time the pass for the statistics strip. Layout is the
   // slowest non-elaboration step in the pipeline, and on a large scope
@@ -261,34 +288,35 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   }
 }
 
-/// The drawing of [request]'s cone, walked across module boundaries from
-/// [scope] (whose schematic is [graph]). The drawing is null when the cone
-/// never left the scope, or when it left but cannot be drawn across scopes
-/// ([coneDrawing]; then [fellBack] is true): the cone is then the walk in one
-/// scope.
-///
-/// Each other scope's schematic is built only when the walk enters it, so a
+/// The graphs a cone or a trace walks across module boundaries from [scope]
+/// of [model], whose schematic is [graph]: every other scope's schematic is
+/// built, with the same cell libraries, only when the walk enters it, so a
 /// scope held back for its size never has a neighbour laid out whole.
-({ConeDrawing? drawing, bool fellBack}) _crossingDrawing(
+ConeScopeGraphs coneScopeGraphsOf(
   NetlistModel model,
   HierarchyNode scope,
   SchematicGraph graph,
   LibertyCellSymbols liberty,
-  ConeViewRequest request,
 ) {
   final builder = SchematicGraphBuilder(liberty: liberty);
-  final graphs = ConeScopeGraphs(
+  return ConeScopeGraphs(
     model: model,
     scope: scope,
     scopeGraph: graph,
     build: (node) => builder.build(model, node),
   );
-  final cone = crossingConeViewMembership(
-    graphs,
-    request.root,
-    direction: request.direction,
-    depth: request.depth ?? 0,
-  );
+}
+
+/// The drawing of [cone], walked across module boundaries over [graphs].
+/// The drawing is null when the cone never left the scope, or when it left
+/// but cannot be drawn across scopes ([coneDrawing]; then [fellBack] is
+/// true): the cone is then the walk in one scope.
+({ConeDrawing? drawing, bool fellBack}) _drawCrossing(
+  CrossingCone cone,
+  ConeScopeGraphs graphs,
+  NetlistModel model,
+  LibertyCellSymbols liberty,
+) {
   if (!cone.crossesScopes) return (drawing: null, fellBack: false);
   final drawing = coneDrawing(
     cone,
@@ -301,6 +329,29 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
     },
   );
   return (drawing: drawing, fellBack: drawing == null);
+}
+
+/// The whole cone of [request] across module boundaries, walked by
+/// [resolver] over [graphs] fan-in, or fan-in and fan-out together.
+Future<CrossingCone> _transitiveCrossing(
+  TransitiveConeResolver resolver,
+  ConeScopeGraphs graphs,
+  ConeViewRequest request,
+) async {
+  final fanIn = await resolver.resolveCrossing(
+    graphs,
+    request.root,
+    ConeOfInfluenceMode.fanin,
+  );
+  if (request.direction == ConeViewDirection.fanIn) return fanIn;
+  return unionCrossingCones(
+    fanIn,
+    await resolver.resolveCrossing(
+      graphs,
+      request.root,
+      ConeOfInfluenceMode.fanout,
+    ),
+  );
 }
 
 /// The whole cone of [request] in [graph], walked by [resolver] fan-in, or

@@ -14,6 +14,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
+import 'package:netcrux/domain/interfaces/transitive_cone_resolver.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
@@ -23,16 +25,20 @@ import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
+import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
+import 'package:netcrux/services/schematic/cone_crossing.dart';
 import 'package:netcrux/services/schematic/cone_membership.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
+import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
 
 NetlistModel? _injected;
 
@@ -288,7 +294,7 @@ void main() {
     expect((await laidOut()).cone?.crossingFellBack, isFalse);
   });
 
-  test('All levels stays in the scope until the Pro walk crosses', () async {
+  test('All levels with no resolver bound shows the scope whole', () async {
     // No transitive resolver is bound in open core: the scope is shown
     // whole, as in 2.0, whatever Stay in this scope says.
     container
@@ -298,4 +304,106 @@ void main() {
     expect(service.coneCalls, 0);
     expect(result.cone, isNull);
   });
+
+  group('All levels with a resolver bound', () {
+    late _WalkResolver resolver;
+
+    setUp(() {
+      resolver = _WalkResolver();
+      container = ProviderContainer(
+        overrides: <Override>[
+          elkLayoutServiceProvider.overrideWithValue(service),
+          loadedNetlistProvider.overrideWith(_StubLoadedNetlist.new),
+          transitiveConeResolverProvider.overrideWithValue(resolver),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(hierarchyTreeProvider.notifier).setModel(model);
+    });
+
+    test(
+      'crosses module boundaries and is laid out as nested frames',
+      () async {
+        container
+            .read(coneViewProvider.notifier)
+            .show(request('g_out', depth: null));
+        final result = await laidOut();
+        expect(resolver.crossingCalls, 1);
+        expect(resolver.oneScopeCalls, 0);
+        expect(service.coneCalls, 1);
+        expect(result.cone?.request.isTransitive, isTrue);
+        expect(result.cone?.crossingFellBack, isFalse);
+        expect(result.cone?.frames.map((f) => f.id), <String>[
+          'u_mid',
+          'top.u_mid.u_leaf',
+        ]);
+        // The whole fan-in cone of g_out (cone_crossing_test, depth 4): x2 is
+        // not in it, since p feeds q, not y.
+        expect(
+          result.graph.boundaryPorts.map((b) => b.id).toSet(),
+          <String>{'port:x0', 'port:x1'},
+        );
+      },
+    );
+
+    test(
+      'Stay in this scope walks one scope with the resolver, as before',
+      () async {
+        container
+            .read(coneViewProvider.notifier)
+            .show(request('g_out', depth: null, stayInScope: true));
+        final result = await laidOut();
+        expect(resolver.crossingCalls, 0);
+        expect(resolver.oneScopeCalls, 1);
+        expect(service.coneCalls, 0);
+        expect(result.cone?.frames, isEmpty);
+        // u_mid stepped through as one cell reaches x2 too.
+        expect(service.lastOnly?.boundaryPortIds, <String>{
+          'port:x0',
+          'port:x1',
+          'port:x2',
+        });
+      },
+    );
+
+    test('a cone that never leaves its scope is the one-scope walk', () async {
+      container
+          .read(coneViewProvider.notifier)
+          .show(request('g_in', depth: null));
+      final result = await laidOut();
+      expect(resolver.crossingCalls, 1);
+      expect(resolver.oneScopeCalls, 1);
+      expect(service.coneCalls, 0);
+      expect(result.cone?.frames, isEmpty);
+      expect(service.lastOnly?.cellIds, <String>{'g_in'});
+    });
+  });
+}
+
+/// A resolver over the open core's own walks with no depth limit: the cone
+/// in one scope (`coneMembership`) and across module boundaries
+/// (`crossingConeMembership`), counting each.
+class _WalkResolver implements TransitiveConeResolver {
+  int oneScopeCalls = 0;
+  int crossingCalls = 0;
+
+  @override
+  Future<TraceOverlay> resolve(
+    SchematicGraph graph,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async {
+    oneScopeCalls++;
+    return coneMembership(graph, root, mode: mode, depth: 1 << 20);
+  }
+
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async {
+    crossingCalls++;
+    return crossingConeMembership(graphs, root, mode: mode, depth: null);
+  }
 }

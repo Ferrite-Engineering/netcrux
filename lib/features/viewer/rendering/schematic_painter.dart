@@ -1418,8 +1418,24 @@ class SchematicCanvasRenderObject extends RenderBox {
             : SchematicDetailMarks.pinDotRadius,
         dotPaint,
       );
+      // A trace that follows the signal across module boundaries rings the
+      // pin of a submodule instance it enters, wherever pins are drawn.
+      if (_overlay.leavesAt(port.id)) {
+        canvas.drawCircle(
+          Offset(cx, cy),
+          SchematicDetailMarks.leavingPinRingRadius,
+          _leavingMarkPaint(),
+        );
+      }
     }
   }
+
+  /// The stroke of the mark on a pin or module port where a trace leaves
+  /// the scope: the cone accent, so it reads as part of the trace.
+  Paint _leavingMarkPaint() => Paint()
+    ..color = NetcruxColors.coneAccent
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = SchematicDetailMarks.leavingPinRingWidth;
 
   /// Design-space length of the stub drawn out of a constant-tied or
   /// undriven pin; see [SchematicDetailMarks.tieStubLength].
@@ -2003,6 +2019,13 @@ class SchematicCanvasRenderObject extends RenderBox {
           ? basePaint
           : dimPaint;
       canvas.drawRect(rect, paint);
+      // A trace that climbs into the parent module through this port.
+      if (_overlay.leavesAt(port.id)) {
+        canvas.drawRect(
+          rect.inflate(SchematicDetailMarks.leavingPortOutset),
+          _leavingMarkPaint(),
+        );
+      }
       if (band == LodBand.detail && isHighlighted) {
         _paintBoundaryLabel(canvas, rect, port, band);
       }
