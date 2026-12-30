@@ -20,6 +20,7 @@ import 'package:netcrux/headless/net_design.dart';
 import 'package:netcrux/headless/netcrux_cli.dart';
 import 'package:path/path.dart' as p;
 
+import '../helpers/delete_temp_dir.dart';
 import 'support/fake_elaborator.dart';
 
 void main() {
@@ -300,7 +301,7 @@ void main() {
 
     test('a hit with no src prints no suffix', () async {
       final dir = Directory.systemTemp.createTempSync('netcrux_cli_');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(dir));
       final file = File(p.join(dir.path, 'nosrc.json'))
         ..writeAsStringSync(
           jsonEncode(<String, Object?>{
@@ -333,7 +334,7 @@ void main() {
     test('a source design prints the file relative to the current directory '
         'when under it, else absolute', () async {
       final dir = Directory.systemTemp.createTempSync('netcrux_cli_');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(dir));
       final outside = p.join(dir.path, 't.v');
       String netJson(String file) => jsonEncode(<String, Object?>{
         'modules': <String, Object?>{
@@ -402,7 +403,7 @@ void main() {
 
   test('a NetCrux project file is refused for what it is', () async {
     final dir = Directory.systemTemp.createTempSync('netcrux_cli_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTempDir(dir));
     final project = File(p.join(dir.path, 'd.netcrux-project'))
       ..writeAsStringSync('{}');
     final (code, out, _) = await run(<String>['info', project.path, '--json']);

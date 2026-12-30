@@ -39,6 +39,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/cxp_test_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 import '../../../helpers/workspace_app_harness.dart' show RowLayoutService;
 
@@ -187,11 +188,16 @@ Future<_Harness> _harness({
   await root.read(appSettingsProvider.future);
   await root.read(netcruxWorkspaceProvider.future);
   addTearDown(() async {
-    // Lets the debounced workspace save land before its folder goes.
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    // Writes any pending workspace save and waits for one in flight, so no
+    // handle in `workspace/` is open when the folder goes. Twice: the first
+    // flush can let a tab's own change schedule one more save.
+    final workspace = root.read(netcruxWorkspaceProvider.notifier);
+    await workspace.flushPendingSave();
+    await Future<void>.delayed(Duration.zero);
+    await workspace.flushPendingSave();
     tabs.dispose();
     root.dispose();
-    dir.deleteSync(recursive: true);
+    await deleteTempDir(dir);
   });
   return _Harness(root, tabs, dir, recording);
 }

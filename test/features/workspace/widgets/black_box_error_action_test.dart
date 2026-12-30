@@ -36,6 +36,7 @@ import 'package:netcrux/shared/widgets/workspace_managers_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/app_boot_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/run_backed_keeping_json.dart';
 
 /// The schematic error view's "Show missing modules as black boxes", in the
@@ -110,7 +111,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final dir = Directory.systemTemp.createTempSync('netcrux_black_box_ui_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTempDir(dir));
     final src = File('${dir.path}/top.v')
       ..writeAsStringSync('module top(); endmodule\n');
     final runner = _Runner();

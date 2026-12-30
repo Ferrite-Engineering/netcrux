@@ -19,6 +19,7 @@ import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
 import 'package:netcrux/services/yosys/yosys_runner_provider.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/run_backed_keeping_json.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 
@@ -106,7 +107,7 @@ void main() {
     File(top).writeAsStringSync(_design);
     File(lib).writeAsStringSync(_cells);
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   ProviderContainer containerWith(YosysRunner runner) => ProviderContainer(
     overrides: [

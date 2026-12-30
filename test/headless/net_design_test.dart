@@ -21,6 +21,7 @@ import 'package:netcrux/services/links/netcrux_link.dart';
 import 'package:netcrux/services/links/netcrux_link_placement.dart';
 import 'package:path/path.dart' as p;
 
+import '../helpers/delete_temp_dir.dart';
 import 'support/fake_elaborator.dart';
 
 void main() {
@@ -29,7 +30,7 @@ void main() {
   late Directory dir;
 
   setUp(() => dir = Directory.systemTemp.createTempSync('netcrux_design_'));
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   String write(String name, String text) {
     final file = File(p.join(dir.path, name))

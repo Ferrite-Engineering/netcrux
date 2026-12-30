@@ -15,6 +15,7 @@ import 'package:netcrux/services/file_open/incoming_document_service_provider.da
 import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// A document macOS opens — a Finder double-click, "Open With", a drop on
@@ -36,7 +37,7 @@ void main() {
           .resolveSymbolicLinksSync(),
     ),
   );
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
   String writeProject(String name, {List<String> commands = const []}) {

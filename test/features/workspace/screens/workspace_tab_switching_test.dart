@@ -24,6 +24,7 @@ import 'package:netcrux/services/yosys/prebuilt_netlist_loader_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/app_boot_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// A netlist JSON document with [cells] AND gates in its top module.
@@ -82,7 +83,7 @@ void main() {
           .resolveSymbolicLinksSync(),
     ),
   );
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
   Future<WorkspaceAppHarness> boot(

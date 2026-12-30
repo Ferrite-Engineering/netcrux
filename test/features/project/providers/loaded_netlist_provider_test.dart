@@ -22,6 +22,7 @@ import 'package:netcrux/services/yosys/sv_frontend_gap.dart';
 import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
 import 'package:netcrux/services/yosys/yosys_runner_provider.dart';
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/reader_note.dart';
 import '../../../helpers/run_backed_keeping_json.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
@@ -209,7 +210,7 @@ void main() {
     group('the write_json document Yosys leaves behind', () {
       Future<(_CountingRunner, Object?)> load(String json) async {
         final dir = Directory.systemTemp.createTempSync('netcrux_elab_doc_');
-        addTearDown(() => dir.deleteSync(recursive: true));
+        addTearDown(() => deleteTempDir(dir));
         final src = File('${dir.path}/top.v')
           ..writeAsStringSync('module top(); endmodule\n');
         final runner = _CountingRunner(json);
@@ -262,7 +263,7 @@ void main() {
       're-elaboration with unchanged inputs is served from the cache',
       () async {
         final dir = Directory.systemTemp.createTempSync('netcrux_elab_hit_');
-        addTearDown(() => dir.deleteSync(recursive: true));
+        addTearDown(() => deleteTempDir(dir));
         final src = File('${dir.path}/top.v')
           ..writeAsStringSync('module top(); endmodule\n');
         final runner = _CountingRunner(_fakeRawJson);
@@ -474,7 +475,7 @@ void main() {
 
     test('HDL sources are elaborated with the knobs they are given', () async {
       final dir = Directory.systemTemp.createTempSync('netcrux_design_once_');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(dir));
       final a = File('${dir.path}/a.v')
         ..writeAsStringSync('module a(); endmodule');
       final b = File('${dir.path}/b.v')
@@ -675,7 +676,7 @@ void main() {
     test('the run carries the lowering passes and a change of the flag '
         'misses the elaboration cache', () async {
       final dir = Directory.systemTemp.createTempSync('netcrux_elab_lower_');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(dir));
       final src = File('${dir.path}/top.v')
         ..writeAsStringSync('module top(); endmodule\n');
       final runner = _CountingRunner(_fakeRawJson);
@@ -727,7 +728,7 @@ void main() {
       bool blackBoxes = false,
     }) async {
       final dir = Directory.systemTemp.createTempSync('netcrux_sv_gap_');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTempDir(dir));
       final src = File('${dir.path}/rf.sv')
         ..writeAsStringSync('module rf import p::*; (); endmodule\n');
       final runner = _FrontendGapRunner(_fakeRawJson, slangStderr: slangStderr);

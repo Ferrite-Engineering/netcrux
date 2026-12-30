@@ -19,6 +19,7 @@ import 'package:netcrux/services/workspace/netcrux_workspace_codec.dart';
 import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// The workspace's launch paths open each file for what it is: a `.netcrux`
@@ -40,7 +41,7 @@ void main() {
           .resolveSymbolicLinksSync(),
     ),
   );
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
   String writeSession() {
