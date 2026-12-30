@@ -20,6 +20,8 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/hierarchy/hierarchy_walk.dart';
+import 'package:netcrux/services/notes/review_note_threads.dart';
+import 'package:netcrux/services/session/annotation_store_provider.dart';
 
 /// Left-pane hierarchy tree browser.
 ///
@@ -469,6 +471,11 @@ class _HierarchyTreeListState extends ConsumerState<_HierarchyTreeList> {
     // Each scope's cell area from the cell libraries, summed per module the
     // first time a row of it is built and kept for the design.
     final areas = ref.watch(moduleAreaRollupProvider);
+    // Open review threads per module (netcrux#112): a note is on an element
+    // of a module, so every instance of that module shows the count.
+    final openNotes = openReviewNotesByModule(
+      ref.watch(annotationSnapshotProvider).annotations,
+    );
     String? areaLabelOf(HierarchyVisibleRow row) {
       final area = areas?.areaOf(row.moduleName);
       if (area == null || !area.isKnown) return null;
@@ -544,6 +551,7 @@ class _HierarchyTreeListState extends ConsumerState<_HierarchyTreeList> {
               hasChildren: row.hasChildren,
               cellCount: row.cellCount,
               areaLabel: areaLabelOf(row),
+              openNotes: openNotes[row.moduleName] ?? 0,
               instanceName: row.instanceName,
               moduleName: row.moduleName,
               flashSignal: flashSignal,

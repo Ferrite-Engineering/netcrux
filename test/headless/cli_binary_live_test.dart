@@ -29,7 +29,7 @@ void main() {
   final binary = Platform.environment['CRUX_MCP_SERVER_BIN'];
   if (binary == null || binary.isEmpty) return;
 
-  test('the built binary serves the four tools over stdio', () async {
+  test('the built binary serves its tools over stdio', () async {
     final client = await McpScriptedClient.start(binary, <String>[
       'mcp',
       '--root',
@@ -56,6 +56,8 @@ void main() {
       'search',
       'connections',
       'render',
+      'notes',
+      'add_note',
     ]);
 
     final call = await client.request('tools/call', <String, Object?>{

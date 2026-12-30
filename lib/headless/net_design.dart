@@ -550,10 +550,25 @@ Future<NetDesignInput> _fromSources(
 
 /// [input]'s fingerprint, [kNetDesignFingerprintScheme]; null when a file
 /// cannot be read.
-McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) {
-  final top = input.top;
+McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) =>
+    netDesignFingerprintOf(
+      files: input.files,
+      top: input.top,
+      defines: input.project?.defines ?? const <String, String>{},
+    );
+
+/// The [kNetDesignFingerprintScheme] fingerprint of the design read from
+/// [files] (the netlist, or the sources after every filelist is expanded),
+/// with [top] asked for (null or empty for none) and [defines]; null when a
+/// file cannot be read. The app computes a note's fingerprint here too, so a
+/// note written in the app and one written by `add-note` compare.
+McpDesignFingerprint? netDesignFingerprintOf({
+  required List<String> files,
+  required String? top,
+  required Map<String, String> defines,
+}) {
   final text = StringBuffer();
-  for (final file in input.files) {
+  for (final file in files) {
     final List<int> bytes;
     try {
       bytes = File(file).readAsBytesSync();
@@ -567,7 +582,6 @@ McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) {
       ..write('\n');
   }
   text.write('top=${top ?? ''}\n');
-  final defines = input.project?.defines ?? const <String, String>{};
   for (final name in defines.keys.toList()..sort()) {
     text.write('define $name=${defines[name]}\n');
   }

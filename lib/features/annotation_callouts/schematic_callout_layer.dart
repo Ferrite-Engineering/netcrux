@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation.dart';
 import 'package:netcrux/features/annotation_callouts/annotation_callouts_toggle.dart';
 import 'package:netcrux/features/annotation_callouts/callout_projection.dart';
+import 'package:netcrux/features/annotations/providers/annotation_reveal_request.dart';
 import 'package:netcrux/features/annotations/providers/annotation_statuses_provider.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/annotations/services/annotation_actions.dart';
 import 'package:netcrux/features/annotations/services/annotation_openers.dart';
 import 'package:netcrux/features/annotations/services/annotation_row_text.dart';
@@ -90,6 +92,14 @@ class _SchematicCalloutLayerState extends ConsumerState<SchematicCalloutLayer> {
     ref.read(showAnnotationForTargetOpenerProvider)(context, ref, note.anchor);
   }
 
+  /// Reply: opens the Annotations panel at this note with its thread open
+  /// and the reply field focused.
+  void _replyInPanel(Annotation note) {
+    _openInPanel(note);
+    ref.read(annotationRevealRequestProvider.notifier).request(note.id);
+    ref.read(reviewReplyFocusRequestProvider.notifier).request(note.id);
+  }
+
   void _editInInspector(Annotation note) {
     openAnnotationInInspector(
       ProviderScope.containerOf(context, listen: false),
@@ -113,6 +123,9 @@ class _SchematicCalloutLayerState extends ConsumerState<SchematicCalloutLayer> {
     final statuses = ref.watch(annotationStatusesProvider);
     if (notes.isEmpty || statuses.isEmpty) return const SizedBox.shrink();
     final me = ref.watch(schematicCollabSessionProvider).value?.myParticipantId;
+    final readOnlyFiles = ref.watch(
+      reviewNotesSyncProvider.select((s) => s.readOnlyIds),
+    );
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -278,7 +291,20 @@ class _SchematicCalloutLayerState extends ConsumerState<SchematicCalloutLayer> {
                 onToggleFold: readOnly || detail == CruxCalloutDetail.dot
                     ? null
                     : () => _setFolded(note, folded: !collapsed),
-                child: draggable,
+                child: collapsed
+                    ? draggable
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          draggable,
+                          _CalloutThreadActions(
+                            note: note,
+                            readOnly: readOnlyFiles.contains(note.id),
+                            onReply: () => _replyInPanel(note),
+                          ),
+                        ],
+                      ),
               ),
             ),
           );
@@ -297,6 +323,65 @@ class _SchematicCalloutLayerState extends ConsumerState<SchematicCalloutLayer> {
           ],
         );
       },
+    );
+  }
+}
+
+/// A callout's thread controls, under its balloon (netcrux#112): Resolve or
+/// Reopen, and Reply, which opens the note's thread in the Annotations
+/// panel. Nothing changes a note whose file in the notes folder does not
+/// read.
+class _CalloutThreadActions extends ConsumerWidget {
+  const _CalloutThreadActions({
+    required this.note,
+    required this.readOnly,
+    required this.onReply,
+  });
+
+  final Annotation note;
+  final bool readOnly;
+  final VoidCallback onReply;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10N.of(context);
+    // Pointer only: the callout stays one keyboard stop with one spoken
+    // name, and Enter on it opens the note in the Annotations tab, whose
+    // row menu has Reply and Resolve.
+    return ExcludeFocus(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          IconButton(
+            key: ValueKey<String>('calloutResolve-${note.id}'),
+            iconSize: 16,
+            visualDensity: VisualDensity.compact,
+            tooltip: note.threadResolved
+                ? l10n.annotationThreadReopen
+                : l10n.annotationThreadResolve,
+            icon: Icon(
+              note.threadResolved
+                  ? Icons.task_alt
+                  : Icons.radio_button_unchecked,
+            ),
+            onPressed: readOnly
+                ? null
+                : () => setReviewNoteResolved(
+                    ProviderScope.containerOf(context, listen: false),
+                    note.id,
+                    resolved: !note.threadResolved,
+                  ),
+          ),
+          IconButton(
+            key: ValueKey<String>('calloutReply-${note.id}'),
+            iconSize: 16,
+            visualDensity: VisualDensity.compact,
+            tooltip: l10n.annotationCalloutReplyTooltip,
+            icon: const Icon(Icons.reply_outlined),
+            onPressed: readOnly ? null : onReply,
+          ),
+        ],
+      ),
     );
   }
 }

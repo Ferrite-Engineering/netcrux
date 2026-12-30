@@ -10,9 +10,11 @@ import 'package:netcrux/domain/models/annotation.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/features/annotations/providers/annotation_reveal_request.dart';
 import 'package:netcrux/features/annotations/providers/annotation_statuses_provider.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/annotations/services/annotation_actions.dart';
 import 'package:netcrux/features/annotations/services/annotation_row_text.dart';
 import 'package:netcrux/features/annotations/services/annotation_target_reveal.dart';
+import 'package:netcrux/features/annotations/widgets/review_note_thread.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/collaboration/schematic_collaboration_service_provider.dart';
 import 'package:netcrux/services/session/annotation_store_provider.dart';
@@ -37,16 +39,35 @@ import 'package:netcrux/shared/widgets/revealing_list_view.dart';
 /// the schematic, or *Show Annotation*) scrolls the list to that
 /// annotation and flashes its row, through the open-core
 /// [RevealingListView].
-class AnnotationsPanel extends ConsumerWidget {
+class AnnotationsPanel extends ConsumerStatefulWidget {
   /// Creates the panel.
   const AnnotationsPanel({super.key});
 
+  /// Key of the menu that moves the notes between the session and a folder.
+  static const Key storageMenuKey = ValueKey<String>('annotationsStorageMenu');
+
+  /// Key of the Hide Resolved toggle.
+  static const Key hideResolvedKey = ValueKey<String>(
+    'annotationsHideResolved',
+  );
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AnnotationsPanel> createState() => _AnnotationsPanelState();
+}
+
+class _AnnotationsPanelState extends ConsumerState<AnnotationsPanel> {
+  bool _hideResolved = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = L10N.of(context);
     final theme = Theme.of(context);
     final snapshot = ref.watch(annotationSnapshotProvider);
-    final annotations = snapshot.annotations;
+    final sync = ref.watch(reviewNotesSyncProvider);
+    final annotations = <Annotation>[
+      for (final n in snapshot.annotations)
+        if (!_hideResolved || n.isOpenThread) n,
+    ];
     final statuses = ref.watch(annotationStatusesProvider);
     final rows = annotationPanelRows(annotations, statuses: statuses);
     final revealId = ref.watch(annotationRevealRequestProvider);
@@ -71,15 +92,64 @@ class AnnotationsPanel extends ConsumerWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Flexible(
+              Expanded(
                 child: Text(
                   l10n.annotationsPanelTitle,
                   style: theme.textTheme.titleSmall,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              Tooltip(
+                message: l10n.annotationsPanelHideResolved,
+                child: IconButton(
+                  key: AnnotationsPanel.hideResolvedKey,
+                  iconSize: 18,
+                  visualDensity: VisualDensity.compact,
+                  isSelected: _hideResolved,
+                  icon: const Icon(Icons.task_alt_outlined),
+                  selectedIcon: const Icon(Icons.task_alt),
+                  onPressed: () =>
+                      setState(() => _hideResolved = !_hideResolved),
+                ),
+              ),
+              if (sync.folder != null)
+                CruxOverflowMenu(
+                  key: AnnotationsPanel.storageMenuKey,
+                  tooltip: l10n.annotationsPanelStorageTooltip,
+                  entries: <CruxMenuEntry>[
+                    if (sync.active)
+                      CruxMenuItem(
+                        key: const ValueKey<String>('annotationsKeepInSession'),
+                        label: l10n.annotationsPanelKeepInSession,
+                        onSelected: () => _keepInSession(l10n),
+                      )
+                    else
+                      CruxMenuItem(
+                        key: const ValueKey<String>('annotationsKeepInFolder'),
+                        label: l10n.annotationsPanelKeepInFolder,
+                        onSelected: _keepInFolder,
+                      ),
+                  ],
+                ),
             ],
           ),
+          if (sync.active && sync.folder != null)
+            Text(
+              l10n.annotationsPanelKeptIn(reviewNotesFolderName(sync.folder!)),
+              key: const ValueKey<String>('annotationsKeptIn'),
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          if (sync.folderRemoved)
+            _Notice(text: l10n.annotationsPanelFolderRemoved),
+          for (final problem in sync.problems)
+            _Notice(
+              key: ValueKey<String>('annotationsUnreadable-${problem.noteId}'),
+              text: l10n.annotationsPanelUnreadableNote(problem.describe()),
+              error: true,
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: annotations.isEmpty
@@ -129,11 +199,47 @@ class AnnotationsPanel extends ConsumerWidget {
                         flashing: flashing,
                         drifted:
                             statuses[note.id] == CruxAnnotationStatus.drifted,
+                        fileUnreadable: sync.readOnlyIds.contains(note.id),
                       );
                     },
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _keepInFolder() {
+    ref.read(reviewNotesSyncProvider.notifier).moveToFolder();
+  }
+
+  void _keepInSession(L10N l10n) {
+    if (!ref.read(reviewNotesSyncProvider.notifier).moveToSession()) {
+      showCruxInfoSnack(context, l10n.annotationsPanelKeepInSessionBlocked);
+    }
+  }
+}
+
+/// A line of notice at the top of the panel, in words (and, for a file that
+/// does not read, the theme's error colour as well).
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text, this.error = false, super.key});
+
+  final String text;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: error
+              ? theme.colorScheme.error
+              : theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -326,8 +432,13 @@ class _AnnotationTile extends ConsumerWidget {
     required this.annotation,
     required this.flashing,
     this.drifted = false,
+    this.fileUnreadable = false,
   });
   final Annotation annotation;
+
+  /// True when the note's file in the notes folder does not read: its thread
+  /// is shown but cannot be replied to or resolved.
+  final bool fileUnreadable;
 
   /// True while the row answers a reveal request: a brief tint.
   final bool flashing;
@@ -351,9 +462,16 @@ class _AnnotationTile extends ConsumerWidget {
     final heading = annotationRowHeading(annotation);
     final details = annotationRowDetails(annotation);
     final kind = annotationTargetKindLabel(l10n, annotation.targetKind);
+    final designNow = ref.watch(reviewNoteDesignFingerprintProvider).value;
+    final otherDesign =
+        annotation.designFingerprint != null &&
+        designNow != null &&
+        annotation.designFingerprint != designNow;
     final label = <String>[
       l10n.annotationsPanelRowSemantics(heading, kind, annotation.targetId),
       if (drifted) l10n.annotationStatusDriftedSpoken,
+      if (annotation.threadResolved) l10n.annotationThreadResolved,
+      if (otherDesign) l10n.annotationsPanelOtherDesign,
       if (author != null) l10n.annotationsPanelRowAuthor(author),
       if (details.isNotEmpty) annotationSpokenText(details),
     ].join('. ');
@@ -429,6 +547,24 @@ class _AnnotationTile extends ConsumerWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (annotation.threadResolved)
+                        Text(
+                          l10n.annotationThreadResolved,
+                          key: ValueKey<String>(
+                            'annotationResolved-${annotation.id}',
+                          ),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      if (otherDesign)
+                        Text(
+                          l10n.annotationsPanelOtherDesign,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       if (details.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 4),
                         MarkdownBody(
@@ -455,6 +591,26 @@ class _AnnotationTile extends ConsumerWidget {
           label: l10n.annotationContextMenuEdit,
           onSelected: () => _edit(context, l10n),
         ),
+      if (!fileUnreadable) ...<CruxMenuEntry>[
+        CruxMenuItem(
+          key: const ValueKey<String>('annotationMenuReply'),
+          label: l10n.annotationThreadReplyHint,
+          onSelected: () => ref
+              .read(reviewReplyFocusRequestProvider.notifier)
+              .request(annotation.id),
+        ),
+        CruxMenuItem(
+          key: const ValueKey<String>('annotationMenuResolve'),
+          label: annotation.threadResolved
+              ? l10n.annotationThreadReopen
+              : l10n.annotationThreadResolve,
+          onSelected: () => setReviewNoteResolved(
+            ProviderScope.containerOf(context, listen: false),
+            annotation.id,
+            resolved: !annotation.threadResolved,
+          ),
+        ),
+      ],
       CruxMenuItem(
         key: const ValueKey<String>('annotationMenuDelete'),
         label: l10n.annotationContextMenuDelete,
@@ -468,13 +624,23 @@ class _AnnotationTile extends ConsumerWidget {
       color: theme.colorScheme.primary.withValues(alpha: flashing ? 0.30 : 0),
       child: CruxContextMenuRegion(
         entries: entries,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Expanded(child: row),
-            CruxOverflowMenu(
-              entries: entries,
-              tooltip: l10n.annotationRowActionsTooltip,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(child: row),
+                CruxOverflowMenu(
+                  entries: entries,
+                  tooltip: l10n.annotationRowActionsTooltip,
+                ),
+              ],
+            ),
+            ReviewNoteThread(
+              key: ValueKey<String>('reviewThread-${annotation.id}'),
+              note: annotation,
+              readOnly: fileUnreadable,
             ),
           ],
         ),

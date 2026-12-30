@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/annotation.dart';
+import 'package:netcrux/domain/models/annotation_reply.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 
 void main() {
@@ -311,6 +312,62 @@ void main() {
         }),
         isNull,
       );
+    });
+  });
+
+  group('threads in the session (netcrux#112)', () {
+    const open = Annotation(
+      id: 'an-1-0',
+      targetKind: AnnotationTargetKind.cell,
+      targetId: 'u_alu',
+      body: 'Check',
+      createdAtMillis: 1,
+      updatedAtMillis: 1,
+    );
+
+    test('a note without replies writes none of the new keys', () {
+      final json = open.toJson();
+      expect(json.containsKey('replies'), isFalse);
+      expect(json.containsKey('resolved'), isFalse);
+      expect(json.containsKey('designFingerprint'), isFalse);
+      expect(open.isOpenThread, isTrue);
+    });
+
+    test('replies, resolved and the fingerprint round-trip', () {
+      final note = open.copyWith(
+        replies: const <AnnotationReply>[
+          AnnotationReply(createdAtMillis: 5, text: 'Done', author: 'Ben'),
+          AnnotationReply(createdAtMillis: 6, text: 'Unsigned'),
+        ],
+        threadResolved: true,
+        designFingerprint: 'abc',
+      );
+      final json = note.toJson();
+      expect(json['replies'], <Object?>[
+        <String, Object?>{
+          'author': 'Ben',
+          'createdAtMillis': 5,
+          'text': 'Done',
+        },
+        <String, Object?>{'createdAtMillis': 6, 'text': 'Unsigned'},
+      ]);
+      expect(json['resolved'], isTrue);
+      final back = Annotation.fromJson(json)!;
+      expect(back, note);
+      expect(back.isOpenThread, isFalse);
+      expect(back, isNot(open));
+    });
+
+    test('a malformed reply is dropped, the note kept', () {
+      final back = Annotation.fromJson(<String, Object?>{
+        ...open.toJson(),
+        'replies': <Object?>[
+          <String, Object?>{'createdAtMillis': 1, 'text': ''},
+          'junk',
+          <String, Object?>{'createdAtMillis': 2, 'text': 'kept'},
+        ],
+      })!;
+      expect(back.replies.map((r) => r.text), <String>['kept']);
     });
   });
 }

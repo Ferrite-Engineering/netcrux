@@ -3,6 +3,7 @@
 
 import 'package:crux_annotations/crux_annotations_core.dart';
 import 'package:meta/meta.dart';
+import 'package:netcrux/domain/models/annotation_reply.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/domain/models/structural_witness.dart';
 
@@ -32,6 +33,9 @@ class Annotation {
     this.hidden = false,
     this.placement = const CruxCalloutPlacement(),
     this.witness,
+    this.replies = const <AnnotationReply>[],
+    this.threadResolved = false,
+    this.designFingerprint,
   });
 
   /// Reads an annotation back from its JSON shape produced by
@@ -80,8 +84,21 @@ class Annotation {
       hidden: json['hidden'] == true,
       placement: CruxCalloutPlacement.fromJson(json),
       witness: StructuralWitness.fromJson(json[kCruxAnnotationWitnessKey]),
+      replies: _repliesFromJson(json['replies']),
+      threadResolved: json['resolved'] == true,
+      designFingerprint: _fingerprintFromJson(json['designFingerprint']),
     );
   }
+
+  static List<AnnotationReply> _repliesFromJson(Object? raw) {
+    if (raw is! List) return const <AnnotationReply>[];
+    return List<AnnotationReply>.unmodifiable(<AnnotationReply>[
+      for (final r in raw) ?AnnotationReply.fromJson(r),
+    ]);
+  }
+
+  static String? _fingerprintFromJson(Object? raw) =>
+      raw is String && raw.isNotEmpty ? raw : null;
 
   /// Reads one entry of the `bookmarks` array that older session files
   /// carry, as the annotation it now is: the entry's `name` becomes the
@@ -201,6 +218,21 @@ class Annotation {
   /// is now to mark the note drifted.
   final StructuralWitness? witness;
 
+  /// The thread's replies, oldest first. Appended, never edited.
+  final List<AnnotationReply> replies;
+
+  /// Whether the thread is resolved. A note is an open thread until it is,
+  /// replies or not. Not to be confused with the suite's
+  /// `CruxAnnotationStatus.resolved`, which says the note is anchored.
+  final bool threadResolved;
+
+  /// The `design.fingerprint` value (scheme `netcrux-design-sha256/1`) of
+  /// the design the note was written against, or `null` when unknown.
+  final String? designFingerprint;
+
+  /// Whether the thread is open: not resolved.
+  bool get isOpenThread => !threadResolved;
+
   /// The note's anchor in the suite's annotation contract: its element kind
   /// and id, which name no single element for a scope.
   AnnotationTarget get anchor =>
@@ -229,6 +261,9 @@ class Annotation {
     CruxCalloutPlacement? placement,
     StructuralWitness? witness,
     bool clearWitness = false,
+    List<AnnotationReply>? replies,
+    bool? threadResolved,
+    String? designFingerprint,
   }) {
     return Annotation(
       id: id ?? this.id,
@@ -247,6 +282,11 @@ class Annotation {
       hidden: hidden ?? this.hidden,
       placement: placement ?? this.placement,
       witness: clearWitness ? null : (witness ?? this.witness),
+      replies: replies == null
+          ? this.replies
+          : List<AnnotationReply>.unmodifiable(replies),
+      threadResolved: threadResolved ?? this.threadResolved,
+      designFingerprint: designFingerprint ?? this.designFingerprint,
     );
   }
 
@@ -257,6 +297,12 @@ class Annotation {
     placement.writeInto(json);
     final w = witness;
     if (w != null) json[kCruxAnnotationWitnessKey] = w.toJson();
+    if (replies.isNotEmpty) {
+      json['replies'] = <Object?>[for (final r in replies) r.toJson()];
+    }
+    if (threadResolved) json['resolved'] = true;
+    final fingerprint = designFingerprint;
+    if (fingerprint != null) json['designFingerprint'] = fingerprint;
     return json;
   }
 
@@ -296,7 +342,19 @@ class Annotation {
         other.sessionLayerLabel == sessionLayerLabel &&
         other.hidden == hidden &&
         other.placement == placement &&
-        other.witness == witness;
+        other.witness == witness &&
+        _sameReplies(other.replies, replies) &&
+        other.threadResolved == threadResolved &&
+        other.designFingerprint == designFingerprint;
+  }
+
+  static bool _sameReplies(List<AnnotationReply> a, List<AnnotationReply> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   @override
@@ -317,6 +375,9 @@ class Annotation {
     hidden,
     placement,
     witness,
+    Object.hashAll(replies),
+    threadResolved,
+    designFingerprint,
   );
 
   /// The line the Annotations panel shows for this annotation: the

@@ -15,6 +15,8 @@ const List<String> kNetcruxMcpToolNames = <String>[
   'render',
   'cone',
   'trace_x',
+  'notes',
+  'add_note',
 ];
 
 /// One entry of the NetCrux event catalog: an event name and the closed

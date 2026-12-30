@@ -12,6 +12,7 @@ import 'package:netcrux/core/providers/workspace_banner_widgets_provider.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/features/annotation_callouts/schematic_callout_layer.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/collaboration/collab_annotation_sync.dart';
 import 'package:netcrux/features/collaboration/collab_presence_overlay_provider.dart';
 import 'package:netcrux/features/collaboration/collab_presence_publisher.dart';
@@ -164,6 +165,9 @@ class ProjectTabContent extends ConsumerWidget {
         );
       })
       ..watch(sourceFileWatcherProvider)
+      // The notes folder beside the design is read, written and watched for
+      // as long as the tab is open, panel or no panel (netcrux#112).
+      ..listen<ReviewNotesSyncState>(reviewNotesSyncProvider, (_, _) {})
       // A selection made in a scope held back for its size opens its cone.
       ..watch(heldBackSelectionConeProvider)
       ..listen<int?>(sourceReloadEventsProvider, (previous, next) {

@@ -42,6 +42,7 @@ class HierarchyTreeRow extends StatefulWidget {
     this.isTabStop = true,
     this.onFocusChange,
     this.areaLabel,
+    this.openNotes = 0,
     super.key,
   });
 
@@ -112,6 +113,10 @@ class HierarchyTreeRow extends StatefulWidget {
   /// read with it. `null` when the design has no cell libraries or nothing
   /// under the scope has an area.
   final String? areaLabel;
+
+  /// Open review threads on elements of this scope's module, shown as a
+  /// count after the cell count and read with it; nothing when 0.
+  final int openNotes;
 
   @override
   State<HierarchyTreeRow> createState() => _HierarchyTreeRowState();
@@ -198,6 +203,9 @@ class _HierarchyTreeRowState extends State<HierarchyTreeRow>
     final label = _composeLabel(l10n);
     final cellCount = l10n.hierarchyCellCountLabel(widget.cellCount);
     final area = widget.areaLabel;
+    final notes = widget.openNotes > 0
+        ? l10n.hierarchyOpenNotesLabel(widget.openNotes)
+        : null;
 
     final row = SizedBox(
       height: HierarchyTreeRow.rowHeight,
@@ -234,6 +242,16 @@ class _HierarchyTreeRowState extends State<HierarchyTreeRow>
               style: theme.textTheme.labelSmall?.copyWith(color: mutedColor),
             ),
           ],
+          if (notes != null) ...<Widget>[
+            const SizedBox(width: 8),
+            Icon(Icons.sticky_note_2_outlined, size: 12, color: mutedColor),
+            const SizedBox(width: 2),
+            Text(
+              '${widget.openNotes}',
+              key: const ValueKey<String>('hierarchyOpenNotes'),
+              style: theme.textTheme.labelSmall?.copyWith(color: mutedColor),
+            ),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -252,9 +270,7 @@ class _HierarchyTreeRowState extends State<HierarchyTreeRow>
         button: true,
         selected: widget.isSelected,
         expanded: widget.hasChildren ? widget.isExpanded : null,
-        label: area == null
-            ? '$label\n$cellCount'
-            : '$label\n$cellCount\n$area',
+        label: <String>[label, cellCount, ?area, ?notes].join('\n'),
         onTap: widget.onTap,
         child: Focus(
           focusNode: _focusNode,

@@ -17,7 +17,8 @@ inside `--root` (the working directory when omitted), and so must every file a
 `.crux-project` manifest or a `.f` filelist names; a path outside it, a
 symbolic link that leads outside it, or a network path is refused and never
 opened. The server writes nothing into the tree except the SVG file a
-`render` call names, which must be inside `--root` too, and it opens no
+`render` call names and what `add_note` writes (one note file in the design's
+notes folder), each of which must be inside `--root` too, and it opens no
 listening socket.
 
 Its only network traffic is a usage count: for each tool call, the tool's
@@ -35,13 +36,17 @@ netcrux info rtl/top.sv rtl/alu.sv --json
 netcrux search build/top.json fifo --kind cell --json
 netcrux connections design.crux-project top.u_core.alu_y --json
 netcrux render build/top.json --cone top.u_core.alu_y --svg alu_y.svg --json
+netcrux notes design.crux-project --open --json
+netcrux add-note design.crux-project --target top.u_core.u_fifo --text "Check the full flag" --author agent --json
 ```
 
 A tool's text is byte for byte what the command writes, so a script and an
 agent read the same document.
 
-NetCrux Pro's binary, `netcrux_pro`, serves the same four tools and two
-more, `cone` and `trace_x`:
+NetCrux Pro's binary, `netcrux_pro`, serves `info`, `search`, `connections`
+and `render` and two more, `cone` and `trace_x`; it runs `notes` and
+`add-note` as commands but does not list them over MCP (use `netcrux mcp`
+for those):
 
 ```
 netcrux_pro mcp --root <project directory> [--license-file <path>]
@@ -52,8 +57,8 @@ netcrux_pro trace-x build/top.json top.u_core.result --json
 The two need a Pro license, read on every call from `--license-file`, then
 the `NETCRUX_LICENSE_FILE` environment variable, then the `license` of the
 organization's `.crux-policy.json`, and checked offline. Below Pro each
-answers `licence_error` and runs nothing; the four free tools answer at
-every tier.
+answers `licence_error` and runs nothing; the free tools answer at every
+tier.
 
 ## The design
 
@@ -131,6 +136,21 @@ default, draws its first sinks and the rest as summary boxes, each a
 `<g class="fanout-summary">` with `data-net` and `data-count`; `0` leaves it
 unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`. It
 writes no PNG: convert the SVG if you need one.
+### Review notes
+
+| Tool | Returns | Limits |
+|---|---|---|
+| `notes` | The review notes kept beside the design (`folder`, `exists`): each note's id, `target` (`kind`, `id`, `module`, `bit` for a net), hierarchical `name`, title, text, author, times, `replies`, `resolved`, and `status`: `anchored`, `drifted` (its element changed), `missing` (its element is gone; the note is kept) or `scope`; `same_design` compares the design it was written against. `open: true` lists only open threads | 500 notes |
+| `add_note` | Writes a note on a cell or net (`target`, named as `connections` takes it; a net of more than one bit with its bit, `top.u.data[3]`) or a reply to a note (`reply_to`, its id), with `text` in Markdown, into the design's notes folder, and returns the note and the file `written` | One file |
+
+`add_note` is the one tool that writes. It writes only
+`<design file>.netcrux-notes/<id>.json`, and only a person reads it, in the
+NetCrux app's Annotations tab: use it to leave a finding or a question on an
+element for someone to check, never as a verdict. Sign it with `author`
+(your name as an agent); without it the note is unsigned. A `text` that
+starts with `-` is refused, as any text argument that could read as a flag
+is; start it with another character. A reply to a note whose file has git
+conflict markers is refused (`note.unreadable`) and nothing is written.
 
 NetCrux Pro adds two, which read the same design and the same names:
 

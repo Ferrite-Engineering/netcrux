@@ -135,6 +135,12 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
     );
   }
 
+  /// Sets the name new review notes and replies are signed with; empty
+  /// leaves them unsigned.
+  Future<void> setNoteAuthorName(String name) async {
+    await _update((current) => current.copyWith(noteAuthorName: name.trim()));
+  }
+
   /// Enables or disables the automatic update check (launch, periodic, and
   /// on-resume). `autoUpdateCheckEnabledProvider` reads the flag; the manual
   /// "Check for Updates" action ignores it and always runs.

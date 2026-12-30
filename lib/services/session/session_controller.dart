@@ -9,12 +9,14 @@ import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:netcrux/domain/interfaces/annotation_store.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/domain/models/session/netcrux_session.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
@@ -165,7 +167,12 @@ class SessionController {
     final project = container.read(currentProjectProvider);
     // Annotations live in the active store. With none, the field stays
     // empty and is omitted from the emitted JSON.
-    final marks = container.read(annotationStoreProvider).snapshot();
+    // A design that keeps its notes in a folder beside it saves none here:
+    // two copies would drift (netcrux#112).
+    final inFolder = container.read(reviewNotesSyncProvider).active;
+    final marks = inFolder
+        ? AnnotationSnapshot.empty
+        : container.read(annotationStoreProvider).snapshot();
     return NetcruxSession(
       version: NetcruxSession.currentVersion,
       sourceFilePaths: project.sourceFiles,
@@ -209,9 +216,12 @@ class SessionController {
             topModule: session.topModule,
           ),
         );
-    // Annotations name elements by path and need no model.
-    final store = container.read(annotationStoreProvider)..clear();
-    session.annotations.forEach(store.addAnnotation);
+    // Annotations name elements by path and need no model. When the design
+    // keeps its notes in a folder, the folder's win and the session's others
+    // are written into it (netcrux#112).
+    container
+        .read(reviewNotesSyncProvider.notifier)
+        .loadSessionNotes(session.annotations);
 
     final camera = ViewportTransform(
       zoom: SchematicViewportLimits.clampZoom(session.zoom),

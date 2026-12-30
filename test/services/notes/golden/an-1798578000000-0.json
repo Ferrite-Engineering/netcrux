@@ -1,0 +1,47 @@
+{
+  "author": "Ada",
+  "callout": {
+    "collapsed": true,
+    "labelDx": 12.5
+  },
+  "created": "2026-12-29T21:00:00.000Z",
+  "fingerprint": {
+    "scheme": "netcrux-design-sha256/1",
+    "value": "4f1c2e"
+  },
+  "format": "netcrux-note/1",
+  "hidden": true,
+  "id": "an-1798578000000-0",
+  "replies": [
+    {
+      "author": "Ben",
+      "text": "Checked: the carry is **unused**.",
+      "time": "2026-12-30T09:15:30.250Z"
+    },
+    {
+      "text": "Unsigned reply.",
+      "time": "2026-12-30T09:15:30.250Z"
+    }
+  ],
+  "resolved": true,
+  "session": {
+    "authorId": "p-2",
+    "color": 4282664004,
+    "layer": "layer-1",
+    "layerLabel": "Review, 29 December 2026"
+  },
+  "target": {
+    "bit": 7,
+    "id": "e_7_0",
+    "kind": "net",
+    "module": "top"
+  },
+  "text": "Is the carry used?\n\n- one\n- two",
+  "title": "Carry out",
+  "updated": "2026-12-29T21:05:00.000Z",
+  "witness": {
+    "facts": {
+      "driver": "cell:u_inc.y:inc"
+    }
+  }
+}

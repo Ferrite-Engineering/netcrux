@@ -3158,5 +3158,26 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsNoteAuthorNameLabel": "笔记署名",
+  "settingsNoteAuthorNameHelp": "新笔记和回复将以此名称署名。留空则不署名。",
+  "hierarchyOpenNotesLabel": "{count} 条未解决的笔记",
+  "annotationsPanelStorageTooltip": "笔记保存位置",
+  "annotationsPanelKeepInFolder": "将笔记保存在文件夹中",
+  "annotationsPanelKeepInSession": "将笔记保存在会话中",
+  "annotationsPanelKeptIn": "保存在 {folder}",
+  "annotationsPanelFolderRemoved": "笔记文件夹已被删除。笔记保留在此处，并保存在会话中。",
+  "annotationsPanelUnreadableNote": "{problem}。在修复该文件之前，无法回复或解决此笔记。",
+  "annotationsPanelKeepInSessionBlocked": "有笔记文件无法读取。请先修复它，再将笔记移入会话。",
+  "annotationsPanelHideResolved": "隐藏已解决",
+  "annotationsPanelOtherDesign": "针对另一版本的设计所写",
+  "annotationThreadResolve": "解决",
+  "annotationThreadReopen": "重新打开",
+  "annotationThreadResolved": "已解决",
+  "annotationThreadReplies": "{count, plural, =0{无回复} =1{1 条回复} other{{count} 条回复}}",
+  "annotationThreadReplyHint": "回复",
+  "annotationThreadReplyButton": "添加回复",
+  "annotationThreadUnsigned": "未署名",
+  "annotationThreadSetName": "在设置中填写名称即可为回复署名。",
+  "annotationCalloutReplyTooltip": "在注释面板中回复"
 }

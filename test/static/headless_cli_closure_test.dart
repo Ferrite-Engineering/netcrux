@@ -52,6 +52,10 @@ void main() {
       p.join('lib', 'headless', 'netcrux_cli.dart'),
       p.join('lib', 'headless', 'net_commands.dart'),
       p.join('lib', 'headless', 'net_design.dart'),
+      // The one command that writes, and the notes folder it writes
+      // (netcrux#112): walked like every other, so it reaches no model.
+      p.join('lib', 'headless', 'note_commands.dart'),
+      p.join('lib', 'services', 'notes', 'review_notes_folder.dart'),
       p.join('lib', 'services', 'yosys', 'isolate_netlist_parser.dart'),
       p.join('lib', 'services', 'yosys', 'elaboration_request.dart'),
       p.join('lib', 'services', 'links', 'netcrux_link_placement.dart'),

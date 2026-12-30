@@ -24,6 +24,7 @@ import 'package:netcrux/features/settings/widgets/elaboration_time_limit_tile.da
 import 'package:netcrux/features/settings/widgets/fanout_summary_tile.dart';
 import 'package:netcrux/features/settings/widgets/layout_cell_limit_tile.dart';
 import 'package:netcrux/features/settings/widgets/native_gate_level_reader_tile.dart';
+import 'package:netcrux/features/settings/widgets/note_author_name_tile.dart';
 import 'package:netcrux/features/settings/widgets/settings_editors_section.dart';
 import 'package:netcrux/features/settings/widgets/shortcuts_settings_section.dart';
 import 'package:netcrux/features/settings/widgets/yosys_slang_status_tile.dart';
@@ -136,6 +137,7 @@ class _SettingsContent extends ConsumerWidget {
             _AutoReloadModeTile(currentMode: core.autoReloadMode),
             _RestoreTabsOnLaunchTile(enabled: core.restoreTabsOnLaunch),
             _AutoCheckUpdatesTile(enabled: settings.autoCheckForUpdates),
+            NoteAuthorNameTile(initialName: settings.noteAuthorName),
             // Debug and profile builds force the surfaces on, so the toggle
             // would be inert there.
             if (kReleaseMode)

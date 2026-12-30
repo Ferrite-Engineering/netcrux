@@ -8,6 +8,7 @@ import 'package:netcrux/features/annotations/providers/annotation_drafts_provide
 import 'package:netcrux/features/annotations/providers/annotation_reveal_request.dart';
 import 'package:netcrux/features/annotations/providers/annotation_schematic_markers.dart';
 import 'package:netcrux/features/annotations/providers/annotation_statuses_provider.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/cdc/providers/cdc_analysis_state_provider.dart';
 import 'package:netcrux/features/collaboration/collab_presence_overlay_provider.dart';
 import 'package:netcrux/features/diagnostics/providers/netlist_footprint_provider.dart';
@@ -34,6 +35,7 @@ import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/providers/viewport_transform_notifier.dart';
 import 'package:netcrux/services/reload/source_file_watcher_provider.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
+import 'package:netcrux/services/session/annotation_deletions.dart';
 import 'package:netcrux/services/session/annotation_state.dart';
 import 'package:netcrux/services/session/annotation_store_provider.dart';
 import 'package:netcrux/services/session/in_session_annotation_store.dart';
@@ -195,6 +197,15 @@ List<Override> netcruxTabOverridesFactory(TabId tabId) {
     inspectorControllerProvider.overrideWith(buildInspectorController),
     inspectorFocusRequestProvider.overrideWith(InspectorFocusRequest.new),
     annotationDraftsProvider.overrideWith(AnnotationDraftsNotifier.new),
+    // The notes folder beside the tab's design (netcrux#112): named by the
+    // tab's own design, watched and written for this tab's notes.
+    reviewNotesAnchorProvider.overrideWith(reviewNotesAnchorOf),
+    reviewNoteDesignFingerprintProvider.overrideWith(
+      reviewNoteDesignFingerprintOf,
+    ),
+    reviewNotesSyncProvider.overrideWith(ReviewNotesSync.new),
+    annotationDeletionsProvider.overrideWith(AnnotationDeletions.new),
+    reviewReplyFocusRequestProvider.overrideWith(ReviewReplyFocusRequest.new),
     // A timing path a peer sent names registers of the design in the tab it
     // was shown in, and its Inspector section belongs to that tab.
     receivedTimingPathProvider.overrideWith(ReceivedTimingPathNotifier.new),

@@ -138,7 +138,7 @@ Map<String, CruxAnnotationStatus> annotationStatuses(
       statuses[a.id] = CruxAnnotationStatus.unanchoredToRow;
       continue;
     }
-    final home = _homeModule(model, a, currentModule);
+    final home = annotationHomeModule(model, a, currentModule);
     final module = home == null ? null : model.modules[home];
     final exists =
         module != null &&
@@ -167,10 +167,27 @@ Map<String, CruxAnnotationStatus> annotationStatuses(
   return statuses;
 }
 
+/// One annotation's status against [model] as if its module were on screen:
+/// what a reader with no canvas (the `notes` command) reports. Never
+/// [CruxAnnotationStatus.orphaned], which only says the element is in
+/// another scope than the one shown.
+CruxAnnotationStatus annotationStatusInDesign(
+  Annotation annotation,
+  NetlistModel model,
+) {
+  final home = annotationHomeModule(model, annotation, null);
+  return annotationStatuses(
+        <Annotation>[annotation],
+        model: model,
+        currentModule: home ?? annotation.moduleName,
+      )[annotation.id] ??
+      CruxAnnotationStatus.unresolved;
+}
+
 /// The module a note's element is read in: the one recorded, or for a note
 /// without one, the module on screen when it has the element, else the first
 /// module of the design (by name) that does. `null` when none does.
-String? _homeModule(
+String? annotationHomeModule(
   NetlistModel model,
   Annotation annotation,
   String? currentModule,

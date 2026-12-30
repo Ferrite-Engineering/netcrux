@@ -25,7 +25,7 @@ void main() {
     test('lists an override for every per-tab provider', () {
       final tabId = TabId.generate();
       final overrides = netcruxTabOverridesFactory(tabId);
-      // The factory wires 43 per-tab providers (project + elaboration
+      // The factory wires 48 per-tab providers (project + elaboration
       // pipeline including the two derived diagnostics views and the
       // netlist-footprint view + the reader that read the design + the cell
       // libraries' index, drawing and module areas + laid-out graph with its layout-timing
@@ -37,10 +37,12 @@ void main() {
       // key + CDC analysis state with its four derived views + the
       // annotation state with its store, snapshot, reveal request,
       // canvas markers and statuses + the Inspector's controller, focus
-      // request and annotation drafts + the timing path a peer sent). When
-      // that count changes, update the `docs/ARCHITECTURE.md` inventory and
-      // the verification doc.
-      expect(overrides, hasLength(43));
+      // request and annotation drafts + the notes folder beside the design:
+      // its anchor, design fingerprint, sync, the reply focus request and the
+      // user's deletions + the timing path a peer sent). When that count
+      // changes, update the `docs/ARCHITECTURE.md` inventory and the
+      // verification doc.
+      expect(overrides, hasLength(48));
     });
 
     test('two per-tab containers hold independent state', () {

@@ -1884,7 +1884,7 @@ Both surfaces read the single `requiredTier` source of truth; adding a Pro actio
 
 **What it does.** Annotations stay free in every edition. From 1.2 open core adds what every edition needs to know whether a note still holds, and the claim the callout layer (§7.16.1) takes a pointer with:
 
-- **Structural witness.** A new note records what its element is (`lib/features/annotations/services/annotation_drift.dart`): a cell's type and parameters, a pin's cell type and parameters with its direction and width, a boundary port's direction and width, a net's driver (a cell output with the cell's type, an input port, or none). A scope records nothing. Editing a note's words keeps its witness; a note written before 1.2 gains one on its next saved edit. Stored under `witness` in the session file.
+- **Structural witness.** A new note records what its element is (`lib/services/annotations/annotation_drift.dart`): a cell's type and parameters, a pin's cell type and parameters with its direction and width, a boundary port's direction and width, a net's driver (a cell output with the cell's type, an input port, or none). A scope records nothing. Editing a note's words keeps its witness; a note written before 1.2 gains one on its next saved edit. Stored under `witness` in the session file.
 - **Status.** `annotationStatusesProvider` (per tab) applies the suite's shared decision table (`crux_annotations`) to each note against the design and the scope on screen: resolved, drifted (the element changed), outside the current scope (its module is not the one open), missing (the design has no such element), or on a whole scope.
 - **Panel.** The Annotations tab lists the notes the open scope can show first (session layers grouped as before), then **Outside the current scope (N)**, then **Missing from this design (N)**. A drifted note's row carries a **Drifted** marker, in the drift amber with the word in the text colour, and a screen reader hears it.
 - **Callout placement.** Each note carries `labelDx`, `labelDy` and `collapsed` in the suite's shared record shape, kept across edits; open core writes nothing for the defaults.
@@ -1942,6 +1942,20 @@ Both surfaces read the single `requiredTier` source of truth; adding a Pro actio
 - A hidden session layer's notes draw nothing.
 
 **Automation assessment.** `test/features/annotation_callouts/schematic_callout_layer_test.dart` (every tier, in and out of the beta, draws them; the View toggle, what is drawn per status, drift styling, the label above the element, the three levels of detail with the 24 × 24 dot target, drag written once and never moving the element, fold and unfold with the 24 × 24 control, somebody else's note, six balloons, Tab, Enter and Space, the spoken drift, and the pinned focus-walk transcript `test/features/annotation_callouts/goldens/annotation_callouts_focus_walk.txt`), `test/features/annotation_callouts/callout_projection_test.dart` (each kind's anchor against a hand-written layout, the level of detail, the excerpt), `test/static/annotation_callouts_reachability_test.dart` (the dispatcher, the canvas mount, the claim, no licence read in the layer, the per-tab statuses and the witness capture). `[Coverage: UNIT]` `[Coverage: WIDGET]` `[Coverage: STATIC]`. `[Coverage: MANUAL]` steps 2, 6, 8 to 12 on the real canvas (the real gesture handler and a real screen reader).
+
+### 7.16.2 Review notes kept with the design, and threads (from 2.1, free at every tier)
+
+**Steps.**
+
+1. Open a design from a `.f` filelist in a Git working copy and add two annotations. In the Annotations tab, **…** at the top, **Keep Notes in a Folder**: `<file>.f.netcrux-notes/` appears with one `<id>.json` per note (sorted keys, two-space indent, LF, trailing newline), and the tab says **Kept in** and the folder's name.
+2. Edit a note in the Inspector, then delete the other: one file changes, the other is removed; save the session: it has no `annotations`.
+3. On a note's **…** menu, **Reply**; type and press Enter. Set `Settings → General → Your name on notes` first and the reply is signed with it; with none, "Unsigned", and the field says how to sign. **Resolve**: the row says **Resolved**, the badge fades (when it is the element's only note), the Hierarchy count of its module drops by one. **Hide Resolved** hides it.
+4. In a terminal, `netcrux add-note <file>.f --target top.<cell> --text "From the CLI" --author ci`: the note appears in the tab within a few seconds. `netcrux notes <file>.f` lists it with `anchored`.
+5. Make a git conflict in one note file: the tab names the file and the line, the note keeps its last version and offers no Reply or Resolve, and the file is untouched. Resolve the conflict: the note reads again.
+6. Remove the cell from the RTL and reload: the note is under **Missing from this design**, and `netcrux notes` says `missing`.
+7. **Keep Notes in the Session**: the folder is gone and the notes stay.
+
+**Automation assessment.** `test/services/notes/review_notes_folder_test.dart` (the bytes against hand-written goldens, every refusal with its line, the conflict-check mutant), `test/headless/note_commands_test.dart` (both doors byte for byte, the one file written, confinement of the folder, the status-word mutants, the measured definitions), `test/features/annotations/providers/review_notes_sync_test.dart` (both moves, a session opened on a folder, threads written, the watch reload, a conflict never written over, the folder deleted), `test/features/annotations/widgets/annotations_panel_threads_test.dart` (Reply, Resolve, Hide Resolved, the unreadable note, the callout's request, the author setting, the Hierarchy count, faded badges, the CJK locales). `[Coverage: UNIT]` `[Coverage: WIDGET]`. `[Coverage: MANUAL]` steps 1 to 7 with a real Git checkout and the real folder watch (Windows and Linux unverified until run there).
 
 ## 8. Color Theming & Customization (suite-wide)
 

@@ -39,6 +39,7 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
   static const _kNativeGateLevelReader = 'netcrux.nativeGateLevelReader';
   static const _kFanoutSummaryLimit = 'netcrux.fanoutSummaryLimit';
   static const _kFanoutGroupBy = 'netcrux.fanoutGroupBy';
+  static const _kNoteAuthorName = 'netcrux.noteAuthorName';
   static const _kPanelHierarchyVisible =
       'netcrux.panelLayout.hierarchyTreeVisible';
   static const _kPanelInspectorVisible = 'netcrux.panelLayout.inspectorVisible';
@@ -99,6 +100,7 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
       nativeGateLevelReader: prefs.getBool(_kNativeGateLevelReader) ?? true,
       fanoutSummaryLimit: fanoutSummaryLimit,
       fanoutGroupBy: _decodeGroupBy(prefs.getString(_kFanoutGroupBy)),
+      noteAuthorName: prefs.getString(_kNoteAuthorName) ?? '',
     );
   }
 
@@ -130,6 +132,7 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
       prefs.setBool(_kNativeGateLevelReader, settings.nativeGateLevelReader),
       prefs.setInt(_kFanoutSummaryLimit, settings.fanoutSummaryLimit),
       prefs.setString(_kFanoutGroupBy, settings.fanoutGroupBy.name),
+      prefs.setString(_kNoteAuthorName, settings.noteAuthorName),
     ]);
     await _writePanelLayout(prefs, settings.panelLayout);
   }

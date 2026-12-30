@@ -1941,6 +1941,10 @@ class SchematicCanvasRenderObject extends RenderBox {
     for (final badge in AnnotationBadgeLayout.place(_laidOut, markers)) {
       final c = badge.center;
       if (!visibleRect.contains(c)) continue;
+      // Every note on the element resolved (netcrux#112): the same badge,
+      // faded, so open threads are the ones that stand out.
+      final faded = badge.marker.allResolved;
+      if (faded) canvas.saveLayer(null, Paint()..color = _fadedBadge);
       canvas
         ..drawCircle(c, radius, fill)
         ..drawCircle(c, radius, ring);
@@ -1954,8 +1958,12 @@ class SchematicCanvasRenderObject extends RenderBox {
           c.translate(half * 0.3, step),
           glyph,
         );
+      if (faded) canvas.restore();
     }
   }
+
+  /// The layer paint of a badge whose notes are all resolved: 60 % opacity.
+  static const Color _fadedBadge = Color(0x99000000);
 
   // ── Collaboration presence ──────────────────────────────────────
 

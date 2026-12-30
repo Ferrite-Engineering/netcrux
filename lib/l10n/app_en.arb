@@ -4247,5 +4247,109 @@
         "type": "String"
       }
     }
+  },
+  "settingsNoteAuthorNameLabel": "Your name on notes",
+  "@settingsNoteAuthorNameLabel": {
+    "description": "Settings, General: label of the field holding the name new review notes and replies are signed with."
+  },
+  "settingsNoteAuthorNameHelp": "New notes and replies are signed with this name. Leave it empty to leave them unsigned.",
+  "@settingsNoteAuthorNameHelp": {
+    "description": "Help under Your name on notes."
+  },
+  "hierarchyOpenNotesLabel": "{count, plural, =1{1 open note} other{{count} open notes}}",
+  "@hierarchyOpenNotesLabel": {
+    "description": "Spoken with a hierarchy row: how many review notes on elements of the scope's module are not resolved. The row shows the number beside a note icon.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "annotationsPanelStorageTooltip": "Where notes are kept",
+  "@annotationsPanelStorageTooltip": {
+    "description": "Tooltip on the Annotations panel menu that moves the design's notes between the session and a folder beside the design."
+  },
+  "annotationsPanelKeepInFolder": "Keep Notes in a Folder",
+  "@annotationsPanelKeepInFolder": {
+    "description": "Annotations panel menu item: write every note into a folder beside the design (for version control) and keep them there."
+  },
+  "annotationsPanelKeepInSession": "Keep Notes in the Session",
+  "@annotationsPanelKeepInSession": {
+    "description": "Annotations panel menu item: move the notes from the folder beside the design back into the session and remove the note files."
+  },
+  "annotationsPanelKeptIn": "Kept in {folder}",
+  "@annotationsPanelKeptIn": {
+    "description": "Annotations panel caption while the design keeps its notes in a folder beside it. {folder} is the folder's name.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelFolderRemoved": "The notes folder was removed. The notes stay here and are kept in the session.",
+  "@annotationsPanelFolderRemoved": {
+    "description": "Annotations panel notice when the folder the notes were kept in was deleted while the design was open."
+  },
+  "annotationsPanelUnreadableNote": "{problem}. Its note cannot be replied to or resolved until the file is fixed.",
+  "@annotationsPanelUnreadableNote": {
+    "description": "Annotations panel notice for a note file that could not be read (for example git conflict markers). {problem} is the file, line and reason.",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelKeepInSessionBlocked": "A note file cannot be read. Fix it before moving the notes into the session.",
+  "@annotationsPanelKeepInSessionBlocked": {
+    "description": "Snack when Keep Notes in the Session is refused because a note file does not read."
+  },
+  "annotationsPanelHideResolved": "Hide Resolved",
+  "@annotationsPanelHideResolved": {
+    "description": "Annotations panel toggle that hides notes whose thread is resolved."
+  },
+  "annotationsPanelOtherDesign": "Written against another version of the design",
+  "@annotationsPanelOtherDesign": {
+    "description": "Annotations panel row note: the design's files changed since the note was written. Information, not an error."
+  },
+  "annotationThreadResolve": "Resolve",
+  "@annotationThreadResolve": {
+    "description": "Button that marks a note's thread resolved."
+  },
+  "annotationThreadReopen": "Reopen",
+  "@annotationThreadReopen": {
+    "description": "Button that reopens a resolved note's thread."
+  },
+  "annotationThreadResolved": "Resolved",
+  "@annotationThreadResolved": {
+    "description": "Chip on a note whose thread is resolved."
+  },
+  "annotationThreadReplies": "{count, plural, =0{No replies} =1{1 reply} other{{count} replies}}",
+  "@annotationThreadReplies": {
+    "description": "Button on an Annotations panel row that shows or hides the note's thread. {count} is the number of replies.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "annotationThreadReplyHint": "Reply",
+  "@annotationThreadReplyHint": {
+    "description": "Placeholder of the reply field under a note's thread. Enter adds the reply."
+  },
+  "annotationThreadReplyButton": "Add Reply",
+  "@annotationThreadReplyButton": {
+    "description": "Button that adds the reply typed under a note's thread."
+  },
+  "annotationThreadUnsigned": "Unsigned",
+  "@annotationThreadUnsigned": {
+    "description": "Shown in place of an author for a reply written with no name set."
+  },
+  "annotationThreadSetName": "Set your name in Settings to sign replies.",
+  "@annotationThreadSetName": {
+    "description": "Hint under the reply field while no name is set in Settings, General."
+  },
+  "annotationCalloutReplyTooltip": "Reply in the Annotations panel",
+  "@annotationCalloutReplyTooltip": {
+    "description": "Tooltip on a callout's reply button, which opens the note's thread in the Annotations panel."
   }
 }

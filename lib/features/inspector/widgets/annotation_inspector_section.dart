@@ -10,15 +10,17 @@ import 'package:crux_settings_ui/crux_settings_ui.dart' show CruxFormRow;
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation.dart';
+import 'package:netcrux/domain/models/annotation_reply.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/features/annotations/providers/annotation_drafts_provider.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/annotations/services/annotation_actions.dart';
-import 'package:netcrux/features/annotations/services/annotation_drift.dart';
 import 'package:netcrux/features/annotations/services/annotation_id_generator.dart';
 import 'package:netcrux/features/annotations/services/annotations_on_scope.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/inspector/providers/inspector_providers.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+import 'package:netcrux/services/annotations/annotation_drift.dart';
 import 'package:netcrux/services/collaboration/schematic_collaboration_service_provider.dart';
 import 'package:netcrux/services/session/annotation_store_provider.dart';
 import 'package:netcrux/services/telemetry/annotation_telemetry.dart';
@@ -370,6 +372,13 @@ class _AnnotationEditorState extends ConsumerState<_AnnotationEditor> {
                 ? draft.moduleName
                 : existing.moduleName,
           ),
+      // The thread and the design it was written against are not the form's:
+      // an edit keeps them, and a new note records the design on screen.
+      replies: existing?.replies ?? const <AnnotationReply>[],
+      threadResolved: existing?.threadResolved ?? false,
+      designFingerprint:
+          existing?.designFingerprint ??
+          ref.read(reviewNoteDesignFingerprintProvider).value,
     );
     final store = ref.read(annotationStoreProvider);
     if (existing == null) {

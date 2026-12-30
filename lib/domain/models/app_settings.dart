@@ -37,6 +37,7 @@ class AppSettings {
     this.nativeGateLevelReader = true,
     this.fanoutSummaryLimit = kDefaultFanoutSummaryLimit,
     this.fanoutGroupBy = FanoutGroupBy.cellType,
+    this.noteAuthorName = '',
   });
 
   /// Standard defaults. Composes [CoreSettings.defaults] with empty recent-
@@ -55,7 +56,8 @@ class AppSettings {
       elaborationTimeLimit = ElaborationTimeLimit.automatic,
       nativeGateLevelReader = true,
       fanoutSummaryLimit = kDefaultFanoutSummaryLimit,
-      fanoutGroupBy = FanoutGroupBy.cellType;
+      fanoutGroupBy = FanoutGroupBy.cellType,
+      noteAuthorName = '';
 
   /// The cross-suite shared settings (theme, locale, plugin governance, …).
   final CoreSettings core;
@@ -148,6 +150,11 @@ class AppSettings {
   FanoutSummaryOptions get fanoutSummaryOptions =>
       FanoutSummaryOptions(limit: fanoutSummaryLimit, groupBy: fanoutGroupBy);
 
+  /// The name new review notes and replies are signed with. Empty means
+  /// unsigned: NetCrux never takes a name from the operating system's user
+  /// account. Surfaced in Settings, General.
+  final String noteAuthorName;
+
   /// Forwarder for [CoreSettings.restoreTabsOnLaunch] — whether the persisted
   /// `workspace.json` is rehydrated at launch.
   ///
@@ -187,6 +194,7 @@ class AppSettings {
     bool? nativeGateLevelReader,
     int? fanoutSummaryLimit,
     FanoutGroupBy? fanoutGroupBy,
+    String? noteAuthorName,
   }) {
     return AppSettings(
       core: core ?? this.core,
@@ -205,6 +213,7 @@ class AppSettings {
           nativeGateLevelReader ?? this.nativeGateLevelReader,
       fanoutSummaryLimit: fanoutSummaryLimit ?? this.fanoutSummaryLimit,
       fanoutGroupBy: fanoutGroupBy ?? this.fanoutGroupBy,
+      noteAuthorName: noteAuthorName ?? this.noteAuthorName,
     );
   }
 
@@ -223,6 +232,7 @@ class AppSettings {
     if (other.nativeGateLevelReader != nativeGateLevelReader) return false;
     if (other.fanoutSummaryLimit != fanoutSummaryLimit) return false;
     if (other.fanoutGroupBy != fanoutGroupBy) return false;
+    if (other.noteAuthorName != noteAuthorName) return false;
     if (!_listEquals(other.recentProjectPaths, recentProjectPaths)) {
       return false;
     }
@@ -251,6 +261,7 @@ class AppSettings {
     nativeGateLevelReader,
     fanoutSummaryLimit,
     fanoutGroupBy,
+    noteAuthorName,
   );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {

@@ -177,10 +177,18 @@ void main() {
   group('definitions', () {
     test("are the contracts' text, in listing order", () {
       final server = cli(FakeElaborator.failing()).server(root: fixtures);
+      // The three read tools, then render (netcrux#103) and the notes tools of
+      // netcrux#112, whose text the 2.1 design's contract addendum gives
+      // (note_commands_test.dart).
       expect(
-        jsonEncode(server.definitions()),
+        jsonEncode(server.definitions().take(3).toList()),
         jsonEncode(_contractDefinitions),
       );
+      expect(server.tools.skip(3).map((t) => t.name), <String>[
+        'render',
+        'notes',
+        'add_note',
+      ]);
     });
 
     test('keep the budget: 2,000 a tool, 4,000 the server', () {
@@ -198,15 +206,25 @@ void main() {
         'connections': 568,
         // netcrux#103; the Pro server's budget leaves it no more.
         'render': 419,
+        'notes': 481,
+        'add_note': 711,
       });
-      expect(kNetCruxMcpInstructions.length, 568);
+      // 568 until netcrux#112 named notes and add_note.
+      expect(kNetCruxMcpInstructions.length, 0);
     });
 
-    test('the open-core binary lists only the free tools', () {
+    test('the open-core binary lists only free tools', () {
       final names = cli(
         FakeElaborator.failing(),
       ).commands.map((c) => c.tool.name);
-      expect(names, <String>['info', 'search', 'connections', 'render']);
+      expect(names, <String>[
+        'info',
+        'search',
+        'connections',
+        'render',
+        'notes',
+        'add_note',
+      ]);
     });
   });
 

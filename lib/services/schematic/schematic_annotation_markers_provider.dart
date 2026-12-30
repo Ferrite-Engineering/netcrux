@@ -18,6 +18,7 @@ class SchematicAnnotationMarker {
     required this.kind,
     required this.targetId,
     required this.annotationIds,
+    this.resolvedCount = 0,
   });
 
   /// Which kind of element is annotated.
@@ -30,11 +31,19 @@ class SchematicAnnotationMarker {
   /// The ids of the annotations on the element, oldest first. Never empty.
   final List<String> annotationIds;
 
+  /// How many of [annotationIds] are resolved threads (netcrux#112).
+  final int resolvedCount;
+
+  /// Whether every note on the element is resolved: the badge is drawn
+  /// faded, since nothing on it is waiting for an answer.
+  bool get allResolved => resolvedCount >= annotationIds.length;
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! SchematicAnnotationMarker) return false;
     if (other.kind != kind || other.targetId != targetId) return false;
+    if (other.resolvedCount != resolvedCount) return false;
     if (other.annotationIds.length != annotationIds.length) return false;
     for (var i = 0; i < annotationIds.length; i++) {
       if (other.annotationIds[i] != annotationIds[i]) return false;
@@ -44,7 +53,7 @@ class SchematicAnnotationMarker {
 
   @override
   int get hashCode =>
-      Object.hash(kind, targetId, Object.hashAll(annotationIds));
+      Object.hash(kind, targetId, Object.hashAll(annotationIds), resolvedCount);
 
   @override
   String toString() =>
@@ -101,6 +110,7 @@ class SchematicAnnotationMarkers {
                 ...existing.annotationIds,
                 ...marker.annotationIds,
               ],
+              resolvedCount: existing.resolvedCount + marker.resolvedCount,
             );
     }
     return SchematicAnnotationMarkers(
