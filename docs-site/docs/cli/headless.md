@@ -80,11 +80,11 @@ The answer carries `total`, `returned` and `truncated`. Narrow the query or rais
 
 Targets in one scope are drawn together, as one part of that scope laid out on its own. Targets in several scopes are drawn one scope under another, each under a line naming the scope and its module. A part larger than 40,000 cells is refused: draw a cone, net or instance of it instead.
 
-Every cell, module port, net and scope in the file is a `<g>` element with three attributes, so a script can read the drawing back without its geometry: `data-path`, its hierarchical name; `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a port such as `top.a`), empty for a cell or a scope; and `data-model`, the module or cell type it belongs to. The app's **Export as SVG…** writes the same attributes.
+Every cell, module port, net and scope in the file is a `<g>` element with three attributes, so a script can read the drawing back without its geometry: `data-path`, its hierarchical name; `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a port such as `top.a`), and for a bus every distinct pin driving one of its bits, least significant bit first, separated by spaces (`top.a.Q top.b.Q`), empty for a cell or a scope; and `data-model`, the module or cell type it belongs to. The app's **Export as SVG…** writes the same attributes.
 
 `render` writes SVG only. A picture drawn without the app would differ from the one the app draws, so `--png` is refused: convert the SVG with a tool such as `rsvg-convert` or Inkscape, or use **Export as PNG…** in the app.
 
-The answer lists the file written (its path, format and size in bytes) and, for each scope drawn, its path, module, targets and the number of cells, module ports and nets drawn. The layout engine ships in the `lib/` directory beside `bin/netcrux`; if it is missing, `render` is an engine error that names the file.
+The answer lists the file written (its path, format and size in bytes) and, for each scope drawn, its path, module, targets and the number of cells, module ports and nets drawn. The layout engine ships in the `lib/` directory beside `bin/netcrux`, and `render` loads it from there only, never from the directory it runs in; if it is missing, `render` is an engine error that names the file.
 
 ## Reading the answer
 
