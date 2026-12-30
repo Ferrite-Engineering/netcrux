@@ -72,7 +72,7 @@ Selecting, the Inspector, Copy Path and cross-probing name a cell inside a frame
 
 To see the cone of the scope alone, as NetCrux 2.0 drew it, turn on **Stay in this scope** in the bar: the cone stops at the scope's ports, and each submodule instance is one cell again. **All levels** <span class="tier tier-pro">Pro</span> stays in the scope for now, and the switch shows on while it is chosen.
 
-The cone view is in NetCrux Open Core, at every depth up to eight levels, in the desktop app and the web viewer. Panning moves over the cone only: the rest of the scope is not drawn, and wires that leave the cone are not shown. A clock or reset net too wide to draw in the whole scope is not drawn in the cone either. A cone view is not saved in a session or a workspace.
+The cone view is in NetCrux Open Core, at every depth up to eight levels, in the desktop app and the web viewer. Panning moves over the cone only: the rest of the scope is not drawn, and wires that leave the cone are not shown. In a cone that stays in one scope, a clock or reset net with more sinks than the [high fan-out limit](navigating.md#high-fanout) in the whole scope draws its sinks in the cone up to the limit and gathers the rest into summary boxes; with the limit **Off**, and in a cone drawn across module boundaries, such a net is not drawn in the cone, as in the whole scope with the limit **Off**. A cone view is not saved in a session or a workspace.
 
 ## X-Trace <span class="tier tier-pro">Pro</span> {#x-trace}
 

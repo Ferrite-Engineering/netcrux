@@ -38,6 +38,17 @@ It is also the way back to an element after panning away: choose a cell in [Sear
 
 As you zoom out, NetCrux drops detail in three bands so a large module stays readable: at zoom 0.75 and above you see full symbols with port and wire labels; between 0.25 and 0.75 labels drop out and wires simplify; below 0.25 cells collapse to solid blocks colored by cell family. You do not configure this: it tracks the zoom level automatically, and it is what keeps the frame rate flat on large scopes.
 
+## High fan-out nets {#high-fanout}
+
+A clock, reset or enable net can reach hundreds or thousands of cells. Drawing a wire to every one would bury the rest of the scope, so from NetCrux 2.1 a net with more sinks than a limit (32 unless you change it) draws wires to its first sinks in name order, with numbers in a name compared by value so `ff2` comes before `ff10`, and gathers the rest into **summary boxes** stacked beside the net, such as **DFF ×812**. The net's wires are dashed while some of its sinks are in boxes, so you can tell it is not drawn in full.
+
+- **Click a summary box** to list the sinks it holds, one per row as `cell.pin`. Choose a row to select that pin and bring its cell into view. The hidden sinks keep their own cells and places on the canvas; only their wires are left out.
+- **Click a box's wire** to select the net, as a click on any of its wires does.
+- **Group the boxes** by cell type (the default), by the module a sink sits in, or by pin role: clock, reset, enable or data. A cell-library cell's role comes from its Liberty data sheet; a Yosys flip-flop's from its port names (`CLK`, `ARST`, `EN`, ...).
+- **Change the limit or turn boxes off** in `Settings → Engines → High fan-out nets`. With **Off**, a net with more than 32 wires is not drawn at all, as before 2.1.
+
+Summary boxes appear in the whole-scope view, in a [Cone View](tracing.md#cone-view) and in an SVG or PNG export.
+
 ## Search Design {#search}
 
 The **Search Design** dialog (++cmd+f++ / ++ctrl+f++, or the toolbar's **Search…** button) searches instance, cell and net names in every scope of the design, not just the one on the canvas. It needs a laid-out design, so it is disabled until elaboration finishes.
