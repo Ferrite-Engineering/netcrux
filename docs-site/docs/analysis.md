@@ -4,7 +4,7 @@ Beyond browsing and tracing, Pro adds structural-analysis views that answer ques
 
 !!! note "Analyses dock beside the schematic"
 
-    Every analysis here (diff, CDC, reset-domain, power and ground, FSM and the activity heatmap) opens as a tab in the dock beside the schematic rather than as a modal dialog. The drawing stays visible while you read the results, several analyses can be open at once, and you can drag a tab into the bottom dock. Selecting a row in a panel highlights the matching element on the canvas, and each panel header carries an **Open in WaveCrux** button that sends the selected element to a connected WaveCrux.
+    Every analysis here (diff, CDC, reset-domain, power and ground, FSM and the activity heatmap) opens as a tab in the dock beside the schematic rather than as a modal dialog. The drawing stays visible while you read the results, several analyses can be open at once, and you can drag a tab into the bottom dock. Selecting a row in a panel highlights the matching element on the canvas, and each panel header except Power and Ground carries an **Open in WaveCrux** button that sends the selected element to a connected WaveCrux (supply nets carry no waveform).
 
 ## Netlist Diff View <span class="tier tier-pro">Pro</span> {#diff}
 
@@ -117,7 +117,7 @@ What it finds:
 | **Supply pin tied to the opposite constant** | Error | A ground or p-well pin on `1`, or a power or n-well pin on `0` |
 | **Well tie on the wrong rail** | Error | An n-well pin on a ground rail, or a p-well pin on a power rail |
 | **N-well and p-well bias on one net** | Error | A net with no power or ground pin carries both well biases |
-| **Supply net with no source** | Warning | A net carries supply pins and nothing in the netlist drives it: no top-level port, no constant, no power switch output, no cell the libraries do not describe. A warning, because a source modelled outside the netlist (an analog block read as a plain module) is possible |
+| **Supply net with no source** | Warning | A net carries supply pins and nothing in the netlist drives it: no top-level port, no constant (also one from inside a tie module), no power switch output, no output pin of a library cell such as a tie cell, no cell the libraries do not describe or describe without `pg_pin`. A warning, because a source modelled outside the netlist (an analog block read as a plain module) is possible |
 | **Supply pins without a pg_type** | Note | A library cell declares `pg_pin`s with no `pg_type`. They are checked for connection only |
 | **Library cells hidden by source modules** | Note | The project also reads a Verilog module with a library cell's name (a PDK's cell models), so that cell's instances are not checked. The note names each such cell with its instance count |
 
