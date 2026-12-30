@@ -47,15 +47,19 @@ class ConeDrawing {
 /// `<cell>:<pin>` after it; a wire of `X` is `@<X's canonical path>/<wire>`
 /// and carries a negative net id of its own, one per (scope, net); a frame is
 /// the drawn id of its submodule instance, its pins `<frame>:<port>`; the
-/// outermost scope's boundary ports keep `port:<name>`.
+/// outermost scope's boundary ports keep `port:<name>` when it is the cone's
+/// own scope, and are `port:@<its canonical path>/<name>` otherwise, so a
+/// selection of an own port drawn as a frame pin never names one of them.
 ///
 /// Drawn in each scope are its leaf cells in the cone, and every wire of the
 /// scope whose two ends are drawn (a cone cell's pin, a frame pin, a
 /// boundary port of the outermost scope), crossed by the walk or not, as
 /// `coneSubgraph` does in one scope.
 ///
-/// Returns null when a drawn id would name two things (a cell of the cone's
-/// own scope literally named like a cell of another), or when the cone is
+/// Returns null when a drawn id would name two things (a cell or port of the
+/// cone's own scope literally named like one of another, or two scopes with
+/// one canonical path, as instances `g.u` and `g` > `u` have), or when the
+/// cone is
 /// not one the walk can give (a scope whose parent it did not enter, a frame
 /// whose instance the parent does not draw): the caller then draws the cone
 /// in one scope, which can never be wrong.
@@ -83,6 +87,13 @@ ConeDrawing? coneDrawing(
   String cellPrefix(HierarchyNode node) =>
       node == own ? '' : '${canonical[node]}.';
   String edgePrefix(HierarchyNode node) =>
+      node == own ? '' : '@${canonical[node]}/';
+  // The outermost scope's boundary ports keep `port:<name>` when it is the
+  // cone's own scope. When the cone climbed, they are `port:@<path>/<name>`:
+  // the own scope's ports are then pins on its frame, and a selection of one
+  // of them (`port:clk`, no origin) must never light a port of the same name
+  // in the module above.
+  String portPrefix(HierarchyNode node) =>
       node == own ? '' : '@${canonical[node]}/';
   final parents = <HierarchyNode, HierarchyNode>{};
   for (final node in order) {
@@ -117,14 +128,28 @@ ConeDrawing? coneDrawing(
     present[node] = pins;
   }
 
-  final ownCellIds = <String>{
-    for (final cell in graphs.graphOf(own).cells) cell.id,
+  // Every drawn id is claimed once, in its kind's namespace: a clash (a
+  // cell of the own scope literally named like a drawn id, or two scopes
+  // with one canonical path, as instances `g.u` and `g` > `u` have) gives no
+  // drawing rather than two elements under one id.
+  final ownGraph = graphs.graphOf(own);
+  final ownCellIds = <String>{for (final cell in ownGraph.cells) cell.id};
+  final ownPortIds = <String>{
+    for (final port in ownGraph.boundaryPorts) port.id,
   };
   final drawnIds = <String>{};
   bool claim(String id, {required bool foreign}) {
     if (foreign && ownCellIds.contains(id)) return false;
     return drawnIds.add(id);
   }
+
+  final drawnPortIds = <String>{};
+  bool claimPort(String id, {required bool foreign}) {
+    if (foreign && ownPortIds.contains(id)) return false;
+    return drawnPortIds.add(id);
+  }
+
+  final drawnEdgeIds = <String>{};
 
   final cells = <SchematicCell>[];
   final boundaryPorts = <SchematicBoundaryPort>[];
@@ -144,7 +169,9 @@ ConeDrawing? coneDrawing(
     final pins = present[node]!;
     String drawnPin(String pin) {
       if (!pin.startsWith('port:')) return '$prefix$pin';
-      return node == outer ? pin : '${frameIdOf(node)}:${pin.substring(5)}';
+      return node == outer
+          ? 'port:${portPrefix(node)}${pin.substring(5)}'
+          : '${frameIdOf(node)}:${pin.substring(5)}';
     }
 
     // The frame this scope is drawn in.
@@ -156,8 +183,8 @@ ConeDrawing? coneDrawing(
       if (!graphs.graphOf(parent).cells.any((c) => c.id == instance)) {
         return null;
       }
+      if (!claim(frameId, foreign: parent != own)) return null;
       if (parent != own) {
-        if (!claim(frameId, foreign: true)) return null;
         origins[frameId] = ElementOrigin(scope: parent, localId: instance);
       }
       frames.add(
@@ -219,10 +246,21 @@ ConeDrawing? coneDrawing(
     if (node == outer) {
       for (final port in graph.boundaryPorts) {
         if (!members.boundaryPorts.contains(port.id)) continue;
-        boundaryPorts.add(port);
-        if (foreign) {
-          origins[port.id] = ElementOrigin(scope: node, localId: port.id);
+        if (!foreign) {
+          boundaryPorts.add(port);
+          continue;
         }
+        final drawn = drawnPin(port.id);
+        if (!claimPort(drawn, foreign: true)) return null;
+        origins[drawn] = ElementOrigin(scope: node, localId: port.id);
+        boundaryPorts.add(
+          SchematicBoundaryPort(
+            id: drawn,
+            name: port.name,
+            direction: port.direction,
+            width: port.width,
+          ),
+        );
       }
     }
 
@@ -233,6 +271,7 @@ ConeDrawing? coneDrawing(
         continue;
       }
       edgeIds.add(edge.id);
+      if (!drawnEdgeIds.add('${edgePrefix(node)}${edge.id}')) return null;
       if (!foreign) {
         // The own scope's wires keep their ids and nets; drawn as a frame,
         // its boundary ports are the pins on the frame's edge.
@@ -280,6 +319,7 @@ ConeDrawing? coneDrawing(
         ),
         cellPrefix: prefix,
         edgePrefix: edgePrefix(node),
+        portPrefix: node == outer ? portPrefix(node) : '',
         frameId: frameId,
         frameTitle: frameId == null
             ? ''

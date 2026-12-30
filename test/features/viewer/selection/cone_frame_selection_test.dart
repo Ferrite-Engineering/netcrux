@@ -62,8 +62,10 @@ LaidOutGraph _laidOut() {
     moduleOf: (node) => schematicScopeModule(_model, node.resolve(_model)!),
   )!;
   // u_mid's frame spans (100,0) to (500,300), its pin y at (500,148) on the
-  // east edge; mid's g_and at (150,100); top's g_out at (600,130). mid's
-  // wire @top.u_mid/e_5_0 runs along y = 250 inside the frame.
+  // east edge; mid's g_and at (150,100); top's g_out at (600,130). As in the
+  // engine's layout (elk_cone_layout_golden_test), both wires on the pin end
+  // at it: mid's @top.u_mid/e_5_0 runs along y = 250 inside the frame, then
+  // up to the pin's centre (502,150); top's e_8_0 leaves the pin for g_out.
   return LaidOutGraph(
     graph: drawing.graph,
     layout: const NetlistLayout(
@@ -87,7 +89,16 @@ LaidOutGraph _laidOut() {
       edges: <EdgeRoute>[
         EdgeRoute(
           id: '@top.u_mid/e_5_0',
-          points: <LayoutPoint>[LayoutPoint(300, 250), LayoutPoint(500, 250)],
+          points: <LayoutPoint>[
+            LayoutPoint(300, 250),
+            LayoutPoint(470, 250),
+            LayoutPoint(470, 150),
+            LayoutPoint(502, 150),
+          ],
+        ),
+        EdgeRoute(
+          id: 'e_8_0',
+          points: <LayoutPoint>[LayoutPoint(502, 150), LayoutPoint(600, 150)],
         ),
       ],
       bounds: BoundingBox(x: 0, y: 0, width: 700, height: 300),
@@ -154,14 +165,23 @@ void main() {
     });
 
     test('a frame pin is the instance pin, the title band the instance', () {
-      expect(
-        _hit(_laidOut(), 502, 150),
-        const SelectedElement.port(
-          cellId: 'u_mid',
-          portId: 'u_mid:y',
-          portName: 'y',
-        ),
+      // Both wires on the pin end inside its box, so the pin must be tested
+      // before the wires, as a cell's pins are.
+      const pin = SelectedElement.port(
+        cellId: 'u_mid',
+        portId: 'u_mid:y',
+        portName: 'y',
       );
+      for (final (x, y) in <(double, double)>[
+        (502, 150),
+        (499, 149),
+        (505, 151),
+      ]) {
+        expect(_hit(_laidOut(), x, y), pin, reason: 'click at ($x, $y)');
+      }
+      // Off the pin, the wires are still theirs.
+      expect(_hit(_laidOut(), 560, 151), isA<SelectedElementWire>());
+      expect(_hit(_laidOut(), 470, 200), isA<SelectedElementWire>());
       expect(
         _hit(_laidOut(), 300, 10),
         const SelectedElement.cell(cellId: 'u_mid'),

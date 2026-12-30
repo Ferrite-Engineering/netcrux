@@ -37,7 +37,9 @@ import 'package:netcrux/domain/models/reset_domain/reset_synchronizer_status.dar
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/selection/element_origin.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/features/cdc/providers/cdc_analysis_state_provider.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
@@ -132,10 +134,36 @@ const LaidOutGraph _graph = LaidOutGraph(
 
 class _RecordingHierarchy extends HierarchyTreeNotifier {
   final List<String> pushed = <String>[];
+  final List<String> pushedInstances = <String>[];
 
   @override
   void pushInto(String instanceName) => pushed.add(instanceName);
+
+  @override
+  void pushIntoInstance(HierarchyNode parent, String instanceName) =>
+      pushedInstances.add('${parent.path.join('.')}/$instanceName');
 }
+
+/// [_graph] as a cone view of top that crossed into u_mid (netcrux#104):
+/// the cell drawn as `u_b` is mid's `g_and`, and has that origin.
+const HierarchyNode _top = HierarchyNode(path: <String>[], moduleName: 'top');
+const HierarchyNode _mid = HierarchyNode(
+  path: <String>['u_mid'],
+  moduleName: 'mid',
+);
+const ElementOrigin _gAnd = ElementOrigin(scope: _mid, localId: 'g_and');
+final LaidOutGraph _crossingCone = LaidOutGraph(
+  graph: _graph.graph,
+  layout: _graph.layout,
+  cone: const ConeViewExtent(
+    request: ConeViewRequest(
+      scope: _top,
+      root: SelectedElement.cell(cellId: 'u_a'),
+    ),
+    scopeCellCount: 2,
+    origins: <String, ElementOrigin>{'u_b': _gAnd},
+  ),
+);
 
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
@@ -361,6 +389,50 @@ void main() {
 
     expect(hierarchy.pushed, <String>['u_b']);
     expect(_primary(container), const SelectedElement.none());
+  });
+
+  group('in a cone view that crossed module boundaries', () {
+    testWidgets('Alt+Down onto a cell of another module selects it with its '
+        'origin, and the walk goes on from it', (tester) async {
+      final container = await _pump(tester, graph: _crossingCone);
+
+      await _alt(tester, LogicalKeyboardKey.arrowDown);
+      expect(_primary(container), const SelectedElement.cell(cellId: 'u_a'));
+      await _alt(tester, LogicalKeyboardKey.arrowDown);
+      expect(
+        _primary(container),
+        const SelectedElement.cell(cellId: 'u_b', origin: _gAnd),
+      );
+      // The walk compares by drawn id, so a selection with an origin is
+      // still a place to step from.
+      await _alt(tester, LogicalKeyboardKey.arrowUp);
+      expect(_primary(container), const SelectedElement.cell(cellId: 'u_a'));
+    });
+
+    testWidgets('Enter on an instance of another module pushes into it in '
+        'its own scope', (tester) async {
+      final hierarchy = _RecordingHierarchy();
+      final container = await _pump(
+        tester,
+        graph: _crossingCone,
+        hierarchy: hierarchy,
+      );
+      container
+          .read(selectedElementProvider.notifier)
+          .select(
+            const SelectedElement.cell(
+              cellId: 'u_b',
+              origin: ElementOrigin(scope: _mid, localId: 'u_leaf'),
+            ),
+          );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      // u_leaf of u_mid, never `u_b` of the scope on show.
+      expect(hierarchy.pushedInstances, <String>['u_mid/u_leaf']);
+      expect(hierarchy.pushed, isEmpty);
+    });
   });
 
   testWidgets('Shift+Enter and Ctrl+Shift+Enter are left to the shortcut '

@@ -233,6 +233,59 @@ void main() {
     expect(service.lastOnly?.boundaryPortIds, <String>{'port:x0'});
   });
 
+  test('a crossing cone that cannot be drawn across modules says so', () async {
+    // The collision case of cone_drawing_test: top gains a cell literally
+    // named `top.u_mid.g_and`, the drawn id of mid's g_and. The cone of
+    // g_out at depth 3 crosses, cannot be drawn across modules, and is laid
+    // out in one scope; the extent records it, so the bar can show Stay in
+    // this scope on instead of a crossing it does not draw.
+    final json =
+        jsonDecode(
+              File('test/fixtures/cone/cone_two_level.json').readAsStringSync(),
+            )
+            as Map<String, Object?>;
+    final top =
+        (json['modules']! as Map<String, Object?>)['top']!
+            as Map<String, Object?>;
+    (top['cells']!
+        as Map<String, Object?>)['top.u_mid.g_and'] = <String, Object?>{
+      'type': r'$not',
+      'parameters': <String, Object?>{},
+      'attributes': <String, Object?>{},
+      'port_directions': <String, Object?>{'A': 'input', 'Y': 'output'},
+      'connections': <String, Object?>{
+        'A': <int>[2],
+        'Y': <int>[9],
+      },
+    };
+    final clashing = NetlistModel.fromJson(json);
+    _injected = clashing;
+    container
+      ..invalidate(loadedNetlistProvider)
+      ..read(hierarchyTreeProvider.notifier).setModel(clashing);
+    container.read(coneViewProvider.notifier).show(request('g_out'));
+    final result = await laidOut();
+    expect(service.coneCalls, 0);
+    expect(service.scopeCalls, 1);
+    expect(result.cone?.frames, isEmpty);
+    expect(result.cone?.crossingFellBack, isTrue);
+    expect(result.cone?.request.stayInScope, isFalse);
+    // The same cone without the clash crosses and does not fall back; nor
+    // does a cone that never left its scope, nor Stay in this scope.
+    _injected = model;
+    container
+      ..invalidate(loadedNetlistProvider)
+      ..read(hierarchyTreeProvider.notifier).setModel(model);
+    container.read(coneViewProvider.notifier).show(request('g_out'));
+    expect((await laidOut()).cone?.crossingFellBack, isFalse);
+    container.read(coneViewProvider.notifier).show(request('g_in', depth: 1));
+    expect((await laidOut()).cone?.crossingFellBack, isFalse);
+    container
+        .read(coneViewProvider.notifier)
+        .show(request('g_out', stayInScope: true));
+    expect((await laidOut()).cone?.crossingFellBack, isFalse);
+  });
+
   test('All levels stays in the scope until the Pro walk crosses', () async {
     // No transitive resolver is bound in open core: the scope is shown
     // whole, as in 2.0, whatever Stay in this scope says.

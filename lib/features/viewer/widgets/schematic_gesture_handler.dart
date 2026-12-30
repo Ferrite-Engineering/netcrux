@@ -419,7 +419,7 @@ class _SchematicGestureHandlerState
     final hit = _hitTestAt(position);
     final hierarchy = ref.read(hierarchyTreeProvider.notifier);
     if (hit is SelectedElementCell) {
-      hierarchy.pushInto(hit.cellId);
+      _pushInto(hit);
     } else if (hit is SelectedElementNone) {
       hierarchy.popOut();
     }
@@ -427,6 +427,20 @@ class _SchematicGestureHandlerState
     // stale ids into the new scope's id namespace.
     ref.read(selectedElementProvider.notifier).clear();
     ref.read(traceOverlayProvider.notifier).clear();
+  }
+
+  /// Pushes into the instance [cell] names (the double-click and Enter). A
+  /// frame of another module in a cone view that crossed module boundaries
+  /// carries its origin, so its instance is looked up in its own scope: its
+  /// drawn id (`top.u_mid.u_leaf`) names no instance of the scope on show.
+  void _pushInto(SelectedElementCell cell) {
+    final hierarchy = ref.read(hierarchyTreeProvider.notifier);
+    final origin = cell.origin;
+    if (origin == null) {
+      hierarchy.pushInto(cell.cellId);
+    } else {
+      hierarchy.pushIntoInstance(origin.scope, origin.localId);
+    }
   }
 
   /// Handles a click on an annotation badge: selects the annotated element
@@ -757,7 +771,7 @@ class _SchematicGestureHandlerState
         !_hasModifier) {
       final primary = ref.read(selectedElementProvider).primary;
       if (primary is! SelectedElementCell) return KeyEventResult.ignored;
-      ref.read(hierarchyTreeProvider.notifier).pushInto(primary.cellId);
+      _pushInto(primary);
       ref.read(selectedElementProvider.notifier).clear();
       ref.read(traceOverlayProvider.notifier).clear();
       return KeyEventResult.handled;

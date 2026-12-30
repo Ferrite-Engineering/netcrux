@@ -196,6 +196,7 @@ class ConeViewExtent {
     required this.scopeCellCount,
     this.frames = const <ConeFrame>[],
     this.origins = const <String, ElementOrigin>{},
+    this.crossingFellBack = false,
   });
 
   /// The cone the layout is of.
@@ -211,6 +212,13 @@ class ConeViewExtent {
   /// Where each drawn cell, frame, wire and boundary port of another scope
   /// really lives, by drawn id. A pin's origin is its cell's.
   final Map<String, ElementOrigin> origins;
+
+  /// Whether the cone left its scope but could not be drawn across module
+  /// boundaries (a drawn id would name two things, or a frame's instance is
+  /// not drawn in its parent), so the layout is the cone walked in one scope,
+  /// as Stay in this scope gives it. The bar then shows Stay in this scope
+  /// on and fixed, so it never claims a crossing it does not draw.
+  final bool crossingFellBack;
 
   /// Whether the cone left its scope.
   bool get crossesScopes => frames.isNotEmpty;
@@ -264,6 +272,7 @@ class ConeViewExtent {
     if (other is! ConeViewExtent ||
         other.request != request ||
         other.scopeCellCount != scopeCellCount ||
+        other.crossingFellBack != crossingFellBack ||
         other.frames.length != frames.length ||
         other.origins.length != origins.length) {
       return false;
@@ -278,6 +287,10 @@ class ConeViewExtent {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(request, scopeCellCount, Object.hashAll(frames));
+  int get hashCode => Object.hash(
+    request,
+    scopeCellCount,
+    crossingFellBack,
+    Object.hashAll(frames),
+  );
 }

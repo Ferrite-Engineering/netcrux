@@ -26,43 +26,52 @@ import '../../../helpers/telemetry_test_overrides.dart';
 
 const _scope = HierarchyNode(path: <String>[], moduleName: 'top');
 
-LaidOutGraph _laidOut(ConeViewRequest cone) => LaidOutGraph(
-  graph: const SchematicGraph(
-    moduleName: 'top',
-    cells: <SchematicCell>[
-      SchematicCell(
-        id: 'u_add',
-        kind: CellKind.generic,
-        type: r'$add',
-        ports: <SchematicPort>[],
+LaidOutGraph _laidOut(ConeViewRequest cone, {bool fellBack = false}) =>
+    LaidOutGraph(
+      graph: const SchematicGraph(
+        moduleName: 'top',
+        cells: <SchematicCell>[
+          SchematicCell(
+            id: 'u_add',
+            kind: CellKind.generic,
+            type: r'$add',
+            ports: <SchematicPort>[],
+          ),
+        ],
+        boundaryPorts: <SchematicBoundaryPort>[],
+        edges: <SchematicEdge>[],
       ),
-    ],
-    boundaryPorts: <SchematicBoundaryPort>[],
-    edges: <SchematicEdge>[],
-  ),
-  layout: const NetlistLayout(
-    nodes: <NodePosition>[
-      NodePosition(
-        id: 'u_add',
+      layout: const NetlistLayout(
+        nodes: <NodePosition>[
+          NodePosition(
+            id: 'u_add',
+            bounds: BoundingBox(x: 0, y: 0, width: 10, height: 10),
+          ),
+        ],
+        edges: <EdgeRoute>[],
         bounds: BoundingBox(x: 0, y: 0, width: 10, height: 10),
       ),
-    ],
-    edges: <EdgeRoute>[],
-    bounds: BoundingBox(x: 0, y: 0, width: 10, height: 10),
-  ),
-  cone: ConeViewExtent(request: cone, scopeCellCount: 4),
-);
+      cone: ConeViewExtent(
+        request: cone,
+        scopeCellCount: 4,
+        crossingFellBack: fellBack,
+      ),
+    );
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
   ConeViewRequest cone, {
   Locale locale = const Locale('en'),
+  bool fellBack = false,
 }) async {
   final container = ProviderContainer(
     overrides: [
       ...netcruxTelemetryTestOverrides(),
       currentLaidOutGraphProvider.overrideWith((ref) async {
-        return _laidOut(ref.watch(coneViewProvider) ?? cone);
+        return _laidOut(
+          ref.watch(coneViewProvider) ?? cone,
+          fellBack: fellBack,
+        );
       }),
     ],
   );
@@ -123,6 +132,19 @@ void main() {
     tester,
   ) async {
     final container = await _pump(tester, limited.withDepth(null));
+    final toggle = find.byType(CruxSwitch);
+    expect(tester.widget<CruxSwitch>(toggle).value, isTrue);
+    expect(tester.widget<CruxSwitch>(toggle).onChanged, isNull);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(container.read(coneViewProvider)?.stayInScope, isFalse);
+  });
+
+  testWidgets('a cone that could not be drawn across modules shows it on '
+      'and fixed', (tester) async {
+    // The canvas drew the cone in one scope (a drawn id would name two
+    // things): the bar must not claim a crossing it does not draw.
+    final container = await _pump(tester, limited, fellBack: true);
     final toggle = find.byType(CruxSwitch);
     expect(tester.widget<CruxSwitch>(toggle).value, isTrue);
     expect(tester.widget<CruxSwitch>(toggle).onChanged, isNull);

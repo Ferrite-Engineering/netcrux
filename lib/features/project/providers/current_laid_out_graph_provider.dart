@@ -122,13 +122,17 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
 
   TraceOverlay? members;
   ConeDrawing? drawing;
+  var crossingFellBack = false;
   if (coneHere != null && coneDepth != null) {
     // Unless the user chose Stay in this scope, the cone follows the signal
     // through module ports (netcrux#104). A cone that never left the scope,
     // or one whose drawn ids would collide, is the walk in one scope, laid
-    // out exactly as before.
+    // out exactly as before; the second is recorded on the extent, so the
+    // bar shows Stay in this scope on rather than claim a crossing.
     if (!coneHere.stayInScope) {
-      drawing = _crossingDrawing(model, node, graph, liberty, coneHere);
+      final crossing = _crossingDrawing(model, node, graph, liberty, coneHere);
+      drawing = crossing.drawing;
+      crossingFellBack = crossing.fellBack;
     }
     if (drawing == null) {
       members = coneViewMembership(
@@ -222,6 +226,7 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
           : ConeViewExtent(
               request: coneHere,
               scopeCellCount: graph.cells.length,
+              crossingFellBack: crossingFellBack,
             ),
     );
     // The scene index the painter, the hit-tester and the keyboard
@@ -244,13 +249,14 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
 }
 
 /// The drawing of [request]'s cone, walked across module boundaries from
-/// [scope] (whose schematic is [graph]), or null when the cone never left
-/// the scope or cannot be drawn across scopes ([coneDrawing]): the cone is
-/// then the walk in one scope.
+/// [scope] (whose schematic is [graph]). The drawing is null when the cone
+/// never left the scope, or when it left but cannot be drawn across scopes
+/// ([coneDrawing]; then [fellBack] is true): the cone is then the walk in one
+/// scope.
 ///
 /// Each other scope's schematic is built only when the walk enters it, so a
 /// scope held back for its size never has a neighbour laid out whole.
-ConeDrawing? _crossingDrawing(
+({ConeDrawing? drawing, bool fellBack}) _crossingDrawing(
   NetlistModel model,
   HierarchyNode scope,
   SchematicGraph graph,
@@ -270,8 +276,8 @@ ConeDrawing? _crossingDrawing(
     direction: request.direction,
     depth: request.depth ?? 0,
   );
-  if (!cone.crossesScopes) return null;
-  return coneDrawing(
+  if (!cone.crossesScopes) return (drawing: null, fellBack: false);
+  final drawing = coneDrawing(
     cone,
     graphs,
     moduleOf: (node) {
@@ -281,6 +287,7 @@ ConeDrawing? _crossingDrawing(
           : schematicScopeModule(model, module, liberty: liberty);
     },
   );
+  return (drawing: drawing, fellBack: drawing == null);
 }
 
 /// The whole cone of [request] in [graph], walked by [resolver] fan-in, or

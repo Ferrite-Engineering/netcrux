@@ -25,6 +25,7 @@ class ElkConeScope {
     required this.only,
     required this.cellPrefix,
     required this.edgePrefix,
+    this.portPrefix = '',
     this.frameId,
     this.frameTitle = '',
     this.framePins = const <String>{},
@@ -45,6 +46,12 @@ class ElkConeScope {
   /// Put before each wire id of the scope: empty for the cone's own scope,
   /// `@<canonical path>/` for any other.
   final String edgePrefix;
+
+  /// Put after `port:` in each boundary port id of the outermost scope:
+  /// empty when it is the cone's own scope, `@<canonical path>/` when the
+  /// cone climbed above its own scope. Empty for every other scope, whose
+  /// ports are pins on its frame.
+  final String portPrefix;
 
   /// The drawn id of the frame the scope is drawn in, or null for the
   /// outermost scope, drawn at the root.
@@ -130,7 +137,16 @@ Map<String, Object?> buildElkConeLayoutInput(
       if (id.startsWith('port:')) {
         // Only the outermost scope keeps boundary ports; every other
         // scope's are the pins on its frame.
-        if (frameId == null) children.add(child);
+        if (frameId == null) {
+          children.add(
+            scope.portPrefix.isEmpty
+                ? child
+                : <String, Object?>{
+                    ...child,
+                    'id': 'port:${scope.portPrefix}${id.substring(5)}',
+                  },
+          );
+        }
         continue;
       }
       cellCount++;
@@ -155,7 +171,9 @@ Map<String, Object?> buildElkConeLayoutInput(
 
     String pin(String pinId) {
       if (!pinId.startsWith('port:')) return '${scope.cellPrefix}$pinId';
-      return frameId == null ? pinId : '$frameId:${pinId.substring(5)}';
+      return frameId == null
+          ? 'port:${scope.portPrefix}${pinId.substring(5)}'
+          : '$frameId:${pinId.substring(5)}';
     }
 
     for (final edge

@@ -455,17 +455,30 @@ class SchematicCanvasRenderObject extends RenderBox {
   /// matches; the net match is what lights the rest of the net, and what
   /// keeps a wire restored from a saved session, whose edge id may no
   /// longer exist, lit. Negative sentinel net ids (an unresolved hit) are
-  /// dropped so they can never match a real edge.
+  /// dropped so they can never match a real edge, except on a wire of
+  /// another module in a cone view that crossed module boundaries (one with
+  /// an origin): its negative id is the one the drawing gave that module's
+  /// net, and matches the drawn edges of that net ([_drawnNetIdOf]).
   Set<int> _selectedWireNetIds() {
     if (_selection.isEmpty) return const <int>{};
     final ids = <int>{};
     for (final element in _selection.elements) {
-      if (element is SelectedElementWire && element.netId >= 0) {
+      if (element is SelectedElementWire &&
+          (element.netId >= 0 || element.origin != null)) {
         ids.add(element.netId);
       }
     }
     return ids;
   }
+
+  /// The net id [edge] is drawn with: [EdgeRoute.netId], read from the id,
+  /// or, for a wire of another module in a crossing cone view (`@<path>/...`,
+  /// which carries no net in its id), the negative id the drawing gave it.
+  int? _drawnNetIdOf(EdgeRoute edge) =>
+      edge.netId ??
+      (edge.id.startsWith('@')
+          ? _laidOut.graph.findEdge(edge.id)?.netId
+          : null);
 
   /// Boundary-port ids in the current selection.
   Set<String> _selectedBoundaryPortIds() {
@@ -1367,7 +1380,7 @@ class SchematicCanvasRenderObject extends RenderBox {
       // A wire selection matches on net id (stable across the layout /
       // graph id-counter divergence) as well as the raw edge id (which a
       // direct canvas hit-test supplies). See [_selectedWireNetIds].
-      final edgeNetId = selectedWireNetIds.isEmpty ? null : edge.netId;
+      final edgeNetId = selectedWireNetIds.isEmpty ? null : _drawnNetIdOf(edge);
       final isSelected =
           selectedEdgeIds.contains(edge.id) ||
           (edgeNetId != null && selectedWireNetIds.contains(edgeNetId));
@@ -1527,7 +1540,17 @@ class SchematicCanvasRenderObject extends RenderBox {
     final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
       color: colors.onSurfaceVariant,
     );
+    final selectedPinPaint = Paint()
+      ..color = NetcruxColors.selectionAccent
+      ..style = PaintingStyle.fill;
     final selected = _selectedCellIds();
+    final selectedPins = _selectedPortIds();
+    // A port of the cone's own scope selected in it (`port:clk`, no origin;
+    // the cone's root, often) is the pin on that scope's frame when the
+    // cone climbed above it: the outer scope's ports are drawn under other
+    // ids (`coneDrawing`), so the pin is the only place it is drawn.
+    final ownScope = _laidOut.cone?.request.scope;
+    final selectedOwnPorts = _selectedBoundaryPortIds();
     for (final frame in frames) {
       final node = _laidOut.layout.findNode(frame.id);
       if (node == null) continue;
@@ -1540,12 +1563,16 @@ class SchematicCanvasRenderObject extends RenderBox {
           rect,
           selected.contains(frame.id) ? selectedOutline : outline,
         );
+      final own = frame.scope == ownScope;
       for (final pin in frame.pins) {
         final box = node.ports[pin.id];
         if (box == null) continue;
+        final lit =
+            selectedPins.contains(pin.id) ||
+            (own && selectedOwnPorts.contains('port:${pin.name}'));
         canvas.drawRect(
           Rect.fromLTWH(b.x + box.x, b.y + box.y, box.width, box.height),
-          pinPaint,
+          lit ? selectedPinPaint : pinPaint,
         );
       }
       if (band == LodBand.overview) continue;

@@ -39,10 +39,11 @@ class SchematicHitTester {
 
   /// Returns the [SelectedElement] hit by [viewportPoint], or
   /// [const SelectedElement.none()] when the click lands on empty
-  /// canvas. Hit-test order: ports first (smallest), then cell bodies,
-  /// then boundary ports, then wires (with slop), then the pins and the
-  /// title band of a cone view's module frames, innermost frame first —
-  /// earlier hits win.
+  /// canvas. Hit-test order: ports first (smallest: the pins of cells, then
+  /// the pins on a cone view's module frames, innermost frame first), then
+  /// cell bodies, then boundary ports, then wires (with slop), then the
+  /// title band of a cone view's module frames, innermost first; earlier
+  /// hits win.
   ///
   /// An element of another module in a cone view that crossed module
   /// boundaries carries its origin ([ConeViewExtent.place]), so it names its
@@ -87,6 +88,33 @@ class SchematicHitTester {
           portId: port.id,
           portName: port.name,
         );
+      }
+    }
+
+    // 1b. A cone view's module frames: a pin on a frame's edge is the
+    //     submodule instance's pin. Tested with the cell pins, before the
+    //     wires: every frame pin has a wire ending on it, which would
+    //     otherwise take every click inside the pin's box.
+    final frames = laidOut.cone?.frames ?? const <ConeFrame>[];
+    for (final frame in frames.reversed) {
+      final node = laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        final rect = Rect.fromLTWH(
+          node.bounds.x + box.x,
+          node.bounds.y + box.y,
+          box.width,
+          box.height,
+        ).inflate(_portSlop);
+        if (rect.contains(designPoint)) {
+          return SelectedElement.port(
+            cellId: frame.id,
+            portId: pin.id,
+            portName: pin.name,
+          );
+        }
       }
     }
 
@@ -153,30 +181,8 @@ class SchematicHitTester {
       }
     }
 
-    // 5. A cone view's module frames: a pin on a frame's edge is the
-    //    submodule instance's pin, the title band the instance itself.
-    final frames = laidOut.cone?.frames ?? const <ConeFrame>[];
-    for (final frame in frames.reversed) {
-      final node = laidOut.layout.findNode(frame.id);
-      if (node == null) continue;
-      for (final pin in frame.pins) {
-        final box = node.ports[pin.id];
-        if (box == null) continue;
-        final rect = Rect.fromLTWH(
-          node.bounds.x + box.x,
-          node.bounds.y + box.y,
-          box.width,
-          box.height,
-        ).inflate(_portSlop);
-        if (rect.contains(designPoint)) {
-          return SelectedElement.port(
-            cellId: frame.id,
-            portId: pin.id,
-            portName: pin.name,
-          );
-        }
-      }
-    }
+    // 5. A cone view's module frames: the title band is the submodule
+    //    instance itself.
     for (final frame in frames.reversed) {
       final node = laidOut.layout.findNode(frame.id);
       if (node == null) continue;

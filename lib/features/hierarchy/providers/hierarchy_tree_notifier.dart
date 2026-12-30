@@ -242,10 +242,20 @@ class HierarchyTreeNotifier extends _$HierarchyTreeNotifier {
   ///
   /// Wired to the schematic canvas's double-click-on-instance gesture.
   void pushInto(String instanceName) {
-    final model = state.model;
     final current = state.selected;
-    if (model == null || current == null) return;
-    final child = current.child(model, instanceName);
+    if (current == null) return;
+    pushIntoInstance(current, instanceName);
+  }
+
+  /// Pushes into the child instance named [instanceName] of [parent], which
+  /// need not be the scope on show: an instance of another module drawn as a
+  /// frame in a cone view that crossed module boundaries (netcrux#104) names
+  /// its own scope as [parent]. No-op with no model, or when the named child
+  /// does not resolve.
+  void pushIntoInstance(HierarchyNode parent, String instanceName) {
+    final model = state.model;
+    if (model == null) return;
+    final child = parent.child(model, instanceName);
     if (child == null) return;
     selectScope(child);
     // The "is drill-down navigation the core loop?" counter. Deliberately

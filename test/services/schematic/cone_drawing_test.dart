@@ -42,6 +42,19 @@ Map<String, Object?> _fixtureJson() =>
         )
         as Map<String, Object?>;
 
+/// A submodule instance of [type] with input p and output q on those nets.
+Map<String, Object?> _instance(String type, {required int p, required int q}) =>
+    <String, Object?>{
+      'type': type,
+      'parameters': <String, Object?>{},
+      'attributes': <String, Object?>{},
+      'port_directions': <String, Object?>{'p': 'input', 'q': 'output'},
+      'connections': <String, Object?>{
+        'p': <int>[p],
+        'q': <int>[q],
+      },
+    };
+
 ConeScopeGraphs _graphs(NetlistModel model, HierarchyNode scope) {
   const builder = SchematicGraphBuilder();
   return ConeScopeGraphs(
@@ -352,6 +365,175 @@ void main() {
           depth: 3,
         ),
         isNotNull,
+      );
+    });
+
+    test('two scopes with one canonical path give none', () {
+      // Instance names can hold a dot (generate blocks), so top's instance
+      // `g.u` and the instance `u` inside top's `g` are both `top.g.u`.
+      // Both are of `thru`, whose one wire p -> q has no cell: no drawn cell
+      // clashes, only the wire, which both scopes would draw as
+      // `@top.g.u/e_2_0` with two origins. Fan-in of g_and at depth 1 walks
+      // through both (a boundary costs no level): A <- g.u:q, inside g.u
+      // q <- p, out to x0; B <- g:q, inside g u:q, inside g.u q <- p, out
+      // to g's p, out to x1.
+      Map<String, Object?> netlist(String instance) => <String, Object?>{
+        'modules': <String, Object?>{
+          'thru': <String, Object?>{
+            'ports': <String, Object?>{
+              'p': <String, Object?>{
+                'direction': 'input',
+                'bits': <int>[2],
+              },
+              'q': <String, Object?>{
+                'direction': 'output',
+                'bits': <int>[2],
+              },
+            },
+            'cells': <String, Object?>{},
+            'netnames': <String, Object?>{},
+          },
+          'gm': <String, Object?>{
+            'ports': <String, Object?>{
+              'p': <String, Object?>{
+                'direction': 'input',
+                'bits': <int>[2],
+              },
+              'q': <String, Object?>{
+                'direction': 'output',
+                'bits': <int>[3],
+              },
+            },
+            'cells': <String, Object?>{
+              'u': _instance('thru', p: 2, q: 3),
+            },
+            'netnames': <String, Object?>{},
+          },
+          'top': <String, Object?>{
+            'attributes': <String, Object?>{'top': '1'},
+            'ports': <String, Object?>{
+              'x0': <String, Object?>{
+                'direction': 'input',
+                'bits': <int>[2],
+              },
+              'x1': <String, Object?>{
+                'direction': 'input',
+                'bits': <int>[3],
+              },
+              'z': <String, Object?>{
+                'direction': 'output',
+                'bits': <int>[4],
+              },
+            },
+            'cells': <String, Object?>{
+              instance: _instance('thru', p: 2, q: 5),
+              'g': _instance('gm', p: 3, q: 6),
+              'g_and': <String, Object?>{
+                'type': r'$and',
+                'parameters': <String, Object?>{},
+                'attributes': <String, Object?>{},
+                'port_directions': <String, Object?>{
+                  'A': 'input',
+                  'B': 'input',
+                  'Y': 'output',
+                },
+                'connections': <String, Object?>{
+                  'A': <int>[5],
+                  'B': <int>[6],
+                  'Y': <int>[4],
+                },
+              },
+            },
+            'netnames': <String, Object?>{},
+          },
+        },
+      };
+      const gAnd = SelectedElement.cell(cellId: 'g_and');
+      final dotted = NetlistModel.fromJson(netlist('g.u'));
+      final graphs = _graphs(dotted, _top);
+      final cone = crossingConeMembership(
+        graphs,
+        gAnd,
+        mode: ConeOfInfluenceMode.fanin,
+        depth: 1,
+      );
+      final paths = <String>[
+        for (final node in cone.scopes.keys)
+          if (node.moduleName == 'thru') node.canonicalPath(dotted),
+      ];
+      expect(paths, <String>['top.g.u', 'top.g.u']);
+      expect(_draw(dotted, _top, gAnd, depth: 1), isNull);
+      // With an instance name that keeps the paths apart, the cone draws,
+      // each scope's wire under its own id.
+      final apart = _draw(
+        NetlistModel.fromJson(netlist('g_u')),
+        _top,
+        gAnd,
+        depth: 1,
+      )!;
+      expect(
+        apart.graph.edges.map((e) => e.id),
+        containsAll(<String>['@top.g_u/e_2_0', '@top.g.u/e_2_0']),
+      );
+    });
+  });
+
+  group('a cone that climbs above its own scope', () {
+    test("keeps the parent's ports apart from its own scope's", () {
+      // top's input x0 renamed `a`, the name of mid's input: fan-in of mid's
+      // port:a at depth 2 climbs to top (u_mid:a <- g_in:Y, level 1: g_in;
+      // level 2: g_in:A <- top's port a). mid's own port:a is the root and
+      // is drawn as the pin `top.u_mid:a` on mid's frame, so top's port must
+      // not be drawn as `port:a`: the root's selection (`port:a`, no origin)
+      // would light it instead.
+      final json = _fixtureJson();
+      final top =
+          (json['modules']! as Map<String, Object?>)['top']!
+              as Map<String, Object?>;
+      final ports = top['ports']! as Map<String, Object?>;
+      ports['a'] = ports.remove('x0');
+      final renamed = NetlistModel.fromJson(json);
+      final drawing = _draw(
+        renamed,
+        _mid,
+        const SelectedElement.boundaryPort(portId: 'port:a', portName: 'a'),
+        depth: 2,
+      )!;
+      expect(drawing.frames.single.id, 'top.u_mid');
+      expect(drawing.frames.single.pins.map((p) => p.id), <String>[
+        'top.u_mid:a',
+      ]);
+      expect(drawing.graph.cells.map((c) => c.id), <String>['top.g_in']);
+      expect(
+        <String>[
+          for (final p in drawing.graph.boundaryPorts) '${p.id} ${p.name}',
+        ],
+        <String>['port:@top/a a'],
+      );
+      expect(
+        drawing.origins['port:@top/a'],
+        const ElementOrigin(scope: _top, localId: 'port:a'),
+      );
+      expect(
+        <String>[
+          for (final e in drawing.graph.edges)
+            '${e.id} ${e.sourcePortId} ${e.targetPortId}',
+        ],
+        <String>[
+          '@top/e_2_0 port:@top/a top.g_in:A',
+          '@top/e_7_0 top.g_in:Y top.u_mid:a',
+        ],
+      );
+      // The layout input names the port the same way.
+      final input = buildElkConeLayoutInput(drawing.scopes);
+      final root = (input['children']! as List).cast<Map<String, Object?>>();
+      expect(root.map((n) => n['id']), contains('port:@top/a'));
+      expect(root.map((n) => n['id']), isNot(contains('port:a')));
+      expect(
+        (input['edges']! as List).cast<Map<String, Object?>>().map(
+          (e) => (e['sources']! as List).single,
+        ),
+        contains('port:@top/a'),
       );
     });
   });
