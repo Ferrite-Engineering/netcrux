@@ -2198,14 +2198,14 @@ The request is one `GET` for a public JSON file with a single `User-Agent` of th
 6. **Mandatory update.** With a manifest carrying `"mandatory": true` (or a running build below `min_supported_version`), expected: the banner renders with **no close button at all**. There is no way to hide it short of updating.
 7. **Manual check, up to date.** Help → Check for Updates (or the command palette, or the About box button). Expected: a transient *"Checking for updates…"* snackbar, replaced on completion by *"You're on the latest version (1.2.3)."*
 8. **Manual check, update available.** Expected: the in-flight snackbar is replaced by nothing — the banner is what reports it.
-9. **Manual check, offline.** Expected: *"Couldn't check for updates."* The app is otherwise unaffected; no dialog, no retry loop, no error in any feature flow.
+9. **Manual check, offline.** Expected: *"Could not check for updates."* The app is otherwise unaffected; no dialog, no retry loop, no error in any feature flow.
 10. **Auto-check off.** Settings → General → toggle "Automatically check for updates" off. Quit and relaunch against a manifest advertising a newer version. Expected: **no banner**. Then run Help → Check for Updates. Expected: the banner appears — a manual check always runs.
 11. **Settings persistence.** Toggle off, quit, relaunch, open Settings → General. Expected: the toggle is still off.
 12. **Web viewer.** Open the read-only web viewer against a manifest advertising a newer version. Expected: **no banner ever** — a web app self-updates on reload. The check itself still runs (it is what supplies the `server_time` watermark; see §11.3).
 
 #### Diagnostics-assisted verification
 
-The banner is driven entirely by `updateStatusProvider`'s four-state value. A build stuck showing (or not showing) the banner is either a wrong `UpdateStatus` or a stale dismissal — check which by running a manual check and watching which snackbar appears: a *"Couldn't check for updates"* toast with no banner means the fetch failed; no toast and no banner means the check reported "current".
+The banner is driven entirely by `updateStatusProvider`'s four-state value. A build stuck showing (or not showing) the banner is either a wrong `UpdateStatus` or a stale dismissal — check which by running a manual check and watching which snackbar appears: a *"Could not check for updates"* toast with no banner means the fetch failed; no toast and no banner means the check reported "current".
 
 #### Edge cases / break-it tests
 
