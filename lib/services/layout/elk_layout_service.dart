@@ -23,7 +23,6 @@ import 'package:netcrux/services/layout/elk_solver_stub.dart'
 // `kElkWebSolverAvailable` is false and the isolate path is used.
 import 'package:netcrux/services/layout/elk_web_solver_stub.dart'
     if (dart.library.js_interop) 'package:netcrux/services/layout/elk_web_solver_web.dart';
-import 'package:netcrux/services/layout/selector_bank.dart';
 
 export 'package:netcrux/services/layout/elk_layout_core.dart';
 export 'package:netcrux/services/layout/elk_layout_prep.dart'
