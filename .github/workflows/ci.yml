@@ -410,6 +410,17 @@ jobs:
           CRUX_MCP_SERVER_BIN: ${{ github.workspace }}/build/cli/bundle/bin/netcrux
         run: flutter test test/headless/cli_binary_live_test.dart --file-reporter json:build/cli-live.json
 
+      # crux_mcp's golden protocol transcripts (initialize, ping, protocol
+      # errors, line limit, tools) are server-agnostic and share the variable.
+      # They run in the package directory: the transcript path is relative.
+      - name: MCP protocol transcripts against the built binary
+        working-directory: crux-shared/packages/crux_mcp
+        env:
+          CRUX_MCP_SERVER_BIN: ${{ github.workspace }}/build/cli/bundle/bin/netcrux
+        run: |
+          dart pub get
+          dart test --tags reference-live --file-reporter json:${{ github.workspace }}/build/cli-transcripts.json
+
       # With the variable unset the test file declares nothing and the run is
       # green with zero tests, which is how this gate went unnoticed before.
       # Same parser as 'Test count did not shrink': the JSON report, never the
@@ -452,7 +463,51 @@ jobs:
           if done is None:
               sys.exit("::error::the JSON report has no 'done' event; the run did not finish")
           if ran < floor:
-              sys.exit(f"::error::{ran} tests ran, below the floor of {floor}. CRUX_MCP_SERVER_BIN unset or the test file lost declares no test.")
+              sys.exit(f"::error::{ran} tests ran, below the floor of {floor}. Either CRUX_MCP_SERVER_BIN was not set, or the test file no longer declares a test.")
+          if len(skipped) > ceiling:
+              sys.exit(f"::error::{len(skipped)} tests skipped, above the ceiling of {ceiling}.")
+          PY
+
+      # Five transcripts, none skipped; zero would mean the variable was lost.
+      - name: MCP transcripts ran
+        env:
+          TEST_REPORT: build/cli-transcripts.json
+          MIN_TESTS: '5'
+          MAX_SKIPPED: '0'
+        run: |
+          python3 - "$TEST_REPORT" <<'PY'
+          import json, os, sys
+          floor, ceiling = int(os.environ["MIN_TESTS"]), int(os.environ["MAX_SKIPPED"])
+          names, reasons, skipped, ran, done = {}, {}, [], 0, None
+          try:
+              lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          except OSError as err:
+              sys.exit(f"::error::no JSON test report at {sys.argv[1]} ({err})")
+          for line in lines:
+              if not line.startswith("{"):
+                  continue
+              e = json.loads(line)
+              kind = e.get("type")
+              if kind == "testStart":
+                  t = e["test"]
+                  names[t["id"]] = t["name"]
+                  reasons[t["id"]] = t.get("metadata", {}).get("skipReason") or ""
+              elif kind == "print" and e.get("messageType") == "skip":
+                  reasons[e["testID"]] = e["message"]
+              elif kind == "testDone" and not e["hidden"]:
+                  if e["skipped"]:
+                      skipped.append(e["testID"])
+                  else:
+                      ran += 1
+              elif kind == "done":
+                  done = e
+          print(f"{ran} tests ran (floor {floor}), {len(skipped)} skipped (ceiling {ceiling})")
+          for tid in skipped:
+              print(f"  skipped: {names.get(tid, tid)} -- {reasons.get(tid, '')}")
+          if done is None:
+              sys.exit("::error::the JSON report has no 'done' event; the run did not finish")
+          if ran < floor:
+              sys.exit(f"::error::{ran} tests ran, below the floor of {floor}. Either CRUX_MCP_SERVER_BIN was not set, or the test file no longer declares a test.")
           if len(skipped) > ceiling:
               sys.exit(f"::error::{len(skipped)} tests skipped, above the ceiling of {ceiling}.")
           PY
