@@ -60,10 +60,21 @@ class NetOverlayFilesNotifier extends Notifier<List<LoadedNetOverlay>> {
     return source;
   }
 
+  /// Bumped by every [restore] and [clear]: a restore still reading when a
+  /// newer restore or a clear arrives drops its result.
+  int _restoreGeneration = 0;
+
   /// Replaces the list with [paths], each read now. A file that cannot be
   /// read is kept with its error, so Diagnostics says so and the next save
   /// still names it.
+  ///
+  /// The reads take time, and callers may not await this (a tab restored at
+  /// launch). So the result is dropped when the tab closed meanwhile, or a
+  /// newer [restore] or a [clear] came in, and a file [load]ed while it read
+  /// is kept after the restored ones rather than overwritten.
   Future<void> restore(List<String> paths) async {
+    final generation = ++_restoreGeneration;
+    final before = state;
     final files = <LoadedNetOverlay>[];
     for (final path in paths) {
       try {
@@ -72,11 +83,19 @@ class NetOverlayFilesNotifier extends Notifier<List<LoadedNetOverlay>> {
         files.add(LoadedNetOverlay(path: path, error: e));
       }
     }
-    state = List<LoadedNetOverlay>.unmodifiable(files);
+    if (!ref.mounted || generation != _restoreGeneration) return;
+    final restored = <String>{for (final f in files) f.path};
+    state = List<LoadedNetOverlay>.unmodifiable(<LoadedNetOverlay>[
+      ...files,
+      // Loaded while the restore read, so not among what it replaces.
+      for (final f in state)
+        if (!before.contains(f) && !restored.contains(f.path)) f,
+    ]);
   }
 
   /// Removes every overlay file.
   void clear() {
+    _restoreGeneration++;
     if (state.isEmpty) return;
     state = const <LoadedNetOverlay>[];
   }

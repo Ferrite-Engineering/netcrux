@@ -13,6 +13,7 @@ import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/domain/models/session/netcrux_session.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
@@ -72,8 +73,9 @@ NetcruxSession _session() => const NetcruxSession(
 /// [container].
 Future<SessionController> _controller(
   WidgetTester tester,
-  ProviderContainer container,
-) async {
+  ProviderContainer container, {
+  Future<void> Function(List<String> paths)? persistOverlayFiles,
+}) async {
   late SessionController controller;
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -88,6 +90,7 @@ Future<SessionController> _controller(
                 container: container,
                 context: context,
                 l10n: L10N.of(context),
+                persistOverlayFiles: persistOverlayFiles,
               );
               return const SizedBox.shrink();
             },
@@ -185,6 +188,77 @@ void main() {
 
       // The generic failure envelope is used (exact reason varies).
       expect(find.textContaining('Could not load session'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group("SessionController.apply — a session's overlays", () {
+    // The tab payload is what a restart rebuilds a tab from, so applying a
+    // session hands its overlay paths to the payload as well as the tab.
+    NetcruxSession withOverlays(List<String> paths) => NetcruxSession(
+      version: NetcruxSession.currentVersion,
+      sourceFilePaths: const <String>['/rev/top.v'],
+      topModule: 'top',
+      scopePath: const <String>[],
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      selectionJson: null,
+      overlayMode: null,
+      expandedScopeKeys: const <String>[],
+      overlayFiles: paths,
+    );
+
+    testWidgets('are written to the tab payload, and are loaded', (
+      tester,
+    ) async {
+      final overlay = writeFile(
+        'lint.json',
+        '{"version": 1, "items": [{"kind": "cell", "path": "top.q", '
+            '"color": "#ff0000"}]}',
+      );
+      final container = _container();
+      addTearDown(container.dispose);
+      final persisted = <List<String>>[];
+      final controller = await _controller(
+        tester,
+        container,
+        persistOverlayFiles: (paths) async => persisted.add(paths),
+      );
+
+      await tester.runAsync(() => controller.apply(withOverlays([overlay])));
+
+      expect(persisted, [
+        [overlay],
+      ]);
+      expect(container.read(netOverlayFilesProvider.notifier).paths, [
+        overlay,
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an overlay-free session clears the payload and the tab', (
+      tester,
+    ) async {
+      final overlay = writeFile('old.json', '{"version": 1, "items": []}');
+      final container = _container();
+      addTearDown(container.dispose);
+      await tester.runAsync(
+        () => container.read(netOverlayFilesProvider.notifier).load(overlay),
+      );
+      final persisted = <List<String>>[];
+      final controller = await _controller(
+        tester,
+        container,
+        persistOverlayFiles: (paths) async => persisted.add(paths),
+      );
+
+      await tester.runAsync(
+        () => controller.apply(withOverlays(const <String>[])),
+      );
+
+      expect(persisted, [<String>[]]);
+      expect(container.read(netOverlayFilesProvider), isEmpty);
       expect(tester.takeException(), isNull);
     });
   });

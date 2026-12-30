@@ -561,7 +561,13 @@ _Target _textTarget(int number, _Node node, NetOverlayKind kind) {
   int? bit;
   final select = _bitSuffix.firstMatch(terminal);
   if (select != null) {
-    bit = int.parse(select[1]!);
+    bit = int.tryParse(select[1]!);
+    if (bit == null) {
+      throw NetOverlayFormatException(
+        node.line,
+        'item $number has a bit index too large to read',
+      );
+    }
     terminal = terminal.substring(0, select.start);
   }
   final segments = <String>[
@@ -717,10 +723,13 @@ class _JsonReader {
     if (match == null) _fail('unexpected "${_text[_at]}"');
     _at = match.end;
     final text = match[0]!;
-    return match[2] == null && match[3] == null
-        ? int.parse(text)
-        : double.parse(text);
+    if (match[2] == null && match[3] == null) {
+      return int.tryParse(text) ?? _fail('a number too large to read');
+    }
+    return double.parse(text);
   }
+
+  static final RegExp _fourHex = RegExp(r'^[0-9a-fA-F]{4}$');
 
   String _string() {
     _at++; // the opening quote
@@ -758,9 +767,13 @@ class _JsonReader {
           out.write('\t');
         case 'u':
           if (_at + 4 > _text.length) _fail(r'a short \u escape');
-          final code = int.tryParse(_text.substring(_at, _at + 4), radix: 16);
-          if (code == null) _fail(r'a \u escape that is not hexadecimal');
-          out.writeCharCode(code);
+          final digits = _text.substring(_at, _at + 4);
+          // Exactly four hex digits: int.tryParse alone admits a sign
+          // ("-001" reads as -1, which writeCharCode refuses).
+          if (!_fourHex.hasMatch(digits)) {
+            _fail(r'a \u escape that is not four hexadecimal digits');
+          }
+          out.writeCharCode(int.parse(digits, radix: 16));
           _at += 4;
         default:
           _fail('an unknown escape "\\$e"');

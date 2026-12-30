@@ -127,6 +127,14 @@ const String kCxpSourceFileAmbiguous =
 const String kCxpSourceCellsElsewhere =
     'some cells from those lines are in other modules';
 
+/// The reason an `overlay` artifact is refused, sent to the peer in place of
+/// the reader's own message (which can quote a value from the file): the
+/// line of the problem when the file was read, else that it could not be
+/// read. Never the path and never the file's content (CXP §11.3).
+String cxpOverlayRefusalReason(int? line) => line == null
+    ? 'the overlay could not be read'
+    : 'the overlay does not follow the format at line $line';
+
 /// What NetCrux does when a peer asks (`cruxCxpRequestHandlerProvider`), for the
 /// v1 request messages it honours:
 ///
@@ -1401,9 +1409,15 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
                   (payload) => payload.copyWith(overlayFiles: paths),
                 ),
     );
-    final refused = outcome.refused;
-    if (refused != null) return (honored: false, reason: refused);
-    return (honored: true, reason: null);
+    if (outcome.refused == null) return (honored: true, reason: null);
+    // The parser's message can quote a value from the file it read, so the
+    // peer is answered with fixed text that names at most the line: a
+    // hostile peer pointing at a local JSON file learns nothing of its
+    // content (CXP §11.3, reasons are fixed strings).
+    return (
+      honored: false,
+      reason: cxpOverlayRefusalReason(outcome.refusedLine),
+    );
   }
 
   /// A run directory (`flow_run`) or a run's timing report

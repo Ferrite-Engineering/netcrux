@@ -135,7 +135,35 @@ void main() {
       final env = boot();
       final ack = await ask(env.handler, file.path);
       expect(ack.honored, isFalse);
-      expect(ack.reason, 'line 3: item 1 has no "path"');
+      expect(ack.reason, 'the overlay does not follow the format at line 3');
+      expect(env.tab.read(netOverlayFilesProvider), isEmpty);
+    },
+  );
+
+  test(
+    "the reason never quotes the file's content, only its line",
+    () async {
+      // A peer pointing at any local JSON file must not get its values back.
+      final file = overlay(
+        'config.json',
+        '{"version":"s3cret","items":[]}',
+      );
+      final items = overlay('other.json', '{"version":1,"items":"t0ken"}');
+      final env = boot();
+      for (final f in <File>[file, items]) {
+        final ack = await ask(env.handler, f.path);
+        expect(ack.honored, isFalse);
+        expect(ack.reason, 'the overlay does not follow the format at line 1');
+        expect(ack.reason, isNot(contains('s3cret')));
+        expect(ack.reason, isNot(contains('t0ken')));
+      }
+      // A file that is not UTF-8 is refused without a line.
+      final binary = File(p.join(dir.path, 'bin.json'))
+        ..writeAsBytesSync(<int>[0xff, 0xfe, 0x00, 0x22]);
+      expect(
+        (await ask(env.handler, binary.path)).reason,
+        'the overlay could not be read',
+      );
       expect(env.tab.read(netOverlayFilesProvider), isEmpty);
     },
   );

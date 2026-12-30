@@ -10,8 +10,15 @@
 
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/netlist_layout.dart';
+import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/netlist/port_direction.dart';
 import 'package:netcrux/domain/models/overlay/net_overlay.dart';
+import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
+import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/viewer/rendering/schematic_painter.dart';
 import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
@@ -50,6 +57,92 @@ List<(Rect, Paint)> _rects(List<RecordedInvocation> calls, int rgb) => [
         call.invocation.positionalArguments[1] as Paint,
       ),
 ];
+
+/// Two nets: `u_a:Y` to `port:y` (net 4, wires (100, 60) to (160, 38) and
+/// (100, 70) to (160, 90)) and `u_b:Y` to `port:z` (net 5, wire (100, 160)
+/// to (160, 138)). A wire's net is read from its `e_<net>_<k>` id.
+LaidOutGraph _twoNets() {
+  SchematicCell gate(String id) => SchematicCell(
+    id: id,
+    kind: CellKind.andGate,
+    type: r'$and',
+    ports: <SchematicPort>[
+      SchematicPort(
+        id: '$id:Y',
+        name: 'Y',
+        direction: PortDirection.output,
+        side: SchematicPortSide.east,
+      ),
+    ],
+  );
+  SchematicBoundaryPort port(String name) => SchematicBoundaryPort(
+    id: 'port:$name',
+    name: name,
+    direction: PortDirection.output,
+    width: 1,
+  );
+  final graph = SchematicGraph(
+    moduleName: 'top',
+    cells: <SchematicCell>[gate('u_a'), gate('u_b')],
+    boundaryPorts: <SchematicBoundaryPort>[port('y'), port('z')],
+    edges: const <SchematicEdge>[
+      SchematicEdge(
+        id: 'e_4_0',
+        sourcePortId: 'u_a:Y',
+        targetPortId: 'port:y',
+        netId: 4,
+      ),
+      SchematicEdge(
+        id: 'e_4_1',
+        sourcePortId: 'u_a:Y',
+        targetPortId: 'port:y',
+        netId: 4,
+      ),
+      SchematicEdge(
+        id: 'e_5_0',
+        sourcePortId: 'u_b:Y',
+        targetPortId: 'port:z',
+        netId: 5,
+      ),
+    ],
+  );
+  const layout = NetlistLayout(
+    nodes: <NodePosition>[
+      NodePosition(
+        id: 'u_a',
+        bounds: BoundingBox(x: 20, y: 30, width: 80, height: 60),
+      ),
+      NodePosition(
+        id: 'u_b',
+        bounds: BoundingBox(x: 20, y: 130, width: 80, height: 60),
+      ),
+      NodePosition(
+        id: 'port:y',
+        bounds: BoundingBox(x: 160, y: 30, width: 16, height: 16),
+      ),
+      NodePosition(
+        id: 'port:z',
+        bounds: BoundingBox(x: 160, y: 130, width: 16, height: 16),
+      ),
+    ],
+    edges: <EdgeRoute>[
+      EdgeRoute(
+        id: 'e_4_0',
+        points: <LayoutPoint>[LayoutPoint(100, 60), LayoutPoint(160, 38)],
+      ),
+      EdgeRoute(
+        id: 'e_4_1',
+        points: <LayoutPoint>[LayoutPoint(100, 70), LayoutPoint(160, 90)],
+      ),
+      EdgeRoute(
+        id: 'e_5_0',
+        points: <LayoutPoint>[LayoutPoint(100, 160), LayoutPoint(160, 138)],
+      ),
+    ],
+    bounds: BoundingBox(x: 0, y: 0, width: 200, height: 200),
+  );
+  return LaidOutGraph(graph: graph, layout: layout);
+}
 
 String _describe(List<RecordedInvocation> calls) => <String>[
   for (final call in calls)
@@ -170,6 +263,45 @@ void main() {
         ),
       ),
       without,
+    );
+  });
+
+  test('two nets marked by identical items each get their badge', () {
+    // A report flags many nets with one message: the looks are equal, and
+    // each net is still badged, once, at the middle of its first wire's
+    // first segment.
+    const look = NetOverlayLook(
+      severity: NetOverlaySeverity.warning,
+      notes: <NetOverlayNote>[
+        NetOverlayNote(
+          severity: NetOverlaySeverity.warning,
+          message: 'unsynchronised crossing',
+          source: 'cdc',
+        ),
+      ],
+    );
+    final calls = _paint(
+      _twoNets(),
+      const NetOverlayScopeMarks(nets: <int, NetOverlayLook>{4: look, 5: look}),
+    );
+    final badges = <Offset>[
+      for (final call in calls)
+        if (call.invocation.memberName == #drawCircle &&
+            ((call.invocation.positionalArguments[2] as Paint).color
+                        .toARGB32() &
+                    0xFFFFFF) ==
+                0xff7f0e)
+          call.invocation.positionalArguments[0] as Offset,
+    ];
+    // Net 5's one wire, and one of net 4's two wires (whichever the scene
+    // walks first), never both.
+    expect(badges, hasLength(2));
+    expect(badges, contains(const Offset(130, 149)));
+    expect(
+      badges.where(
+        (b) => b == const Offset(130, 49) || b == const Offset(130, 80),
+      ),
+      hasLength(1),
     );
   });
 }

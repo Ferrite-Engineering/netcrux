@@ -2087,7 +2087,10 @@ class SchematicCanvasRenderObject extends RenderBox {
       final wires = scene.wires;
       final candidates = scene.wiresIn(visibleRect);
       final candidateCount = candidates?.length ?? wires.length;
-      final labelled = <NetOverlayLook>{};
+      // One label and badge per net, keyed on the net and not on its look:
+      // a report flags many nets with one message, and each gets its badge
+      // (the SVG export badges every marked net the same way).
+      final labelled = <Object?>{};
       for (var k = 0; k < candidateCount; k++) {
         final i = candidates == null ? k : candidates[k];
         final edge = wires[i];
@@ -2112,7 +2115,7 @@ class SchematicCanvasRenderObject extends RenderBox {
           path.lineTo(edge.points[p].x, edge.points[p].y);
         }
         canvas.drawPath(path, paint);
-        if (labelled.add(look)) {
+        if (labelled.add(netId)) {
           final a = edge.points[0];
           final b = edge.points[1];
           final mid = Offset((a.x + b.x) / 2, (a.y + b.y) / 2);

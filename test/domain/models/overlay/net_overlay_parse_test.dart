@@ -85,6 +85,37 @@ void main() {
       expect(_messageOf('{\n"a": tru}'), startsWith('line 2: not JSON'));
     });
 
+    test('an integer too large to read, at its line', () {
+      // 20 digits: past the largest 64-bit integer (19 digits).
+      const text =
+          '{\n  "version": 1,\n  "items": [\n'
+          '    {"kind": "net", "path": "top.n",\n'
+          '     "bit": 99999999999999999999}\n  ]\n}';
+      expect(_lineOf(text), 5);
+      expect(_messageOf(text), contains('too large'));
+      // The same in a style-file target's bit select, at the target.
+      const style =
+          '[\n  {"kind": "term", "color": "#000000",\n'
+          '   "target": "u1:A[99999999999999999999]"}\n]';
+      expect(_lineOf(style), 3);
+      expect(_messageOf(style), contains('too large'));
+    });
+
+    test(r'a \u escape that is not exactly four hex digits, at its line', () {
+      expect(
+        _lineOf('{\n  "version": 1,\n  "items": [],\n  "source": "\\u-001"\n}'),
+        4,
+      );
+      expect(
+        _lineOf('{\n  "source": "\\u+0041",\n  "version": 1, "items": []}'),
+        2,
+      );
+      expect(
+        _lineOf('{\n  "source": "\\u00g1", "version": 1, "items": []}'),
+        2,
+      );
+    });
+
     test('a version other than 1', () {
       expect(_lineOf('{\n  "version": 2,\n  "items": []\n}'), 2);
       expect(

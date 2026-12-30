@@ -1023,15 +1023,17 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       return;
     }
     if (!mounted) return;
-    await ref
-        .read(netcruxWorkspaceProvider.notifier)
-        .openTab(
-          displayName: p.basenameWithoutExtension(path),
-          payload: NetcruxTabPayload(
-            sourceFiles: session.sourceFilePaths,
-            topModule: session.topModule,
-          ),
-        );
+    final workspace = ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = await workspace.openTab(
+      displayName: p.basenameWithoutExtension(path),
+      payload: NetcruxTabPayload(
+        sourceFiles: session.sourceFilePaths,
+        topModule: session.topModule,
+        overlayFiles: session.overlayFiles.isEmpty
+            ? null
+            : session.overlayFiles,
+      ),
+    );
     if (!mounted) return;
     // The session read and its tab is open: now it is a recent project.
     ref.read(recentProjects.provider.notifier).markOpened(path);
@@ -1041,6 +1043,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       container: container,
       context: context,
       l10n: l10n,
+      // openTab may have focused a tab already open on these sources, which
+      // keeps its payload: the session's overlays are written to it here.
+      persistOverlayFiles: (paths) =>
+          workspace.setTabOverlayFiles(tabId, paths),
     ).apply(session);
   }
 

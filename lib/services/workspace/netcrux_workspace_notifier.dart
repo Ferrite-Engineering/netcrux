@@ -144,6 +144,16 @@ class NetcruxWorkspaceNotifier extends WorkspaceNotifier<NetcruxTabPayload> {
     return tabId;
   }
 
+  /// Records [paths] as the overlay files of tab [tabId], so a restart
+  /// restores them; an empty list clears the field.
+  Future<void> setTabOverlayFiles(TabId tabId, List<String> paths) =>
+      updateTabPayload(
+        tabId,
+        (payload) => paths.isEmpty
+            ? payload.copyWith(clearOverlayFiles: true)
+            : payload.copyWith(overlayFiles: paths),
+      );
+
   @override
   Future<PaneId> splitPaneRight() async {
     final before = (await future).panes.length;

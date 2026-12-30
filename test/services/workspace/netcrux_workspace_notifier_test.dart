@@ -147,6 +147,37 @@ void main() {
     },
   );
 
+  test(
+    "setTabOverlayFiles records a tab's overlays for a restart, and clears",
+    () async {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      await container.read(netcruxWorkspaceProvider.future);
+      final notifier = container.read(netcruxWorkspaceProvider.notifier);
+      final a = await notifier.openTab(
+        displayName: 'a',
+        payload: const NetcruxTabPayload(
+          sourceFiles: ['/d/a.v'],
+          overlayFiles: ['/r/old.json'],
+        ),
+      );
+
+      await notifier.setTabOverlayFiles(a, const ['/r/lint.json']);
+      await notifier.flushPendingSave();
+      final reloadContainer = makeContainer();
+      addTearDown(reloadContainer.dispose);
+      final reloaded = await reloadContainer.read(
+        netcruxWorkspaceProvider.future,
+      );
+      expect(reloaded.tabs.single.payload.overlayFiles, ['/r/lint.json']);
+
+      // An overlay-free session leaves the tab none, not its old ones.
+      await notifier.setTabOverlayFiles(a, const []);
+      final ws = container.read(netcruxWorkspaceProvider).value!;
+      expect(ws.tabs.single.payload.overlayFiles, isNull);
+    },
+  );
+
   test('splitPaneRight + closePane round-trip', () async {
     final container = makeContainer();
     addTearDown(container.dispose);

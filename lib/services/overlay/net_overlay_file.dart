@@ -57,5 +57,11 @@ Future<NetOverlaySource> readNetOverlayFile(String path) async {
     return NetOverlaySource(path: path, document: parseNetOverlay(text));
   } on NetOverlayFormatException catch (e) {
     throw NetOverlayLoadException(e.toString(), line: e.line);
+  } on FormatException {
+    // A backstop: the reader turns every malformed input it knows into a
+    // NetOverlayFormatException, so this is an input it missed.
+    throw const NetOverlayLoadException(
+      'the overlay does not follow the format',
+    );
   }
 }

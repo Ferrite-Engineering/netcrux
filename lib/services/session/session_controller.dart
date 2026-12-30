@@ -48,7 +48,13 @@ class SessionController {
     required this.container,
     required this.context,
     required this.l10n,
+    this.persistOverlayFiles,
   });
+
+  /// Writes the overlay paths of a session [apply] restored into the tab's
+  /// payload (an empty list clears them), so a restart restores what the
+  /// session showed. Null where there is no tab payload to write.
+  final Future<void> Function(List<String> paths)? persistOverlayFiles;
 
   /// The container the controller reads / writes providers through.
   /// Pass the active tab's container so per-tab state (project,
@@ -229,6 +235,9 @@ class SessionController {
     await container
         .read(netOverlayFilesProvider.notifier)
         .restore(session.overlayFiles);
+    // And into the tab's payload, which a restart rebuilds the tab from: the
+    // session's overlays, or none (a tab that had its own before keeps none).
+    await persistOverlayFiles?.call(session.overlayFiles);
 
     final camera = ViewportTransform(
       zoom: SchematicViewportLimits.clampZoom(session.zoom),

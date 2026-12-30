@@ -8,6 +8,7 @@
 // gone at restore is said. Targets are `spec/fixtures/counter.json`'s, by
 // hand: `top.q_reg` is a cell of `top`, `u_inc` an instance of `inc`.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -84,7 +85,7 @@ void main() {
   test('a load adds the file and places its items', () async {
     await designLoaded();
     final outcome = await loadNetOverlayIntoTab(container, '/r/lint.json');
-    expect(outcome, (refused: null, placed: 1, total: 3));
+    expect(outcome, (refused: null, refusedLine: null, placed: 1, total: 3));
     expect(container.read(netOverlayFilesProvider.notifier).paths, [
       '/r/lint.json',
     ]);
@@ -106,6 +107,7 @@ void main() {
       persist: (paths) async => persisted = paths,
     );
     expect(outcome.refused, startsWith('line 3: "width" is 0'));
+    expect(outcome.refusedLine, 3);
     expect(persisted, isNull);
     expect(container.read(netOverlayFilesProvider.notifier).paths, [
       '/r/lint.json',
@@ -232,5 +234,82 @@ void main() {
         isA<NetOverlayLoadException>().having((e) => e.line, 'line', 3),
       ),
     );
+    // Inputs the reader once let through as raw Dart errors: each is now a
+    // refusal with its line.
+    final huge = File('${dir.path}/huge.json')
+      ..writeAsStringSync(
+        '{"version": 1,\n "items": [{"bit":\n 1e2, "n":\n'
+        ' 99999999999999999999}]}',
+      );
+    await expectLater(
+      readNetOverlayFile(huge.path),
+      throwsA(
+        isA<NetOverlayLoadException>().having((e) => e.line, 'line', 4),
+      ),
+    );
+    final escape = File('${dir.path}/escape.json')
+      ..writeAsStringSync('{"version": 1,\n "source": "\\u-001", "items": []}');
+    await expectLater(
+      readNetOverlayFile(escape.path),
+      throwsA(
+        isA<NetOverlayLoadException>().having((e) => e.line, 'line', 2),
+      ),
+    );
+  });
+
+  group('a restore still reading when something else changes the list', () {
+    late Map<String, Completer<NetOverlaySource>> pending;
+    setUp(() {
+      pending = <String, Completer<NetOverlaySource>>{};
+      final notifier = container.read(netOverlayFilesProvider.notifier);
+      final immediate = notifier.reader;
+      notifier.reader = (path) {
+        final gate = pending[path];
+        return gate == null ? immediate(path) : gate.future;
+      };
+    });
+
+    NetOverlaySource sourceOf(String path) => NetOverlaySource(
+      path: path,
+      document: parseNetOverlay('{"version": 1, "items": []}'),
+    );
+
+    test('keeps a file loaded meanwhile, after the restored ones', () async {
+      final notifier = container.read(netOverlayFilesProvider.notifier);
+      pending['/r/slow.json'] = Completer<NetOverlaySource>();
+      final restoring = notifier.restore(<String>['/r/slow.json']);
+      await notifier.load('/r/lint.json');
+      pending['/r/slow.json']!.complete(sourceOf('/r/slow.json'));
+      await restoring;
+      expect(notifier.paths, ['/r/slow.json', '/r/lint.json']);
+    });
+
+    test('drops its result after a clear or a newer restore', () async {
+      final notifier = container.read(netOverlayFilesProvider.notifier);
+      pending['/r/slow.json'] = Completer<NetOverlaySource>();
+      var restoring = notifier.restore(<String>['/r/slow.json']);
+      notifier.clear();
+      pending['/r/slow.json']!.complete(sourceOf('/r/slow.json'));
+      await restoring;
+      expect(notifier.paths, isEmpty);
+
+      pending['/r/slow.json'] = Completer<NetOverlaySource>();
+      restoring = notifier.restore(<String>['/r/slow.json']);
+      await notifier.restore(<String>['/r/lint.json']);
+      pending['/r/slow.json']!.complete(sourceOf('/r/slow.json'));
+      await restoring;
+      expect(notifier.paths, ['/r/lint.json']);
+    });
+
+    test('drops its result when the tab closed meanwhile', () async {
+      final tab = ProviderContainer();
+      final notifier = tab.read(netOverlayFilesProvider.notifier);
+      final gate = Completer<NetOverlaySource>();
+      notifier.reader = (path) => gate.future;
+      final restoring = notifier.restore(<String>['/r/slow.json']);
+      tab.dispose();
+      gate.complete(sourceOf('/r/slow.json'));
+      await expectLater(restoring, completes);
+    });
   });
 }

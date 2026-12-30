@@ -1071,10 +1071,18 @@ class WorkspaceActionDispatcher {
     final container = _ref.activeTabContainerOrNull(context);
     if (container == null) return;
     final l10n = L10N.of(context);
+    // Read before the await: `ref` is invalid across an async gap.
+    final workspace = _ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = _ref.read(netcruxWorkspaceProvider).value?.activeTabId;
     final controller = SessionController(
       container: container,
       context: context,
       l10n: l10n,
+      // The session's overlays go into the tab's payload too, so a restart
+      // keeps what the session showed.
+      persistOverlayFiles: tabId == null
+          ? null
+          : (paths) => workspace.setTabOverlayFiles(tabId, paths),
     );
     await controller.openPicker();
   }
