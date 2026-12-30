@@ -135,7 +135,8 @@ primary element. NetCrux never sends `request_open_source`.
 | `request_highlight` | `net` | Looks the net up by name in the current scope and selects the whole wire. |
 | `request_highlight` | `instance`, `port` | Validated against the current scope's graph, then selected. |
 | `request_highlight` | `signal`, or a `net` / `instance` / `port` that did not resolve exactly | Matches the last path segment against the current scope's nets, then boundary ports, then cells. |
-| `request_highlight` | `source` | Opens the location with your configured editor command. |
+| `request_highlight` | `source` naming a line or a range, `<file>:<line>[-<line>]` (from NetCrux 2.1) | Selects and frames the cells those lines became. See [Show in Schematic from a source line](#show-in-schematic). |
+| `request_highlight` | `source`, any other form | Opens the location with your configured editor command. |
 | `request_highlight` | `marker`, `rule`, `test`, `breakpoint`, unknown | `honored: false` with a reason. Never throws. |
 | `notify_selection` | first `signal` / `instance` / `port` / `net` that resolves | Selected exactly as for `request_highlight`. No ack: `notify_selection` is fire-and-forget. |
 | `request_open_source` | – | `{file_path, line, column?}` handed to the editor command. |
@@ -182,6 +183,42 @@ start SimCrux.
 Each NetCrux window announces the name of the design in its active tab, so
 another product's **Cross-probe to** menu can tell two NetCrux windows apart.
 
+### Show in Schematic from a source line (from NetCrux 2.1) {#show-in-schematic}
+
+A `request_highlight` whose element is a `source` naming a line or a range
+asks NetCrux what those lines became:
+
+```json
+{ "kind": "request_highlight", "payload": { "element": { "kind": "source", "path": "rtl/alu.v:12-18" } } }
+```
+
+The path is `<file>:<line>[-<line>]`: the file relative to the project root
+with `/` separators, lines counted from 1, both ends included.
+`<file>:<line>:<col>` is read as that line. NetCrux selects every cell whose
+Yosys `src` attribute (or, for a gate-level netlist, the line the native
+reader recorded) covers one of the lines, shows the scope they are in and
+frames them. A statement written over several lines is found from any of its
+lines, and a cell synthesis merged from several statements from any of them.
+It works in every edition. This is what VS Code's **Show in Schematic** sends,
+and what the [source pane](../source-and-inspection.md#source-pane)
+does inside NetCrux Pro.
+
+The file is matched against the files the design's `src` attributes name: by
+its trailing path segments, so `rtl/alu.v` finds `/work/rtl/alu.v`. NetCrux
+opens no file for this request. A relative path is only ever compared with
+the design's own sources; an absolute path has to lie inside a directory you
+have open, as an editor path does; a path with `..` is refused.
+
+| Answer | When |
+| --- | --- |
+| `honored: true` | The cells were selected. When the lines also became cells of another module, the reason says `some cells from those lines are in other modules`: one scope is shown at a time. |
+| `honored: false`, `no cell of the open design comes from those lines` | Nothing on the schematic comes from those lines: a comment, a declaration, a file that is not part of the design. The selection is left as it was. |
+| `honored: false`, `the file names more than one source of the open design` | The path matches two files of the design (two `alu.v` in different directories). Send a longer path. |
+| `honored: false`, `No design loaded` or `No active tab` | Nothing to look the lines up in. |
+
+A `source` sent as a `file://` URI, or as a path with no line, still opens in
+your editor.
+
 ## Path formats: the interop contract {#path-formats}
 
 This is the part another tool has to get right.
@@ -192,7 +229,8 @@ This is the part another tool has to get right.
 | `port` | `top.parent.cellName.portName`; a boundary port is `top.parent.portName` |
 | `net` | `top.parent.netName`; an anonymous wire is `top.parent:net:<edgeId>` |
 | `scope` | `top.parent.cellName` |
-| `source` | `file:///abs/path.v#L<line>[:C<column>]` |
+| `source` | `file:///abs/path.v#L<line>[:C<column>]`, opened in your editor |
+| `source` (from NetCrux 2.1) | `<file>:<line>[-<line>]`, relative to the project root: [shown on the schematic](#show-in-schematic) |
 | `signal` (from NetCrux 1.2) | `top.parent.netName`, an RTL name |
 | `cell` (from NetCrux 1.2) | `top.<flat cell name>`, as the netlist names the cell |
 | `property` (from NetCrux 1.2) | `<file>:<line>[:<col>]`, relative to the project root |

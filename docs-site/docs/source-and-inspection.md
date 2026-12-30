@@ -54,6 +54,14 @@ The **RTL source pane** brings the HDL into the app, kept in step with the schem
 
     The pane keeps a **bidirectional source ↔ schematic index**: identifiers in the source that map to schematic elements are underlined, and clicking one selects that element on the canvas beside the pane. **Jump to element** in the pane's status bar selects the element under the last identifier you clicked again.
 
+4. **See what a line became (from 2.1).**
+
+    Click a line number to select that line, and Shift-click another line number to select the lines between. Right-click and choose **Show in Schematic**: NetCrux selects every cell those lines became (operators, registers, instances and gates) and frames them on the schematic, moving to the scope they are in. A statement written over several lines is found from any of its lines, and a cell synthesis merged from several statements from any of them. Right-click a line outside the selection to ask about that line alone.
+
+    When no cell comes from the lines (a comment, a declaration, a blank line), a message says so and the schematic stays as it was. When the lines also became cells of another module, the cells of one module are shown and a message says how many more are elsewhere.
+
+    The same works from VS Code and from other cross-probe peers: see [Cross-probe (CXP)](integrations/cxp.md#show-in-schematic).
+
 The code lays out at its own width: in a narrow dock, long lines scroll sideways inside the pane rather than being cut off, and the file path above the code shortens to fit. Widen the dock by dragging its edge.
 
 !!! note "File size budget"
