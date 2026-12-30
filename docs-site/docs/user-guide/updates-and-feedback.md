@@ -16,7 +16,7 @@ NetCrux checks a release manifest and tells you when a newer version is out. It 
 
 **Turning it off.** `Settings → General → Automatically check for updates` (on by default). It gates the launch check, the daily check and the on-resume check. Installations deployed by an organization's packaging tooling (MSI, `.deb` or `.rpm`) skip the check entirely.
 
-**Checking by hand.** `Help → Check for Updates` (in the NetCrux application menu on macOS), the command palette, or the **Check for Updates** button in the About box (++f1++). The manual check runs even when the automatic setting is off. You get a "Checking for updates…" notice, then either the banner, "You're on the latest version (x.y.z).", or "Couldn't check for updates."
+**Checking by hand.** `Help → Check for Updates` (in the NetCrux application menu on macOS), the command palette, or the **Check for Updates** button in the About box (++f1++). The manual check runs even when the automatic setting is off. You get a "Checking for updates…" notice, then either the banner, "You're on the latest version (x.y.z).", or "Could not check for updates."
 
 **What is sent.** A plain `GET` for a static manifest. The only thing it carries is your app version and operating system, in the `User-Agent` header. Never design, source, netlist or session data.
 
