@@ -19,7 +19,7 @@ import 'package:path/path.dart' as p;
 
 import 'support/fake_elaborator.dart';
 
-/// The definitions the suite's tool contracts give the three tools.
+/// The definitions the suite's tool contracts give the four tools.
 const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
   <String, Object?>{
     'name': 'info',
@@ -108,6 +108,36 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
       'required': <String>['design', 'name'],
     },
   },
+  // The 2.1 addendum's `render` (netcrux#103): its fields undescribed, to
+  // fit the Pro server's 4,000-character budget.
+  <String, Object?>{
+    'name': 'render',
+    'description': 'Draw cones, nets or instances to an SVG, as the app does.',
+    'inputSchema': <String, Object?>{
+      'type': 'object',
+      'properties': <String, Object?>{
+        'design': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'top': <String, Object?>{'type': 'string'},
+        'cone': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'net': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'instance': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'svg': <String, Object?>{'type': 'string'},
+      },
+      'required': <String>['design', 'svg'],
+    },
+  },
 ];
 
 void main() {
@@ -166,15 +196,17 @@ void main() {
         'info': 421,
         'search': 635,
         'connections': 568,
+        // netcrux#103; the Pro server's budget leaves it no more.
+        'render': 419,
       });
-      expect(kNetCruxMcpInstructions.length, 515);
+      expect(kNetCruxMcpInstructions.length, 568);
     });
 
     test('the open-core binary lists only the free tools', () {
       final names = cli(
         FakeElaborator.failing(),
       ).commands.map((c) => c.tool.name);
-      expect(names, <String>['info', 'search', 'connections']);
+      expect(names, <String>['info', 'search', 'connections', 'render']);
     });
   });
 

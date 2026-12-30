@@ -12,6 +12,7 @@ const List<String> kNetcruxMcpToolNames = <String>[
   'info',
   'search',
   'connections',
+  'render',
   'cone',
   'trace_x',
 ];

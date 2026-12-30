@@ -12,7 +12,7 @@ import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
-import 'package:netcrux/services/layout/elk_layout_service.dart';
+import 'package:netcrux/services/layout/elk_layout_core.dart';
 
 // A wide `case` statement elaborates to one `$pmux` whose select input is
 // driven by one comparator per case item. The comparators read the case

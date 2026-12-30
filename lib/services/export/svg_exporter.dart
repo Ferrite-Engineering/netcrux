@@ -42,6 +42,33 @@ class SvgExportPalette {
     undriven: '#F2B8B5',
   );
 
+  /// The colours of the app's dark theme (`NetcruxTheme.dark()` through
+  /// `svgExportPaletteFromTheme`), for a renderer with no Flutter theme to
+  /// read: the headless `netcrux render`. A test holds them to the theme.
+  static const SvgExportPalette netcruxDark = SvgExportPalette(
+    background: '#17130B',
+    body: '#39342B',
+    stroke: '#EBE1D4',
+    label: '#EBE1D4',
+    wire: '#D0C5B4',
+    port: '#B1CFA9',
+    pin: '#EAC16C',
+    undriven: '#FFB4AB',
+  );
+
+  /// The colours of the app's light theme (`NetcruxTheme.light()`), as
+  /// [netcruxDark] is of the dark one.
+  static const SvgExportPalette netcruxLight = SvgExportPalette(
+    background: '#FFF8F2',
+    body: '#EBE1D4',
+    stroke: '#1F1B13',
+    label: '#1F1B13',
+    wire: '#4D4639',
+    port: '#4A6546',
+    pin: '#785A0B',
+    undriven: '#BA1A1A',
+  );
+
   /// The canvas background (`surface`); also the backing behind labels.
   final String background;
 
@@ -67,10 +94,74 @@ class SvgExportPalette {
   final String undriven;
 }
 
+/// The design names an SVG export writes on its groups, so a tool can read
+/// the drawing back without its geometry.
+///
+/// Every frame, cell, module port and net is one `<g>` with three
+/// attributes: `data-path`, its hierarchical name (`top.u_core.u_alu`);
+/// `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a module
+/// port `top.u_core.a`), empty when nothing drives it in the drawing or the
+/// group is a frame or a cell; and `data-model`, the module or cell type it
+/// belongs to (a cell's type, the scope's module for a frame, a port or a
+/// net).
+@immutable
+class SvgExportNames {
+  /// Names under the hierarchical [scope] path, with [nets] naming each
+  /// Yosys bit id the drawing's wires carry.
+  const SvgExportNames({this.scope = '', this.nets = const <int, String>{}});
+
+  /// No design names: every path is the drawing's own id.
+  static const SvgExportNames none = SvgExportNames();
+
+  /// The scope's hierarchical path, which every other path starts with;
+  /// empty when unknown.
+  final String scope;
+
+  /// The net of the scope each bit id belongs to, by its name in the scope.
+  final Map<int, String> nets;
+
+  /// The hierarchical path of [leaf], a name in the scope.
+  String path(String leaf) => scope.isEmpty ? leaf : '$scope.$leaf';
+
+  /// The hierarchical path of the pin [pinId] names: a module port
+  /// (`port:<name>`) or a cell pin (`<cell>:<pin>`).
+  String pinPath(String pinId) {
+    if (pinId.startsWith('port:')) return path(pinId.substring(5));
+    final cell = cellIdOfPinId(pinId);
+    if (cell == null) return path(pinId);
+    return path('$cell.${pinId.substring(cell.length + 1)}');
+  }
+
+  /// The hierarchical path of the net carrying bit [netId].
+  String netPath(int netId) => path(nets[netId] ?? '\$$netId');
+}
+
+/// One frame of a [SvgExporter.toDocument] document: a laid-out scope, or
+/// part of one, its design [names], and the [heading] written above it.
+@immutable
+class SvgExportFrame {
+  /// A frame drawing [graph].
+  const SvgExportFrame({
+    required this.graph,
+    this.names = SvgExportNames.none,
+    this.heading,
+  });
+
+  /// What the frame draws.
+  final LaidOutGraph graph;
+
+  /// The names its groups carry.
+  final SvgExportNames names;
+
+  /// The line above it, or none.
+  final String? heading;
+}
+
 /// Produces an SVG document representing a [LaidOutGraph].
 ///
 /// Pure function: no I/O, no Flutter. Used by the export controller when the
-/// user picks "Save as SVG…" and by `tool/render_schematic.dart`. Draws what
+/// user picks Export as SVG and by `netcrux render`
+/// (`lib/headless/render_command.dart`). Draws what
 /// the canvas draws at detail zoom: each cell's symbol from the same shape
 /// description the canvas painters use (`symbol_shapes.dart`), or its custom
 /// symbol artwork; cell labels, pin dots and constant or undriven pin stubs;
@@ -120,12 +211,16 @@ class SvgExporter {
   /// small `<text class="edu-mark">` in the bottom-right corner, outlined in
   /// the background colour so it reads over a wire. The export controller
   /// passes the educational licence's mark and `null` for every other tier.
+  ///
+  /// The drawing is one frame ([writeFrame]), whose groups carry the design
+  /// names [names] gives.
   String toSvg(
     LaidOutGraph graph, {
     BoundingBox? frame,
     CellSymbolSvgSource customSymbols = noCellSymbolSvg,
     SvgExportPalette palette = SvgExportPalette.dark,
     String? eduMark,
+    SvgExportNames names = SvgExportNames.none,
   }) {
     final bounds = graph.layout.bounds;
     final x = frame?.x ?? 0;
@@ -153,6 +248,46 @@ class SvgExporter {
                   'height="${_n(height)}" fill="${palette.background}" />',
       );
 
+    writeFrame(
+      buffer,
+      graph,
+      names: names,
+      customSymbols: customSymbols,
+      palette: palette,
+    );
+
+    if (eduMark != null) {
+      _writeEduMark(
+        buffer,
+        eduMark,
+        right: x + width - eduMarkMargin,
+        bottom: y + height - eduMarkMargin,
+        palette: palette,
+      );
+    }
+
+    buffer.writeln('</svg>');
+    return buffer.toString();
+  }
+
+  /// Writes [graph] to [buffer] as one `<g class="frame">`: its cells, wires
+  /// and module ports, each a group named by [names] (see [SvgExportNames]),
+  /// in layout coordinates moved by [transform] when given (an SVG
+  /// `transform` value, for a document of several frames).
+  void writeFrame(
+    StringBuffer buffer,
+    LaidOutGraph graph, {
+    SvgExportNames names = SvgExportNames.none,
+    CellSymbolSvgSource customSymbols = noCellSymbolSvg,
+    SvgExportPalette palette = SvgExportPalette.dark,
+    String? transform,
+  }) {
+    final module = graph.graph.moduleName;
+    buffer.writeln(
+      '  <g class="frame" '
+      '${_dataAttributes(names.scope.isEmpty ? module : names.scope, '', module)}'
+      '${transform == null ? '' : ' transform="$transform"'}>',
+    );
     final outsideLabels = <(SchematicCell, NodePosition)>[];
     var customSymbolCount = 0;
 
@@ -169,6 +304,7 @@ class SvgExporter {
           box,
           custom.document,
           idPrefix: 'cs${customSymbolCount++}-',
+          names: names,
         );
       } else {
         final shape = custom is ExportedCellSymbolUnrenderable
@@ -185,7 +321,7 @@ class SvgExporter {
                 if (graph.symbolCells[cell.id] == null)
                   ...clockWedgeShapes(cell, box.width, box.height, pos.ports),
               ];
-        _writeShape(buffer, cell, box, shape, palette);
+        _writeShape(buffer, cell, box, shape, palette, names);
       }
       final anchoredPins = graph.symbolCells[cell.id];
       if (anchoredPins == null) {
@@ -209,15 +345,32 @@ class SvgExporter {
       _writePinMarks(buffer, cell, pos, palette);
     }
 
-    // Edges.
+    // Edges, one group per net (every bit of a bus together), nets in the
+    // order of their first wire.
+    final wiresOfNet = <String, List<String>>{};
+    final driverOfNet = <String, String>{};
     for (final edge in graph.layout.edges) {
       if (edge.points.length < 2) continue;
       final pts = edge.points.map((p) => '${_n(p.x)},${_n(p.y)}').join(' ');
-      buffer.writeln(
+      final netId =
+          netIdOfEdgeId(edge.id) ?? graph.graph.findEdge(edge.id)?.netId;
+      final path = netId == null ? '' : names.netPath(netId);
+      if (netId != null) {
+        driverOfNet[path] ??= _netDriver(graph.graph, netId, names);
+      }
+      (wiresOfNet[path] ??= <String>[]).add(
         '  <polyline points="$pts" fill="none" '
         'stroke="${palette.wire}" stroke-width="1.2" '
         'stroke-linecap="round" />',
       );
+    }
+    for (final MapEntry(key: path, value: wires) in wiresOfNet.entries) {
+      final driver = driverOfNet[path] ?? '';
+      buffer.writeln(
+        '  <g class="net" ${_dataAttributes(path, driver, module)}>',
+      );
+      wires.forEach(buffer.writeln);
+      buffer.writeln('  </g>');
     }
 
     // Boundary ports, each named on the side its wire does not use.
@@ -225,12 +378,18 @@ class SvgExporter {
       final pos = graph.layout.findNode(port.id);
       if (pos == null) continue;
       final b = pos.bounds;
-      buffer.writeln(
-        '  <rect x="${b.x}" y="${b.y}" '
-        'width="${b.width}" '
-        'height="${b.height}" '
-        'fill="${palette.port}" />',
-      );
+      final driver = _portDriver(graph.graph, port.id, names);
+      buffer
+        ..writeln(
+          '  <g class="port" '
+          '${_dataAttributes(names.path(port.name), driver, module)}>',
+        )
+        ..writeln(
+          '  <rect x="${b.x}" y="${b.y}" '
+          'width="${b.width}" '
+          'height="${b.height}" '
+          'fill="${palette.port}" />',
+        );
       final west = BoundaryPortLabel.onWestIn(graph.graph, port);
       _writeText(
         buffer,
@@ -246,25 +405,228 @@ class SvgExporter {
         cssClass: 'port-label',
         maxWidth: BoundaryPortLabel.maxWidth,
       );
+      buffer.writeln('  </g>');
     }
 
     // Labels of custom-symbol cells, outside the drawing and over the wires.
     for (final (cell, pos) in outsideLabels) {
       _writeOutsideLabel(buffer, graph, cell, pos, palette);
     }
+    buffer.writeln('  </g>');
+  }
 
-    if (eduMark != null) {
-      _writeEduMark(
-        buffer,
-        eduMark,
-        right: x + width - eduMarkMargin,
-        bottom: y + height - eduMarkMargin,
-        palette: palette,
-      );
+  /// Space around and between the parts of a [toDocument] document.
+  static const double documentPadding = 16;
+
+  /// Room kept around each frame's layout in a [toDocument] document, for
+  /// the names beside the module ports at its edge.
+  static const double documentFrameMargin = 24;
+
+  /// Serializes several [frames] into one SVG document, top to bottom in the
+  /// order given, each as [writeFrame] draws it, with an optional [title]
+  /// above them, a [legend] below them and a [caption] last.
+  ///
+  /// Each frame shows its whole layout with [documentFrameMargin] around it,
+  /// under its [SvgExportFrame.heading] when it has one. The legend, when
+  /// given, names the marks (module port, pin, undriven pin, constant input)
+  /// and then lists its own lines (what each frame shows). The caption may
+  /// hold several lines, split at `\n`.
+  String toDocument(
+    List<SvgExportFrame> frames, {
+    String? title,
+    String? caption,
+    List<String>? legend,
+    CellSymbolSvgSource customSymbols = noCellSymbolSvg,
+    SvgExportPalette palette = SvgExportPalette.dark,
+  }) {
+    const pad = documentPadding;
+    const headingSize = 12.0;
+    const titleSize = 16.0;
+    const row = 16.0;
+    final body = StringBuffer();
+    var y = pad;
+    var width = 0.0;
+    void wider(double w) {
+      if (w > width) width = w;
     }
 
-    buffer.writeln('</svg>');
-    return buffer.toString();
+    if (title != null) {
+      _writeText(
+        body,
+        title,
+        x: pad,
+        y: y,
+        anchor: 'start',
+        baseline: 'hanging',
+        fontSize: titleSize,
+        fill: palette.label,
+        cssClass: 'title',
+      );
+      wider(estimateTextWidth(title, titleSize));
+      y += titleSize + pad / 2;
+    }
+    for (final frame in frames) {
+      final heading = frame.heading;
+      if (heading != null) {
+        _writeText(
+          body,
+          heading,
+          x: pad,
+          y: y,
+          anchor: 'start',
+          baseline: 'hanging',
+          fontSize: headingSize,
+          fill: palette.label,
+          cssClass: 'frame-label',
+        );
+        wider(estimateTextWidth(heading, headingSize));
+        y += headingSize + pad / 4;
+      }
+      final b = frame.graph.layout.bounds;
+      final left = b.x - documentFrameMargin;
+      final top = b.y - documentFrameMargin;
+      writeFrame(
+        body,
+        frame.graph,
+        names: frame.names,
+        customSymbols: customSymbols,
+        palette: palette,
+        transform: 'translate(${_n(pad - left)},${_n(y - top)})',
+      );
+      wider(b.width + 2 * documentFrameMargin);
+      y += b.height + 2 * documentFrameMargin + pad;
+    }
+    if (legend != null) {
+      body.writeln('  <g class="legend">');
+      final keys = <(String, String)>[
+        (
+          '<rect x="${_n(pad)}" y="${_n(y + 4)}" width="8.00" height="8.00" '
+              'fill="${palette.port}" />',
+          'module port',
+        ),
+        (
+          '<circle cx="${_n(pad + 4)}" cy="${_n(y + row + 8)}" '
+              'r="${_n(SchematicDetailMarks.pinDotRadius)}" '
+              'fill="${palette.pin}" />',
+          'pin',
+        ),
+        (
+          '<circle cx="${_n(pad + 4)}" cy="${_n(y + 2 * row + 8)}" '
+              'r="${_n(SchematicDetailMarks.undrivenRingRadius)}" '
+              'fill="none" stroke="${palette.undriven}" '
+              'stroke-width="${_n(SchematicDetailMarks.undrivenStubWidth)}" />',
+          'undriven pin',
+        ),
+        (
+          '<line x1="${_n(pad)}" y1="${_n(y + 3 * row + 8)}" '
+              'x2="${_n(pad + 8)}" y2="${_n(y + 3 * row + 8)}" '
+              'stroke="${palette.wire}" '
+              'stroke-width="${_n(SchematicDetailMarks.constantStubWidth)}" />',
+          'constant input',
+        ),
+      ];
+      for (final (mark, text) in keys) {
+        body.writeln('  $mark');
+        _writeText(
+          body,
+          text,
+          x: pad + 16,
+          y: y + 8,
+          anchor: 'start',
+          baseline: 'middle',
+          fontSize: labelFontSize,
+          fill: palette.label,
+          cssClass: 'legend-label',
+        );
+        y += row;
+      }
+      for (final line in legend) {
+        _writeText(
+          body,
+          line,
+          x: pad,
+          y: y + 8,
+          anchor: 'start',
+          baseline: 'middle',
+          fontSize: labelFontSize,
+          fill: palette.label,
+          cssClass: 'legend-label',
+        );
+        wider(estimateTextWidth(line, labelFontSize));
+        y += row;
+      }
+      body.writeln('  </g>');
+      y += pad / 2;
+    }
+    if (caption != null) {
+      for (final line in caption.split('\n')) {
+        _writeText(
+          body,
+          line,
+          x: pad,
+          y: y,
+          anchor: 'start',
+          baseline: 'hanging',
+          fontSize: labelFontSize,
+          fill: palette.label,
+          cssClass: 'caption',
+        );
+        wider(estimateTextWidth(line, labelFontSize));
+        y += row;
+      }
+      y += pad / 2;
+    }
+    final docWidth = width + 2 * pad;
+    final docHeight = y;
+    return (StringBuffer()
+          ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
+          ..writeln(
+            '<svg xmlns="http://www.w3.org/2000/svg" '
+            'width="${_n(docWidth)}" height="${_n(docHeight)}" '
+            'viewBox="0 0 ${_n(docWidth)} ${_n(docHeight)}">',
+          )
+          ..writeln(
+            '  <rect width="100%" height="100%" '
+            'fill="${palette.background}" />',
+          )
+          ..write(body)
+          ..writeln('</svg>'))
+        .toString();
+  }
+
+  /// The three naming attributes of a group, escaped.
+  static String _dataAttributes(String path, String driver, String model) =>
+      'data-path="${_escape(path)}" data-driver="${_escape(driver)}" '
+      'data-model="${_escape(model)}"';
+
+  /// The pin driving bit [netId] in [graph] (the source of its first wire),
+  /// as [names] spells it; empty when no wire carries it.
+  static String _netDriver(
+    SchematicGraph graph,
+    int netId,
+    SvgExportNames names,
+  ) {
+    for (final edge in graph.edges) {
+      if (edge.netId == netId) return names.pinPath(edge.sourcePortId);
+    }
+    return '';
+  }
+
+  /// The pin driving the net on module port [portId] in [graph]: the port
+  /// itself when it drives a wire (an input), else the source of the wire
+  /// that ends on it (an output); empty when no wire touches it.
+  static String _portDriver(
+    SchematicGraph graph,
+    String portId,
+    SvgExportNames names,
+  ) {
+    for (final edge in graph.edges) {
+      if (edge.sourcePortId == portId) return names.pinPath(portId);
+    }
+    for (final edge in graph.edges) {
+      if (edge.targetPortId == portId) return names.pinPath(edge.sourcePortId);
+    }
+    return '';
   }
 
   void _writeShape(
@@ -273,9 +635,11 @@ class SvgExporter {
     BoundingBox box,
     List<SymbolPrimitive> shape,
     SvgExportPalette palette,
+    SvgExportNames names,
   ) {
     buffer.writeln(
       '  <g class="cell" data-kind="${cell.kind.name}" '
+      '${_dataAttributes(names.path(cell.id), '', cell.type)} '
       'transform="translate(${_n(box.x)},${_n(box.y)})">',
     );
     for (final element in symbolShapeSvgElements(
@@ -294,6 +658,7 @@ class SvgExporter {
     BoundingBox box,
     String document, {
     required String idPrefix,
+    required SvgExportNames names,
   }) {
     final size = svgIntrinsicSize(document);
     final viewBox = size == null
@@ -301,14 +666,19 @@ class SvgExporter {
         : ' viewBox="0 0 ${_n(size.width)} ${_n(size.height)}"';
     buffer
       ..writeln(
-        '  <svg class="cell custom-symbol" '
+        '  <g class="cell" data-kind="${cell.kind.name}" '
+        '${_dataAttributes(names.path(cell.id), '', cell.type)}>',
+      )
+      ..writeln(
+        '  <svg class="custom-symbol" '
         'data-type="${_escape(cell.type)}" '
         'x="${_n(box.x)}" y="${_n(box.y)}" '
         'width="${_n(box.width)}" height="${_n(box.height)}"$viewBox '
         'preserveAspectRatio="xMidYMid meet" overflow="hidden">',
       )
       ..writeln(nestableSvgDocument(document, idPrefix: idPrefix))
-      ..writeln('  </svg>');
+      ..writeln('  </svg>')
+      ..writeln('  </g>');
   }
 
   void _writePinNames(

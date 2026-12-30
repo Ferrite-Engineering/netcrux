@@ -3,7 +3,7 @@
 
 import 'package:netcrux/services/layout/elk_ffi_bindings.dart';
 import 'package:netcrux/services/layout/elk_ffi_library_io.dart';
-import 'package:netcrux/services/layout/elk_layout_service.dart';
+import 'package:netcrux/services/layout/elk_layout_core.dart';
 
 /// The desktop layout engine: the vendored elkrs port of the Eclipse Layout
 /// Kernel, called through `native/elk_ffi`'s C ABI.

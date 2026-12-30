@@ -23,6 +23,7 @@ import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.d
 import 'package:netcrux/features/viewer/symbols/cell_symbol_svg_source_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/export/raster_edu_mark.dart';
+import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
 
 /// Resolves the destination path for an export whose suggested file name
@@ -137,11 +138,18 @@ class SchematicExportController {
         _fail('no graph to export');
         return;
       }
+      // The design names every group carries, as `netcrux render` writes
+      // them, so a tool reads either export back the same way.
+      final model = container.read(loadedNetlistProvider).value;
+      final node = container.read(hierarchyTreeProvider).selected;
       final svg = const SvgExporter().toSvg(
         laidOut,
         customSymbols: container.read(cellSymbolSvgSourceProvider),
         palette: palette,
         eduMark: _eduMark(),
+        names: model == null || node == null
+            ? SvgExportNames.none
+            : svgExportNamesFor(model, node),
       );
       await File(path).writeAsString(svg);
       _success(NetcruxExportKind.svg, path);

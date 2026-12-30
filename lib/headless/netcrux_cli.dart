@@ -3,9 +3,9 @@
 
 /// The headless `netcrux` command line and its MCP server.
 ///
-/// `netcrux info|search|connections ... --json` writes one document
+/// `netcrux info|search|connections|render ... --json` writes one document
 /// (`crux_mcp`'s envelope) and exits with the suite's code for its outcome;
-/// `netcrux mcp` serves the same three commands as tools over stdio, each
+/// `netcrux mcp` serves the same four commands as tools over stdio, each
 /// call running the command's own code, so a tool's text is byte for byte
 /// what the command writes. No Flutter anywhere below this file:
 /// `test/static/headless_cli_closure_test.dart` walks the imports.
@@ -26,8 +26,9 @@ const String kNetCruxMcpInstructions =
     'NetCrux reads a hardware design as Yosys elaborates it: Verilog, '
     'SystemVerilog or VHDL sources, a Yosys JSON netlist, or a .crux-project. '
     'Call info first for the top module and hierarchy, search to find the '
-    'full name of a cell, net, port or module, and connections for what '
-    'drives a net or what a cell is wired to. Names are hierarchical, '
+    'full name of a cell, net, port or module, connections for what '
+    'drives a net or what a cell is wired to, and render to draw one as an '
+    'SVG file a person can open. Names are hierarchical, '
     'dot-separated, rooted at the top module. Cite each finding with the '
     'link in its location, which opens the cell or net in NetCrux for a '
     'person to check, or with its source line.';
@@ -35,7 +36,7 @@ const String kNetCruxMcpInstructions =
 /// The `--license-file` help of the open-core binary: its tools need no
 /// license.
 const String kNetCruxOpenCoreLicenseHelp =
-    'A license file for the tools that need one. The three tools of this '
+    'A license file for the tools that need one. The four tools of this '
     'binary are free and read none.';
 
 /// The name the open-core binary is run by, which its help and errors use.

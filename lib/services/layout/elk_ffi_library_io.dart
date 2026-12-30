@@ -36,7 +36,11 @@ String elkFfiLibraryFileName() {
 ///    (macOS), next to the executable (Windows), or in the bundle's `lib/`
 ///    subtree (Linux); the dynamic loader finds it through the bundle's
 ///    rpath without an explicit path.
-/// 2. **`native/elk_ffi/target/{release,debug}/...`** under a probed root,
+/// 2. **`../lib/` beside the running executable**, the headless `netcrux`
+///    binary's path. `dart build cli` lays a bundle out as `bin/netcrux` and
+///    `lib/`, and `tool/build_cli.sh` puts the library in that `lib/`; the
+///    loader does not search there for a bare name ([elkFfiBundlePath]).
+/// 3. **`native/elk_ffi/target/{release,debug}/...`** under a probed root,
 ///    or `target/<triple>/{release,debug}/...` for a build with an explicit
 ///    `--target`, the `flutter test` path. The test process is a plain Dart VM with no
 ///    bundle, so the bare name throws; falling back to the path `cargo
@@ -53,11 +57,26 @@ ffi.DynamicLibrary openElkFfiLibrary({ElkFfiLibraryOpener opener = _dlopen}) {
   try {
     return opener(fileName);
   } on Object {
-    // Fall through to the development-build probe below.
+    // Fall through to the bundle and development-build probes below.
   }
+  final bundled = elkFfiBundlePath();
+  if (bundled != null) return opener(bundled);
   final path = elkFfiDevBuildPath();
   if (path != null) return opener(path);
   return opener(fileName);
+}
+
+/// The layout engine library in the `lib/` directory beside the directory
+/// of [executable] (the running program by default), the shape of a
+/// `dart build cli` bundle (`bin/netcrux`, `lib/libelk_ffi.dylib`), or
+/// `null` when there is none.
+String? elkFfiBundlePath({String? executable}) {
+  final exe = executable ?? Platform.resolvedExecutable;
+  final bin = File(exe).parent;
+  final candidate =
+      '${bin.parent.path}${Platform.pathSeparator}lib'
+      '${Platform.pathSeparator}${elkFfiLibraryFileName()}';
+  return File(candidate).existsSync() ? candidate : null;
 }
 
 /// The first existing `cargo build` output of the layout engine library under

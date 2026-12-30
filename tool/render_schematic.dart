@@ -24,9 +24,14 @@
 // Sources are elaborated with Yosys as NetCrux elaborates them; a single
 // `.json` argument is read as an already elaborated Yosys netlist. The layout
 // is the app's own (the native engine: build it first with
-// `cargo build --release --manifest-path native/elk_ffi/Cargo.toml`). The
-// drawing is done by `test/tools/render_schematic_test.dart` under
-// `flutter test`, which provides the Flutter engine the painter needs.
+// `cargo build --release --manifest-path native/elk_ffi/Cargo.toml`).
+//
+// An SVG is the shipped command's: this tool hands the netlist to
+// `netcrux render` (`lib/headless/render_command.dart`), which writes the
+// file the app's Export as SVG writes (`--region` is for a PNG only). A PNG
+// is painted by `test/tools/render_schematic_test.dart` under
+// `flutter test`, which provides the Flutter engine the painter needs; the
+// command line writes no PNG.
 //
 // Run from the open-core checkout root. Exit status: 0 written, 64 bad
 // arguments, 65 elaboration failed, 70 the render failed.
@@ -35,6 +40,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_yosys/crux_yosys.dart';
+import 'package:netcrux/headless/netcrux_cli.dart';
 import 'package:netcrux/services/liberty/liberty_library.dart';
 import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/liberty_stub_writer.dart';
@@ -155,6 +161,26 @@ Future<void> main(List<String> argv) async {
         sources.add(stub.path);
       }
       netlist = await _elaborate(work, sources, top, defines, includes);
+    }
+    if (extension == '.svg') {
+      if (region != null) _fail('--region applies to a PNG only', 64);
+      // The shipped command draws the SVG, so the two cannot differ.
+      final code = await NetCruxCli(telemetry: () => null).run(
+        <String>[
+          'render',
+          netlist,
+          '--svg',
+          p.absolute(out),
+          '--theme',
+          theme,
+          if (scope.isNotEmpty) ...<String>['--scope', scope],
+          for (final l in libraries) ...<String>['--liberty', p.absolute(l)],
+        ],
+        out: stdout,
+        err: stderr,
+      );
+      if (code != 0) _fail('the render failed (netcrux render exit $code)', 70);
+      return;
     }
     font ??= _defaultFonts.firstWhere(
       (f) => File(f).existsSync(),

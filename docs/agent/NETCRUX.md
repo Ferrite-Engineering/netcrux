@@ -16,7 +16,9 @@ The server speaks MCP over stdin and stdout. Every path a tool receives must be
 inside `--root` (the working directory when omitted), and so must every file a
 `.crux-project` manifest or a `.f` filelist names; a path outside it, a
 symbolic link that leads outside it, or a network path is refused and never
-opened. The server writes nothing into the tree and opens no listening socket.
+opened. The server writes nothing into the tree except the SVG file a
+`render` call names, which must be inside `--root` too, and it opens no
+listening socket.
 
 Its only network traffic is a usage count: for each tool call, the tool's
 name, its outcome and how long it took, never an argument, a path or a name
@@ -32,12 +34,13 @@ with `--json`:
 netcrux info rtl/top.sv rtl/alu.sv --json
 netcrux search build/top.json fifo --kind cell --json
 netcrux connections design.crux-project top.u_core.alu_y --json
+netcrux render build/top.json --cone top.u_core.alu_y --svg alu_y.svg --json
 ```
 
 A tool's text is byte for byte what the command writes, so a script and an
 agent read the same document.
 
-NetCrux Pro's binary, `netcrux_pro`, serves the same three tools and two
+NetCrux Pro's binary, `netcrux_pro`, serves the same four tools and two
 more, `cone` and `trace_x`:
 
 ```
@@ -49,7 +52,7 @@ netcrux_pro trace-x build/top.json top.u_core.result --json
 The two need a Pro license, read on every call from `--license-file`, then
 the `NETCRUX_LICENSE_FILE` environment variable, then the `license` of the
 organization's `.crux-policy.json`, and checked offline. Below Pro each
-answers `licence_error` and runs nothing; the three free tools answer at
+answers `licence_error` and runs nothing; the four free tools answer at
 every tier.
 
 ## The design
@@ -64,8 +67,9 @@ Every tool takes the same two inputs:
   marks.
 
 A filelist's `+define+` and `+incdir+` are passed on. A Liberty cell library
-is not read by the command line: give a design that uses one as a Yosys JSON
-netlist. A `.netcrux-project`, a session or a workspace is not read either.
+is not read as a design file: give a design that uses one as a Yosys JSON
+netlist, or give the library to `render` with `--liberty` on the command
+line. A `.netcrux-project`, a session or a workspace is not read either.
 
 The server keeps the two designs it read last, so several calls about one
 design elaborate it once. It keeps them by the files' full paths and the
@@ -101,6 +105,7 @@ match the element's own name in its module (`alu_y`).
 | `info` | The top module, the number of modules, the cells and named nets of every module (each module counted once), and the instances in pre-order with each one's module and cell count | 200 instances |
 | `search` | Cells, nets, ports or modules (`kind`) whose name contains the query, ignoring case, or matches it as a glob with `glob: true`: each one's path, module, type (a cell's type, a port's direction) and width, and its location | `limit`: default 50, at most 500 |
 | `connections` | For a cell, each pin with its direction and the net on it; for a net, the pins that drive it and the pins it drives, each with its location. One step, inside the module that holds it | 500 pins |
+| `render` | Writes the SVG file `svg` names: the cone of each `cone` (a cell, a cell pin `<cell>.<pin>`, a net or a port; fan-in, two levels), each `net` with its driver and loads, each `instance` with the cells one step either side, or, with none of these, the whole top scope, drawn and laid out as the desktop app draws them. Returns the file written and, for each scope drawn, its module, targets and counts | 40,000 cells a scope; SVG only |
 
 A port of the module appears among a net's drivers (an input) or loads (an
 output) with `cell` set to the instance's own path. A net on a pin is written
@@ -110,6 +115,16 @@ A bit is named by the index the source declares, as the HDL and a waveform
 name it: for `input [31:2] a`, `assign y = ~a[5:2]` reads `top.a[5:2]`, and
 the bits of `a` run from `a[2]` to `a[31]`; for `input [0:7] b`, a part
 select reads up-to, `top.b[2:5]`.
+
+A `render` picture is evidence a person can look at: attach it beside the
+citation, not in its place. Every cell, module port, net and scope in the SVG
+is a `<g>` whose `data-path` is its hierarchical name, `data-driver` the pin
+that drives it (`top.u_core.u_alu.Y`, empty for a cell or a scope) and
+`data-model` its module or cell type, so a tool reads the drawing back
+without its geometry. The command line also takes `--direction
+fanin|fanout|both`, `--depth` (1 to 8), `--scope`, `--liberty` (gate shapes
+from a cell library), `--theme dark|light`, `--title`, `--caption` and
+`--legend`. It writes no PNG: convert the SVG if you need one.
 
 NetCrux Pro adds two, which read the same design and the same names:
 

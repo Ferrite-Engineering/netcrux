@@ -34,7 +34,8 @@ import 'package:path/path.dart' as p;
 
 /// The `design.fingerprint.scheme` of every NetCrux document: SHA-256 over
 /// one line per design file, in the order read (the netlist, or the sources
-/// after every filelist is expanded): the SHA-256 of its bytes in hex, two
+/// after every filelist is expanded, then each cell library a command was
+/// given with `--liberty`): the SHA-256 of its bytes in hex, two
 /// spaces, its base name and a newline (`sha256sum`'s format, without the
 /// directory, so a design keeps its fingerprint when it moves); then
 /// `top=<module>` and a newline, `<module>` empty when none was asked for;
@@ -192,7 +193,34 @@ class NetDesignInput {
     this.citesDeclaringFile = false,
     this.linkedAtItsOwnTop = false,
     this.noLinkReason,
+    this.libertyStubPath,
   });
+
+  /// The generated black-box stub file of the cell libraries given with the
+  /// design ([withCellLibraries]), read by Yosys before the sources, as the
+  /// app reads it; null when none were given or the design is a netlist.
+  final String? libertyStubPath;
+
+  /// This design with the cell libraries [libraries] (Liberty files, made
+  /// absolute) and, for sources, their stub file [stubPath]: the libraries
+  /// join [files] after the design's own, so the fingerprint and the held
+  /// design cover them, and Yosys reads the stubs. A netlist takes no stub;
+  /// its libraries only draw its cells.
+  NetDesignInput withCellLibraries(
+    List<String> libraries, {
+    String? stubPath,
+  }) => NetDesignInput._(
+    files: List<String>.unmodifiable(<String>[...files, ...libraries]),
+    citation: citation,
+    linked: linked,
+    top: top,
+    netlist: netlist,
+    project: project,
+    citesDeclaringFile: citesDeclaringFile,
+    linkedAtItsOwnTop: linkedAtItsOwnTop,
+    noLinkReason: noLinkReason,
+    libertyStubPath: project == null ? null : stubPath,
+  );
 
   /// Why [linked] is false, when a design the caller can change is the cause;
   /// null for a netlist and for a file no link opens.
@@ -952,7 +980,10 @@ class NetDesignReader {
       }
       engines = const <McpEngine>[];
     } else {
-      final (elaborated, engine, problem) = await _elaborate(input.project!);
+      final (elaborated, engine, problem) = await _elaborate(
+        input.project!,
+        libertyStubPath: input.libertyStubPath,
+      );
       final ran = <McpEngine>[?engine];
       if (problem != null) return (null, problem, ran);
       model = elaborated!;
@@ -1012,8 +1043,9 @@ class NetDesignReader {
   }
 
   Future<(NetlistModel?, McpEngine?, NetDesignProblem?)> _elaborate(
-    NetcruxProject project,
-  ) async {
+    NetcruxProject project, {
+    String? libertyStubPath,
+  }) async {
     final availability = await elaborator.probe();
     if (!availability.isAvailable) {
       return (null, null, YosysUnavailable(availability));
@@ -1023,16 +1055,23 @@ class NetDesignReader {
       version: _yosysVersion(availability.versionString ?? ''),
       path: engineDocumentPath(availability.executablePath),
     );
-    final request = elaborationRequestFor(project);
+    final request = elaborationRequestFor(
+      project,
+      libertyStubPath: libertyStubPath,
+    );
     const policy = DefaultElaborationTimeoutPolicy();
     final budget = policy.timeoutFor(await elaborationSizeOf(project));
     var result = await elaborator.run(request, timeout: budget);
     // The app reads a design again with yosys-slang when Yosys's own reader
-    // stops in the design's sources; so does this. (Headless reads take no
-    // cell libraries, so there is no generated source to leave out.)
+    // stops in the design's sources; so does this. A stop in the generated
+    // cell-library stubs is not one in the design's sources, as in the app.
     if (result is YosysRunFailure &&
         (svFrontendGapIn(result.stderr) != null ||
-            builtInReaderStopped(result, request)) &&
+            builtInReaderStopped(
+              result,
+              request,
+              generatedSources: <String>[?libertyStubPath],
+            )) &&
         request.hasVerilogSources &&
         await elaborator.probeSlang()) {
       result = await elaborator.run(
