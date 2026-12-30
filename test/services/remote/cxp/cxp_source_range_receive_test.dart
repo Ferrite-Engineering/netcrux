@@ -6,6 +6,8 @@
 // lines became are selected and framed, in the scope they are in. Expected
 // cells are read off the RTL listing in `source_range_design.dart`.
 
+import 'dart:io' show Platform;
+
 import 'package:crux_cxp/crux_cxp.dart';
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
@@ -25,6 +27,8 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/services/show_source_cells.dart';
 import 'package:netcrux/services/remote/cxp/cxp_inbound_handler.dart';
+import 'package:netcrux/services/remote/cxp/cxp_workspace_link.dart'
+    show cxpPathContainmentProvider;
 import 'package:netcrux/services/source_pane/source_range_lookup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -67,13 +71,31 @@ ProviderContainer _tab(ProviderContainer root, NetlistModel? model) {
   return tab;
 }
 
+/// The fixture's source root spelled as an absolute path on the host. On
+/// Windows a path with no drive is rooted but not absolute and the CXP floor
+/// refuses it, so the root there names a drive. `src` attributes, roots and
+/// requests all use it, so they stay spelled alike.
+final String _absRoot = Platform.isWindows ? 'C:/work' : '/work';
+
 class _Rig {
-  _Rig({NetlistModel? model, bool loaded = true}) {
+  /// [openDirectories], when given, are the directories open in this session
+  /// for CXP §11.3's rooted rule (production reads them off the open tabs'
+  /// source files; this rig opens no project). Left out, nothing is open and
+  /// every absolute file is refused.
+  _Rig({
+    NetlistModel? model,
+    bool loaded = true,
+    List<String>? openDirectories,
+  }) {
     root = ProviderContainer(
       overrides: <Override>[
         ...netcruxCxpOffTestOverrides(),
         telemetryServiceProvider.overrideWithValue(telemetry),
         cruxCxpAttentionRequesterProvider.overrideWithValue(() {}),
+        if (openDirectories != null)
+          cxpPathContainmentProvider.overrideWithValue(
+            CxpPathContainment(roots: () => openDirectories),
+          ),
       ],
     );
     tab = _tab(root, loaded ? (model ?? sourceRangeDesign()) : null);
@@ -168,6 +190,41 @@ void main() {
     expect(rig.selected, _cells(<String>['n_reg', 'inc']));
   });
 
+  test('lines that also became cells of another module: honoured, '
+      'with the fixed reason that says so', () async {
+    // The fixture with one change: counter's n_reg is said to come from line
+    // 3 of rtl/alu.v, as a module defined in the same file would be. Line 3
+    // then became alu's add_sum and counter's n_reg; the scope on screen
+    // (alu, the top) is shown and n_reg is the one cell elsewhere.
+    final base = sourceRangeDesign();
+    final counter = base.modules['counter']!;
+    final model = NetlistModel(
+      creator: 'hand-written',
+      modules: {
+        'alu': base.modules['alu']!,
+        'counter': counter.copyWith(
+          cells: {
+            ...counter.cells,
+            'n_reg': counter.cells['n_reg']!.copyWith(
+              attributes: const <String, String>{
+                'src': '/work/rtl/alu.v:3.3-3.36',
+              },
+            ),
+          },
+        ),
+      },
+    );
+    final rig = _Rig(model: model);
+    addTearDown(rig.dispose);
+    final ack = await rig.highlight('$kSourceRangeAluFile:3');
+    expect(ack.honored, isTrue, reason: ack.reason);
+    expect(ack.reason, kCxpSourceCellsElsewhere);
+    expect(rig.tab.read(hierarchyTreeProvider).selected!.moduleName, 'alu');
+    expect(rig.selected, _cells(<String>['add_sum']));
+    expect(rig.frames, 1);
+    expect(rig.crossProbes, <bool>[true]);
+  });
+
   test('nothing maps: declined with a fixed reason, nothing changed', () async {
     final rig = _Rig();
     addTearDown(rig.dispose);
@@ -236,6 +293,33 @@ void main() {
       expect(ack.reason, isNot(contains('passwd')), reason: path);
     }
     expect(rig.selected, isEmpty);
+  });
+
+  test('an absolute file inside the open directories is honoured', () async {
+    // What a sender that knows only the file it has open (an editor) sends:
+    // `<absolute file>:<start>-<end>`, held to the rooted rule.
+    final rig = _Rig(
+      model: sourceRangeDesign(srcRoot: _absRoot),
+      openDirectories: <String>[_absRoot],
+    );
+    addTearDown(rig.dispose);
+
+    // Outside the open directory first: refused, without the path in the
+    // reason, and nothing selected or framed.
+    final outside = await rig.highlight('/elsewhere/$kSourceRangeAluFile:3-6');
+    expect(outside.honored, isFalse);
+    expect(outside.reason, isNot(contains('elsewhere')));
+    expect(rig.selected, isEmpty);
+    expect(rig.frames, 0);
+
+    // Lines 3 to 6 of the listing: add_sum (3), sub_diff (4 to 5) and
+    // mux_pick (6).
+    final ack = await rig.highlight('$_absRoot/$kSourceRangeAluFile:3-6');
+    expect(ack.honored, isTrue, reason: ack.reason);
+    expect(ack.reason, isNull);
+    expect(rig.selected, _cells(<String>['add_sum', 'sub_diff', 'mux_pick']));
+    expect(rig.frames, 1);
+    expect(rig.crossProbes, <bool>[false, true]);
   });
 
   test('a path that climbs out, or a file URI, is not a source line', () async {
