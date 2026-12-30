@@ -81,7 +81,7 @@ The **status bar** along the bottom of each tab shows the first source file, the
 
 **Settings** (++cmd+comma++ / ++ctrl+comma++) is organized into:
 
-- **General**: **Auto-reload on source change** (**Prompt me** / **Reload automatically** / **Don't reload**; from NetCrux 1.2 **Prompt** / **Auto** / **Off**), **Restore tabs on launch**, **Automatically check for updates**, and, in release builds, **Enable diagnostics surfaces**.
+- **General**: **Auto-reload on source change** (**Prompt me** / **Reload automatically** / **Don't reload**; from NetCrux 1.2 **Prompt** / **Auto** / **Off**), **Restore tabs on launch**, **Automatically check for updates**, and, in release builds, **Enable diagnostics**.
 - **Appearance**: the **Language** picker (English, 中文, 日本語, 한국어), color presets, per-token color overrides and theme packs. See [Appearance & themes](appearance-and-themes.md).
 - **Privacy**: **Send anonymous usage statistics**. See [Updates, issues & privacy](user-guide/updates-and-feedback.md#usage-statistics).
 - **Engines**: the Yosys binary path, from NetCrux 1.2 **Native gate-level reader**, which reads a gate-level Verilog netlist directly instead of through Yosys (see [Gate-level netlists](files-and-projects.md#native-reader)), the **Yosys time limit** (**Automatic**, **Extended** or **No limit**; see [The Yosys time limit](getting-started.md#yosys-time-limit)), and **Largest scope laid out automatically**, the number of cells above which a scope waits for **Lay out anyway** instead of laying out when it opens (see [The layout engine](getting-started.md#layout-engine)).

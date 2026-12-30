@@ -51,7 +51,7 @@ Every field is a count, a fixed enumeration value, or a language or format name.
 
 Everything except **App & Environment** is a toggle, and nothing leaves your machine until you press **Submit**.
 
-`Tools → App Diagnostics…` (++cmd+shift+m++ / ++ctrl+shift+m++) shows the same privacy-scrubbed session snapshot inside the app, without filing anything. In release builds it is available only after you turn on `Settings → General → Enable diagnostics surfaces` (off by default).
+`Tools → App Diagnostics…` (++cmd+shift+m++ / ++ctrl+shift+m++) shows the same privacy-scrubbed session snapshot inside the app, without filing anything. In release builds it is available only after you turn on `Settings → General → Enable diagnostics` (off by default).
 
 ## Usage statistics {#usage-statistics}
 
