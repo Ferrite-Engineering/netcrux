@@ -39,10 +39,10 @@ void main() {
       // canvas markers and statuses + the Inspector's controller, focus
       // request and annotation drafts + the notes folder beside the design:
       // its anchor, design fingerprint, sync, the reply focus request and the
-      // user's deletions + the timing path a peer sent). When that count
-      // changes, update the `docs/ARCHITECTURE.md` inventory and the
-      // verification doc.
-      expect(overrides, hasLength(48));
+      // user's deletions + the timing path a peer sent + Show Values from
+      // WaveCrux and its values). When that count changes, update the
+      // `docs/ARCHITECTURE.md` inventory and the verification doc.
+      expect(overrides, hasLength(50));
     });
 
     test('two per-tab containers hold independent state', () {

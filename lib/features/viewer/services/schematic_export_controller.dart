@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/license/netcrux_edu_export_mark.dart';
 import 'package:netcrux/domain/enums/netcrux_export_kind.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/domain/models/trace/trace_palette.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
@@ -25,6 +26,9 @@ import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.dart';
 import 'package:netcrux/features/viewer/symbols/cell_symbol_svg_source_provider.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_providers.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_session.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_toggle.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/export/raster_edu_mark.dart';
 import 'package:netcrux/services/export/scope_render.dart';
@@ -147,6 +151,10 @@ class SchematicExportController {
       // them, so a tool reads either export back the same way.
       final model = container.read(loadedNetlistProvider).value;
       final node = container.read(hierarchyTreeProvider).selected;
+      // The values from WaveCrux the canvas shows, with the time they are
+      // for, so the picture says what instant it is of.
+      final values = container.read(waveformValuesProvider);
+      final shown = values.status == WaveformValuesStatus.shown;
       final svg = const SvgExporter().toSvg(
         laidOut,
         customSymbols: container.read(cellSymbolSvgSourceProvider),
@@ -160,6 +168,12 @@ class SchematicExportController {
           container.read(traceOverlayProvider),
           dark: dark,
         ),
+        valueLabels: shown ? values.labels : const <SchematicValueLabel>[],
+        valueCaption: shown
+            ? l10n.exportWaveformValuesCaption(
+                waveformTimeText(l10n, values.time!),
+              )
+            : null,
       );
       await File(path).writeAsString(svg);
       _success(NetcruxExportKind.svg, path);

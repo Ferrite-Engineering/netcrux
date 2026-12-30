@@ -14,6 +14,7 @@ import 'package:netcrux/domain/models/schematic/exported_cell_symbol.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
 import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
@@ -398,6 +399,65 @@ void main() {
       expect(plain, isNot(contains('edu-mark')));
       expect(
         marked.split('\n').where((l) => !l.contains('edu-mark')).join('\n'),
+        plain,
+      );
+    });
+  });
+
+  // View > Show Values from WaveCrux: the export carries the values the
+  // canvas shows and says what time they are for.
+  group('values from WaveCrux', () {
+    const labels = <SchematicValueLabel>[
+      SchematicValueLabel(x: 130, y: 49, text: "'h0f"),
+    ];
+    const caption = 'Signal values from WaveCrux at 41250 ps';
+
+    test('each value beside its wire, and the time in the top-left '
+        'caption', () {
+      final svg = exporter.toSvg(
+        _graph(),
+        valueLabels: labels,
+        valueCaption: caption,
+      );
+      expect(
+        svg,
+        contains(
+          '<text class="value-label" x="132.00" y="47.00" '
+          'font-family="sans-serif" font-size="11.00" ',
+        ),
+      );
+      expect(svg, contains(">'h0f</text>"));
+      expect(
+        svg,
+        contains(
+          '<text class="value-caption" x="6.00" y="6.00" '
+          'font-family="sans-serif" font-size="11.00" ',
+        ),
+      );
+      expect(svg, contains('>$caption</text>'));
+    });
+
+    test('the caption follows a frame into its top-left corner', () {
+      final svg = exporter.toSvg(
+        _graph(),
+        frame: const BoundingBox(x: -24, y: 10, width: 120, height: 60),
+        valueLabels: labels,
+        valueCaption: caption,
+      );
+      expect(svg, contains('class="value-caption" x="-18.00" y="16.00"'));
+    });
+
+    test('absent without them (the headless render has no peer), and the '
+        'document otherwise unchanged', () {
+      final plain = exporter.toSvg(_graph());
+      final valued = exporter.toSvg(
+        _graph(),
+        valueLabels: labels,
+        valueCaption: caption,
+      );
+      expect(plain, isNot(contains('value-')));
+      expect(
+        valued.split('\n').where((l) => !l.contains('value-')).join('\n'),
         plain,
       );
     });

@@ -33,6 +33,7 @@ import 'package:netcrux/features/viewer/providers/schematic_canvas_key_provider.
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/providers/viewport_transform_notifier.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_providers.dart';
 import 'package:netcrux/services/reload/source_file_watcher_provider.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
 import 'package:netcrux/services/session/annotation_deletions.dart';
@@ -209,5 +210,11 @@ List<Override> netcruxTabOverridesFactory(TabId tabId) {
     // A timing path a peer sent names registers of the design in the tab it
     // was shown in, and its Inspector section belongs to that tab.
     receivedTimingPathProvider.overrideWith(ReceivedTimingPathNotifier.new),
+    // View > Show Values from WaveCrux is each tab's own choice, off until
+    // asked for, and the values it draws are of the tab's design and scope:
+    // shared at root, turning it on in one tab would draw values in every
+    // tab, read for whichever scope was laid out last.
+    waveformValuesVisibleProvider.overrideWith(WaveformValuesVisible.new),
+    waveformValuesProvider.overrideWith(WaveformValuesNotifier.new),
   ];
 }

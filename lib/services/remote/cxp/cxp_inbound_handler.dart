@@ -33,6 +33,7 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/services/show_source_cells.dart';
 import 'package:netcrux/features/viewer/services/zoom_to_selection_controller.dart';
+import 'package:netcrux/features/waveform_values/waveform_cursors_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/file_open/crux_project_resolution.dart';
 import 'package:netcrux/services/filelist/filelist_reader.dart';
@@ -147,6 +148,8 @@ const String kCxpSourceCellsElsewhere =
 ///     hand a `flow_run` / `timing_report` to [flowArtifactOpenerProvider].
 ///   - [`NotifySelection`] — a peer's live selection gossip, or a timing
 ///     path from an implementation run, shown in the Inspector.
+///   - [`NotifyCursor`] — a WaveCrux peer's time cursor, recorded for the
+///     tabs that show values from WaveCrux (`waveformCursorsProvider`).
 ///
 /// Each request method returns whether it was honoured, and why not; the shared
 /// runtime sends the acknowledgement and asks for the user's attention, so this
@@ -656,6 +659,15 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
       return;
     }
     unawaited(_handleNotifySelection(message));
+  }
+
+  /// A peer's time cursor (CXP §9.12): recorded app-wide, where each tab
+  /// that shows values from WaveCrux finds the cursor on its own design
+  /// (`waveformCursorsProvider`). It selects and highlights nothing, and
+  /// NetCrux has no cursor of its own to move, so nothing is echoed.
+  @override
+  void cursor(NotifyCursor message, PeerIdentity from) {
+    rootContainer.read(waveformCursorsProvider.notifier).receive(message, from);
   }
 
   Future<void> _handleNotifySelection(NotifySelection message) async {

@@ -131,6 +131,12 @@ enum NetcruxAction implements CruxAction {
   /// when one is running, from a menu of them when several are.
   crossProbeSelection,
 
+  /// Show or hide, on the active tab's schematic, what each wire carries at
+  /// the cursor of a WaveCrux window showing the same design's waveform (CXP
+  /// `notify_cursor` and `request_signal_values`). Off by default, per tab.
+  /// Open core: cross-probing is free in every edition.
+  showWaveformValues,
+
   /// Empty the Recent Projects list (the one on the start screen and the
   /// File menu's source of truth).
   clearRecentProjects,
@@ -508,6 +514,7 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.previousTab:
       case NetcruxAction.showCrossProbePanel:
       case NetcruxAction.crossProbeSelection:
+      case NetcruxAction.showWaveformValues:
       case NetcruxAction.showSourcePane:
       case NetcruxAction.closeSourcePane:
       case NetcruxAction.showDiffPane:
@@ -662,6 +669,8 @@ extension NetcruxActionLabel on NetcruxAction {
         return l10n.actionShowCrossProbePanel;
       case NetcruxAction.crossProbeSelection:
         return l10n.actionCrossProbeSelection;
+      case NetcruxAction.showWaveformValues:
+        return l10n.actionShowWaveformValues;
       case NetcruxAction.clearRecentProjects:
         return l10n.actionClearRecentProjects;
       case NetcruxAction.showConeOfInfluenceFanin:
@@ -908,6 +917,7 @@ extension NetcruxActionRequiredTier on NetcruxAction {
       case NetcruxAction.showCrossProbePanel:
       // Cross-probing is free in every edition, like receiving.
       case NetcruxAction.crossProbeSelection:
+      case NetcruxAction.showWaveformValues:
       case NetcruxAction.clearRecentProjects:
       case NetcruxAction.clearConeOfInfluence:
       case NetcruxAction.showXTracePanel:
@@ -1051,6 +1061,7 @@ extension NetcruxActionGatedFeature on NetcruxAction {
       case NetcruxAction.moveTabToOtherPane:
       case NetcruxAction.showCrossProbePanel:
       case NetcruxAction.crossProbeSelection:
+      case NetcruxAction.showWaveformValues:
       case NetcruxAction.clearRecentProjects:
       case NetcruxAction.clearConeOfInfluence:
       case NetcruxAction.showXTracePanel:

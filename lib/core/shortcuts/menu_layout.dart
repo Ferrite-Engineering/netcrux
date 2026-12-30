@@ -117,6 +117,7 @@ const CruxMenuLayout<NetcruxAction> kMenuLayout = {
       NetcruxAction.showProperties,
       NetcruxAction.showCrossProbePanel,
       NetcruxAction.crossProbeSelection,
+      NetcruxAction.showWaveformValues,
       NetcruxAction.showAnnotationsPanel,
       NetcruxAction.toggleAnnotationCallouts,
       NetcruxAction.showSourcePane,

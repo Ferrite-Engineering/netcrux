@@ -56,6 +56,7 @@ import 'package:netcrux/features/viewer/services/schematic_export_controller.dar
 import 'package:netcrux/features/viewer/services/trace_overlay_controller.dart';
 import 'package:netcrux/features/viewer/services/x_trace_controller.dart';
 import 'package:netcrux/features/viewer/services/zoom_to_selection_controller.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_toggle.dart';
 import 'package:netcrux/features/workspace/providers/recent_lists.dart';
 import 'package:netcrux/features/workspace/services/active_tab_container.dart';
 import 'package:netcrux/features/workspace/services/pro_action_gate.dart';
@@ -271,6 +272,10 @@ class WorkspaceActionDispatcher {
         _onToggleCrossProbePanel();
       case NetcruxAction.crossProbeSelection:
         unawaited(_crossProbeSelection(context));
+      case NetcruxAction.showWaveformValues:
+        // The choice is the active tab's, as are the values it draws.
+        final c = _ref.activeTabContainerOrNull(context);
+        if (c != null) toggleWaveformValues(context, c);
       case NetcruxAction.clearRecentProjects:
         clearCruxRecentList(
           context,

@@ -11,6 +11,8 @@ import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/features/settings/open_license_settings.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_providers.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_toggle.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/prebuilt_netlist_loader_provider.dart';
 import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
@@ -29,7 +31,8 @@ import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
 /// zero-tabs empty canvas stays chrome-free.
 ///
 /// Beyond that identity it carries what the suite grammar puts here: a
-/// zero-suppressed "Yosys not found" segment, and in the trailing slot an
+/// zero-suppressed "Yosys not found" segment, while View > Show Values from
+/// WaveCrux is on the time the drawn values are for, and in the trailing slot an
 /// elaboration busy indicator, the Pro extension seam, and the
 /// educational-licence chip ([eduChip]).
 ///
@@ -77,6 +80,12 @@ class NetcruxStatusBar extends ConsumerWidget {
         l10n.statusBarTopModule(topName),
       if (cellCount != null) l10n.statusBarCellCount(cellCount),
     ];
+    // View > Show Values from WaveCrux: the time the drawn values are for, or
+    // that a cursor is awaited. Nothing while the toggle is off.
+    final valuesText = waveformValuesStatusText(
+      l10n,
+      ref.watch(waveformValuesProvider),
+    );
 
     // Adopt the shared cross-suite chrome: CruxStatusBar owns the height,
     // typography, surface, and border so NetCrux's bottom bar matches WaveCrux
@@ -94,6 +103,7 @@ class NetcruxStatusBar extends ConsumerWidget {
         // then hit a silent failure had nowhere to look. Zero-suppressed per
         // the suite grammar: present only when there is something wrong.
         if (yosysMissing) CruxStatusSegment(l10n.statusBarYosysUnavailable),
+        if (valuesText != null) CruxStatusSegment(valuesText),
       ],
       // Suite grammar: progress first, then the Pro extension slot, then the
       // licence notice. NetCrux has no bottom panel, so no chevron follows.

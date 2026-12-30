@@ -14,6 +14,7 @@ import 'package:netcrux/domain/models/schematic/exported_cell_symbol.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
 
@@ -254,6 +255,14 @@ class SvgExporter {
   /// [traces] are drawn over the drawing in their colours (see
   /// [writeFrame]); the export controller passes the traces on show when
   /// there are several, none otherwise.
+  ///
+  /// [valueLabels] are the values at the WaveCrux cursor the canvas draws
+  /// (View > Show Values from WaveCrux), each a `<text class="value-label">`
+  /// in the same place, outlined in the background colour as the canvas
+  /// backs it; [valueCaption] says what time they are for, as a
+  /// `<text class="value-caption">` in the top-left corner. The export
+  /// controller passes them only while values are shown; the headless
+  /// `netcrux render` has no peer and passes neither.
   String toSvg(
     LaidOutGraph graph, {
     BoundingBox? frame,
@@ -264,6 +273,8 @@ class SvgExporter {
     String Function(FanoutSummary summary) fanoutLabel =
         fanoutSummaryFallbackLabel,
     List<SvgExportTrace> traces = const <SvgExportTrace>[],
+    List<SchematicValueLabel> valueLabels = const <SchematicValueLabel>[],
+    String? valueCaption,
   }) {
     final bounds = graph.layout.bounds;
     final x = frame?.x ?? 0;
@@ -300,6 +311,31 @@ class SvgExporter {
       fanoutLabel: fanoutLabel,
       traces: traces,
     );
+
+    // Values at the WaveCrux cursor, over the wires, as the canvas draws them.
+    for (final label in valueLabels) {
+      buffer.writeln(
+        '  <text class="value-label" '
+        'x="${_n(label.x + SchematicValueLabel.gap)}" '
+        'y="${_n(label.y - SchematicValueLabel.gap)}" '
+        'font-family="sans-serif" font-size="${_n(labelFontSize)}" '
+        'fill="${palette.label}" stroke="${palette.background}" '
+        'stroke-width="3" paint-order="stroke" '
+        'text-anchor="start" dominant-baseline="text-after-edge">'
+        '${_escape(label.text)}</text>',
+      );
+    }
+    if (valueCaption != null) {
+      buffer.writeln(
+        '  <text class="value-caption" x="${_n(x + eduMarkMargin)}" '
+        'y="${_n(y + eduMarkMargin)}" '
+        'font-family="sans-serif" font-size="${_n(labelFontSize)}" '
+        'fill="${palette.label}" stroke="${palette.background}" '
+        'stroke-width="3" paint-order="stroke" '
+        'text-anchor="start" dominant-baseline="text-before-edge">'
+        '${_escape(valueCaption)}</text>',
+      );
+    }
 
     if (eduMark != null) {
       _writeEduMark(

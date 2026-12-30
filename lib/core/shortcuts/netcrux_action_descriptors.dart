@@ -201,6 +201,14 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
     isVisible: _desktopOnly,
   ),
 
+  // ── Show Values from WaveCrux — menu + palette, needs a tab ──────────
+  // Per-tab state, and read over CXP, which a browser does not have.
+  NetcruxAction.showWaveformValues => const NetcruxActionDescriptor(
+    surfaces: _menuPalette,
+    isVisible: _desktopOnly,
+    isEnabled: _requiresTab,
+  ),
+
   // ── Clear Recent Projects — menu + palette, always enabled ───────────
   // The start screen keeps a Clear Recent button per list; this is the menu
   // and palette route to the projects list. A browser keeps no recents.

@@ -39,6 +39,8 @@ import 'package:netcrux/features/viewer/widgets/netcrux_status_bar.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_gesture_handler.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_scrollbars.dart';
 import 'package:netcrux/features/viewer/widgets/trace_legend.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_providers.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_session.dart';
 import 'package:netcrux/features/workspace/widgets/netcrux_docks.dart';
 import 'package:netcrux/features/workspace/widgets/restored_design_guard.dart';
 import 'package:netcrux/features/workspace/widgets/schematic_elaboration_progress_view.dart';
@@ -337,6 +339,9 @@ class _SchematicCenter extends ConsumerWidget {
     final annotationMarkers = ref.watch(schematicAnnotationMarkersProvider);
     final presenceOverlay = ref.watch(collabPresenceOverlayProvider);
     final filterViewMode = ref.watch(coiFilterViewModeProvider);
+    // View > Show Values from WaveCrux: the tab's values at the cursor, or
+    // none while the toggle is off or nothing is shown.
+    final waveformValues = ref.watch(waveformValuesProvider);
 
     final canvasKey = ref.watch(schematicCanvasKeyProvider);
     // While Yosys elaborates (or a netlist is read) there is no scope yet:
@@ -396,6 +401,9 @@ class _SchematicCenter extends ConsumerWidget {
               crossingOverlay: crossingOverlay,
               annotationMarkers: annotationMarkers,
               presenceOverlay: presenceOverlay,
+              valueLabels: waveformValues.status == WaveformValuesStatus.shown
+                  ? waveformValues.labels
+                  : null,
               filterViewMode: filterViewMode,
               statsSink: _NotifierStatsSink(statsNotifier),
             ),

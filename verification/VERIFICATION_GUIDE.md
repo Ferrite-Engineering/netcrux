@@ -1539,6 +1539,25 @@ The cross-probe panel and the Settings → CXP Cross-Probe section render in all
 
 **Automation status.** `[Coverage: UNIT_TEST]`: `test/services/source_pane/source_range_lookup_test.dart` (span parsing, the lookup on a hand-derived fixture, multi-line and `|`-joined spans, file matching and ambiguity, the native reader's line numbers, the path convention, and the mutation proof of the intersect test) and `test/services/remote/cxp/cxp_source_range_receive_test.dart` (steps 1 to 5, the one-scope rule, undrawn cells left out).
 
+### 6.10 Values from WaveCrux at the waveform cursor (from 2.1)
+
+**What it does.** View > Show Values from WaveCrux draws, on the active tab's schematic, what each wire carries at the time cursor of a WaveCrux window showing the same design's waveform (CXP rev. 13: `notify_cursor`, `request_signal_values`). It is off by default and each tab keeps its own choice. NetCrux follows the most recent cursor of a WaveCrux peer that advertises `request_signal_values` and names this tab's `crux.design_id`; a cursor naming another design, or none, is not followed. It asks for the named nets drawn in the scope on screen, the ones on screen first, at most 256 per request and one request at a time, after the cursor rests. Each value is drawn just above its wire on the label backing, bus values in the radix WaveCrux returned (`'h0f`, `'b0101`, `'o17`, decimal unmarked). The status bar reads "Values from WaveCrux at 41250 ps" with the time WaveCrux's answer names, or "Waiting for a WaveCrux cursor on this design". Free in every edition.
+
+**Setup.** NetCrux and WaveCrux 2.1, CXP on in both. A design in a folder holding its simulation's VCD, open in NetCrux; the VCD open in WaveCrux.
+
+**Steps.**
+
+1. Before turning it on, move the WaveCrux cursor. Expected: no values, no status-bar segment.
+2. View > Show Values from WaveCrux. Expected: a screen reader announces "Values from WaveCrux shown"; with a cursor placed, values appear beside the wires and the status bar names the cursor's time. Open a second tab: it shows no values until turned on there.
+3. Drag the WaveCrux cursor. Expected: the values follow once it rests; the status-bar time always matches the values drawn.
+4. Push into an instance. Expected: the old labels go at once and the new scope's values arrive.
+5. A net WaveCrux does not have (a net the netlist renamed): no value is drawn for it. A net whose bits are `x` or `z` shows `x`, `z` or the hex digits with `x`.
+6. Quit WaveCrux, or remove its cursor. Expected: every value disappears at once and the status bar reads "Waiting for a WaveCrux cursor on this design".
+7. File > Export SVG with values shown. Expected: the SVG has each value beside its wire and the caption "Signal values from WaveCrux at 41250 ps" in its top-left corner. With the toggle off, neither. `netcrux render` never draws values.
+8. Locale sweep: the menu item, the announcements and both status-bar texts in en, zh_CN, zh, ja and ko.
+
+**Automation status.** `[Coverage: UNIT_TEST]` — `test/features/waveform_values/waveform_values_session_test.dart` (the hand-written answers drawn with the answer's time, the root sent back, an older answer and an older decline dropped by sequence, a batch for another instant dropped by time with the deliberately broken variants of the decision failing its oracle, the peer leaving clearing at once, `unknown_path`, `ambiguous_path`, `unavailable` and unknown states drawn as nothing, batches of 256 with the on-screen nets first, the value text), `test/features/waveform_values/waveform_values_cxp_test.dart` (over loopback sockets with a fake WaveCrux peer: a cursor on another design not followed, values drawn, the peer stopping clears them, a peer that does not answer the kind not followed), `test/features/waveform_values/waveform_value_targets_test.dart` (which nets, under which paths) and `test/features/waveform_values/waveform_values_toggle_test.dart` (off by default, per tab, the menu entry, the status-bar texts); the export in `test/services/export/svg_exporter_test.dart`. Steps 2, 3 and 6 against a real WaveCrux stay `[Coverage: MANUAL]`.
+
 ## 7. Pro extension-point seams (Open Core)
 
 Pro features land in the Pro overlay against extension-point seams defined here in open-core. Each seam needs an entry covering: (a) the open-core default behaves correctly with no Pro overlay loaded; (b) the seam is overridable by a Pro implementation; (c) the dispatch path falls back cleanly when the Pro overlay is not present.

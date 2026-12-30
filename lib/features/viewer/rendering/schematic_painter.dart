@@ -26,6 +26,7 @@ import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart'
     as shapes
     show symbolPinFace;
@@ -109,6 +110,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
     this.crossingOverlay,
     this.annotationMarkers,
     this.presenceOverlay,
+    this.valueLabels,
     this.filterViewMode = false,
     this.theme,
     this.cullingEnabled = true,
@@ -177,6 +179,13 @@ class SchematicCanvas extends LeafRenderObjectWidget {
   /// `collabPresenceOverlayProvider`.
   final CollabPresenceOverlay? presenceOverlay;
 
+  /// What each wire carries at the WaveCrux cursor, one label per net, drawn
+  /// beside the wire over everything but the collaboration presence, on the
+  /// backing the outside cell labels use. `null` or empty (the toggle off,
+  /// no cursor, a build without a peer) skips the pass. See
+  /// `waveformValuesProvider`.
+  final List<SchematicValueLabel>? valueLabels;
+
   /// When `true` *and* a [overlay] is active, the painter skips
   /// non-highlighted cells / edges / boundary ports entirely rather
   /// than dimming them. Lets the Cone-of-Influence UI surface a
@@ -218,6 +227,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
       crossingOverlay: crossingOverlay,
       annotationMarkers: annotationMarkers,
       presenceOverlay: presenceOverlay,
+      valueLabels: valueLabels,
       filterViewMode: filterViewMode,
       theme: theme ?? Theme.of(context),
       cullingEnabled: cullingEnabled,
@@ -242,6 +252,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
       ..crossingOverlay = crossingOverlay
       ..annotationMarkers = annotationMarkers
       ..presenceOverlay = presenceOverlay
+      ..valueLabels = valueLabels
       ..filterViewMode = filterViewMode
       ..theme = theme ?? Theme.of(context)
       ..cullingEnabled = cullingEnabled;
@@ -265,6 +276,7 @@ class SchematicCanvasRenderObject extends RenderBox {
     SchematicCrossingOverlay? crossingOverlay,
     SchematicAnnotationMarkers? annotationMarkers,
     CollabPresenceOverlay? presenceOverlay,
+    List<SchematicValueLabel>? valueLabels,
     bool filterViewMode = false,
     bool cullingEnabled = true,
     String Function(FanoutSummary) fanoutLabel = fanoutSummaryFallbackLabel,
@@ -281,6 +293,7 @@ class SchematicCanvasRenderObject extends RenderBox {
        _crossingOverlay = crossingOverlay,
        _annotationMarkers = annotationMarkers,
        _presenceOverlay = presenceOverlay,
+       _valueLabels = valueLabels,
        _filterViewMode = filterViewMode,
        _cullingEnabled = cullingEnabled;
 
@@ -613,6 +626,17 @@ class SchematicCanvasRenderObject extends RenderBox {
     markNeedsPaint();
   }
 
+  List<SchematicValueLabel>? _valueLabels;
+
+  /// The values at the WaveCrux cursor, drawn after the annotation badges
+  /// and before the presence overlay. `null` or empty skips the pass.
+  List<SchematicValueLabel>? get valueLabels => _valueLabels;
+  set valueLabels(List<SchematicValueLabel>? value) {
+    if (identical(value, _valueLabels)) return;
+    _valueLabels = value;
+    markNeedsPaint();
+  }
+
   bool _filterViewMode;
 
   /// When `true` *and* an [_overlay] is active, the painter skips
@@ -699,6 +723,15 @@ class SchematicCanvasRenderObject extends RenderBox {
           !markers.isEmpty &&
           AnnotationBadgeLayout.drawnIn(_lastLodBand)) {
         _paintAnnotationBadges(canvas, markers, visibleRect);
+      }
+      // Values from WaveCrux sit over the design so a value is never hidden
+      // under a crossing outline or a badge; the overview band is too small
+      // to read them.
+      final values = _valueLabels;
+      if (values != null &&
+          values.isNotEmpty &&
+          _lastLodBand != LodBand.overview) {
+        _paintValueLabels(canvas, values, visibleRect);
       }
     }
 
@@ -1033,6 +1066,41 @@ class SchematicCanvasRenderObject extends RenderBox {
       if (!label.isHighlighted) _paintDimVeil(canvas, rect.inflate(1));
     }
     _pendingOutsideLabels.clear();
+  }
+
+  /// Paints each value at the WaveCrux cursor just above and to the right of
+  /// its anchor on the wire, on the surface-coloured backing the outside
+  /// cell labels use, in the primary colour so a value reads apart from a
+  /// name. A label whose anchor is off screen is skipped.
+  void _paintValueLabels(
+    Canvas canvas,
+    List<SchematicValueLabel> labels,
+    Rect visibleRect,
+  ) {
+    final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
+      color: _theme.colorScheme.primary,
+    );
+    final backing = Paint()
+      ..color = _theme.colorScheme.surface.withValues(alpha: 0.85)
+      ..style = PaintingStyle.fill;
+    for (final label in labels) {
+      final anchor = Offset(label.x, label.y);
+      if (!visibleRect.contains(anchor)) continue;
+      final painter = _labelLayout(
+        'v:${label.text}',
+        label.text,
+        style,
+        SchematicValueLabel.maxWidth,
+      );
+      final rect = Rect.fromLTWH(
+        anchor.dx + SchematicValueLabel.gap,
+        anchor.dy - SchematicValueLabel.gap - painter.height,
+        painter.width,
+        painter.height,
+      );
+      canvas.drawRect(rect.inflate(1), backing);
+      painter.paint(canvas, rect.topLeft);
+    }
   }
 
   /// Whether [rect] overlaps no cell other than [selfId] and no module port.

@@ -3580,6 +3580,52 @@
   "@annotationCalloutsHiddenAnnouncement": {
     "description": "Spoken when View > Show Annotation Callouts turns the callouts off. The annotations themselves are kept and still listed in the Annotations panel."
   },
+  "actionShowWaveformValues": "Show Values from WaveCrux",
+  "@actionShowWaveformValues": {
+    "description": "View menu / command palette label. Shows or hides, on the schematic of the active tab, the value each wire carries at the time cursor of a WaveCrux window showing the same design's waveform. WaveCrux is a product name and stays in Latin script."
+  },
+  "waveformValuesShownAnnouncement": "Values from WaveCrux shown",
+  "@waveformValuesShownAnnouncement": {
+    "description": "Spoken when View > Show Values from WaveCrux turns the values on for the active tab."
+  },
+  "waveformValuesHiddenAnnouncement": "Values from WaveCrux hidden",
+  "@waveformValuesHiddenAnnouncement": {
+    "description": "Spoken when View > Show Values from WaveCrux turns the values off for the active tab."
+  },
+  "statusBarWaveformValuesAt": "Values from WaveCrux at {time}",
+  "@statusBarWaveformValuesAt": {
+    "description": "Status bar segment while the schematic shows the values of its wires read from WaveCrux. {time} is the simulation time they are for, such as '41250 ps' or 'tick 120'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "41250 ps"
+      }
+    }
+  },
+  "statusBarWaveformValuesWaiting": "Waiting for a WaveCrux cursor on this design",
+  "@statusBarWaveformValuesWaiting": {
+    "description": "Status bar segment while View > Show Values from WaveCrux is on and no values are shown: no WaveCrux window has a time cursor on a waveform of this design, or it has not answered yet."
+  },
+  "waveformValuesTicks": "tick {ticks}",
+  "@waveformValuesTicks": {
+    "description": "A simulation time given as a tick count of the waveform, used when the waveform declares no time unit. {ticks} is the count.",
+    "placeholders": {
+      "ticks": {
+        "type": "String",
+        "example": "120"
+      }
+    }
+  },
+  "exportWaveformValuesCaption": "Signal values from WaveCrux at {time}",
+  "@exportWaveformValuesCaption": {
+    "description": "Caption in the top-left corner of an SVG export of a schematic that shows the values of its wires read from WaveCrux. {time} is the simulation time they are for, such as '41250 ps'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "41250 ps"
+      }
+    }
+  },
   "annotationCalloutSemantics": "Annotation {number}: {heading}, on {kind} {element}",
   "@annotationCalloutSemantics": {
     "description": "What a screen reader says for an annotation callout on the schematic. {number} is the callout's number (the note's place in the order the notes were written), {heading} the note's title or first line, {kind} the element kind (cell, port, net...) and {element} its id. Enter opens the note in the Annotations panel; Space folds or unfolds it.",
