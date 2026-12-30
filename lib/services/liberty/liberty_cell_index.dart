@@ -1,13 +1,12 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/services/layout/fanout_pin_role.dart'
     show isEnablePinName;
-import 'package:netcrux/services/liberty/liberty_function.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
 
 /// One cell of a design's cell libraries: the definition the design uses
 /// (the first library's), the library it came from, and every library that

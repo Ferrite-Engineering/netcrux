@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -8,8 +9,6 @@ import 'package:netcrux/features/viewer/rendering/schematic_painter.dart';
 import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/layout/native_elk_solver.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/verilog/native_netlist_reader.dart';
 
 import '../../../helpers/elk_ffi_library_gate.dart';

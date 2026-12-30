@@ -9,14 +9,13 @@
 // sheets (dfrtp, dfstp, edfxtp, dlxtp), cut down to the attributes the rule
 // reads; the clock gates are read from the PDK fixture itself.
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/services/layout/fanout_pin_role.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 
 LibertyPort _in(String name) =>
     LibertyPort(name: name, direction: LibertyPortDirection.input);

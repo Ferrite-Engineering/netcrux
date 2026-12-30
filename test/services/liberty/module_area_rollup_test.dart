@@ -4,11 +4,10 @@
 // The expected areas are sums worked out by hand from the cell areas in the
 // library below and the instance counts in the netlist.
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 
 final LibertyLibrary _library = LibertyParser.parseString('''

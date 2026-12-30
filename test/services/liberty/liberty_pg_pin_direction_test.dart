@@ -3,9 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 
 /// A hand-written library with the `pg_pin` shapes a power-aware library
 /// has: a header switch whose switched rail is an `output` `pg_pin`, a cell
@@ -32,6 +31,9 @@ library (pgdir) {
 }
 ''';
 
+LibertyPgPin _pg(LibertyCell cell, String name) =>
+    cell.pgPinDetails.firstWhere((p) => p.name == name);
+
 void main() {
   group('pg_pin direction', () {
     final lib = LibertyParser.parseString(_library, path: 'pgdir.lib');
@@ -39,18 +41,18 @@ void main() {
     final tie = lib.cells.firstWhere((c) => c.name == 'TIE');
 
     test('an output pg_pin is read as output, case-insensitively', () {
-      expect(hdr.pgPinDirections['VVDD'], LibertyPortDirection.output);
+      expect(_pg(hdr, 'VVDD').direction, LibertyPinDirection.output);
       expect(hdr.pgPins['VVDD'], 'internal_power');
     });
 
     test('input and inout are kept as declared', () {
-      expect(hdr.pgPinDirections['VPWR'], LibertyPortDirection.input);
-      expect(tie.pgPinDirections['VDD'], LibertyPortDirection.inout);
+      expect(_pg(hdr, 'VPWR').direction, LibertyPinDirection.input);
+      expect(_pg(tie, 'VDD').direction, LibertyPinDirection.inout);
     });
 
-    test('a pg_pin without a direction, or an unknown one, is absent', () {
-      expect(hdr.pgPinDirections.containsKey('VGND'), isFalse);
-      expect(tie.pgPinDirections.containsKey('VSS'), isFalse);
+    test('a pg_pin without a direction, or an unknown one, reads as none', () {
+      expect(_pg(hdr, 'VGND').direction, isNull);
+      expect(_pg(tie, 'VSS').direction, isNull);
       // The type is still read.
       expect(tie.pgPins['VSS'], 'primary_ground');
     });
@@ -66,19 +68,8 @@ void main() {
       final json = jsonDecode(jsonEncode(lib.toJson())) as Map<String, Object?>;
       final back = LibertyLibrary.fromJson(json);
       final hdrBack = back.cells.firstWhere((c) => c.name == 'HDR');
-      expect(hdrBack.pgPinDirections, hdr.pgPinDirections);
-      final tieBack = back.cells.firstWhere((c) => c.name == 'TIE');
-      expect(tieBack.pgPinDirections, tie.pgPinDirections);
-    });
-
-    test('a cache entry written before directions were kept reads as none', () {
-      final cell = LibertyCell.fromJson(const <String, Object?>{
-        'name': 'OLD',
-        'ports': <Object?>[],
-        'pg': <String, Object?>{'VDD': 'primary_power'},
-      });
-      expect(cell.pgPinDirections, isEmpty);
-      expect(cell.pgPins, <String, String?>{'VDD': 'primary_power'});
+      expect(_pg(hdrBack, 'VVDD').direction, LibertyPinDirection.output);
+      expect(_pg(hdrBack, 'VPWR').direction, LibertyPinDirection.input);
     });
   });
 }

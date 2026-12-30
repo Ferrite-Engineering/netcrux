@@ -6,6 +6,7 @@
 // design uses and every library that defines it; a selected instance of a
 // module of the design shows the area of the cells inside it.
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -27,8 +28,6 @@ import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 

@@ -10,6 +10,7 @@ library;
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_mcp/crux_mcp.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -23,8 +24,6 @@ import 'package:netcrux/headless/render_command.dart';
 import 'package:netcrux/services/hierarchy/hierarchy_walk.dart';
 import 'package:netcrux/services/host_bridge/element_source_location.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/liberty_stub_writer.dart';
 import 'package:netcrux/services/links/netcrux_link.dart';
 import 'package:netcrux/services/links/netcrux_link_placement.dart';

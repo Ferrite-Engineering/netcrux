@@ -109,6 +109,11 @@ dependencies:
   # NetCrux supplies its own NetcruxAction enum + defaultBindings + labels.
   crux_keybindings:
     path: ./crux-shared/packages/crux_keybindings
+  # The suite's Liberty (.lib) reader and function grammar, lifted out of this
+  # repo so library checks and cell models read cell libraries the way the
+  # gate-level reader and the stub writer here do.
+  crux_liberty:
+    path: ./crux-shared/packages/crux_liberty
   # Cross-suite license tier vocabulary, beta-period gating, FeatureGate
   # utility, licenseTierProvider, and TierBadge / EducationalBadge widgets.
   # Open-core consumes the package via the NetcruxLicenseBadgeStrings

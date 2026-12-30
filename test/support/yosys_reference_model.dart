@@ -10,8 +10,8 @@
 
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
 import 'package:netcrux/services/liberty/liberty_stub_writer.dart';
 import 'package:netcrux/services/yosys/black_box_port_inference.dart';
 import 'package:netcrux/services/yosys/chunked_yosys_json_reader.dart';

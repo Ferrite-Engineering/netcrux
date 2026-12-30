@@ -39,10 +39,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:netcrux/headless/netcrux_cli.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/liberty_stub_writer.dart';
 import 'package:path/path.dart' as p;
 
