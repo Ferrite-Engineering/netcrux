@@ -84,6 +84,8 @@ The answer carries `total`, `returned` and `truncated`. Narrow the query or rais
 
 Targets in one scope are drawn together, as one part of that scope laid out on its own. Targets in several scopes are drawn one scope under another, each under a line naming the scope and its module. A part larger than 40,000 cells is refused: draw a cone, net or instance of it instead.
 
+From NetCrux 2.1, two or more `--cone` targets in one scope are drawn as [several traces](../tracing.md#several-traces), as the app draws them: each cone in its own colour, a wire two cones share striped in both colours and a cell they share outlined in both. With `--legend`, each cone's line in the legend starts with a short line in its colour. One cone in a scope is drawn plain, and so are `--net` and `--instance` targets. The marks are in a `<g class="traces">` element, after the rest of the drawing.
+
 Every cell, module port, net and scope in the file is a `<g>` element with three attributes, so a script can read the drawing back without its geometry: `data-path`, its hierarchical name; `data-driver`, the pin that drives it (`top.u_core.u_alu.Y`, or a port such as `top.a`), and for a bus every distinct pin driving one of its bits, least significant bit first, separated by spaces (`top.a.Q top.b.Q`), empty for a cell or a scope; and `data-model`, the module or cell type it belongs to. The app's **Export as SVG…** writes the same attributes. A summary box is a `<g class="fanout-summary">` element whose `data-net` is the net's id and `data-count` the number of sinks it holds.
 
 `render` writes SVG only. A picture drawn without the app would differ from the one the app draws, so `--png` is refused: convert the SVG with a tool such as `rsvg-convert` or Inkscape, or use **Export as PNG…** in the app.
@@ -136,6 +138,9 @@ netcrux connections design.crux-project top.u_core.alu_y --json
 
 # A picture of what feeds a register, three levels deep, with a title
 netcrux render build/top.json --cone top.u_core.acc_q --depth 3 --title "acc_q fan-in" --svg acc_q.svg
+
+# Two cones compared, each in its own colour, with a legend
+netcrux render build/top.json --cone top.u_core.q_a --cone top.u_core.q_b --legend --svg compare.svg
 
 # A gate-level net with its driver and loads, in the library's gate shapes
 netcrux render build/top_gl.json --net top.u_core.n42 --liberty pdk/sky130_fd_sc_hd__tt_025C_1v80.lib --svg n42.svg

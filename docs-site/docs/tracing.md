@@ -20,7 +20,7 @@ Select a cell, port or net, then ask what touches it in one hop:
 
 4. **Clear the overlay.**
 
-    Press ++escape++ (**Clear Selection / Overlay**) to remove the highlight and the selection. The overlay is anchored to the selection, so any click on the canvas also clears it.
+    Press ++escape++ (**Clear Selection / Overlay**) to remove the highlight and the selection. From NetCrux 2.1 a click on the canvas selects without clearing the trace, so you can select a second element and trace it beside the first: see [Several traces at once](#several-traces). Each trace is listed in the legend at the top left of the canvas, where its **×** button removes it.
 
 Open Core tracing is one hop. Click a highlighted driver and press ++bracket-left++ again to walk back another level, and repeat until you reach a register, a module port or a constant. If the driver is a module port, pop out one scope (++cmd+bracket-left++ / ++ctrl+bracket-left++) and continue from the port on the parent side. If nothing highlights, the selection has no driver in this scope: check the boundary ports, and check the Diagnostics panel (++cmd+3++ / ++ctrl+3++) for Yosys warnings about the module.
 
@@ -38,7 +38,25 @@ Where the one-step overlay stops at the immediate neighbors, the **Cone of Influ
 
 3. **Clear it.**
 
-    Choose **Clear Cone of Influence** (or press ++escape++) to drop the overlay and return to the plain schematic.
+    Choose **Clear Cone of Influence** to drop the cones and return to the plain schematic, or press ++escape++ to clear every trace. From NetCrux 2.1, **Clear Cone of Influence** leaves a fan-in, fan-out or X-Trace trace on show beside the cones.
+
+## Several traces at once, from NetCrux 2.1 {#several-traces}
+
+Comparing two cones (the two flops of a divider, the two sides of a mismatch) no longer means running one, clearing it and running the other. From NetCrux 2.1 each trace is added beside the ones already on show:
+
+1. **Trace the first element.**
+
+    Select it and choose **Show Fan-in**, **Show Fan-out**, **Show Cone of Influence** <span class="tier tier-pro">Pro</span> or **Show X-Trace** <span class="tier tier-pro">Pro</span>. One trace looks as it always has: the traced cells and wires in the blue accent, everything else dimmed. A legend appears at the top left of the canvas, titled **Traces**, naming the trace, for example `q_reg: cone of influence, fan-in`.
+
+2. **Trace a second element.**
+
+    Click another element (the first trace stays) and trace it. Each trace now takes its own colour, in the order they were added; on the dark theme the first is sky blue, the second vermillion, then bluish green, reddish purple and yellow (on the light theme the first is a deeper blue and the fifth sky blue). The colours are chosen to stay apart for the common kinds of colour blindness. A wire both traces use is striped in both colours, and a cell both reach is outlined just outside its body in both. With more traces than colours, the colours repeat.
+
+3. **Remove one, or all.**
+
+    Each row of the legend has an **×** button that removes that trace; the others keep their colours, and the next trace you add takes the freed colour. When one trace is left it is drawn in the blue accent again. Press ++escape++ (on the canvas or with the focus in the legend) to clear every trace. **Clear Cone of Influence** and **Clear X-Trace** remove only their own traces. Tracing the same element in the same direction with the same command again replaces its trace rather than adding a second.
+
+Traces belong to the scope they were made in: moving to another scope (pushing into a cell, popping out, the Hierarchy or the breadcrumb) clears them. They are not saved in a session or a workspace.
 
 ## Cone view, from NetCrux 1.2 {#cone-view}
 
@@ -126,7 +144,7 @@ A selection with nothing to trace from (a boundary *input*, which is itself a pr
 
 ## Take the answer with you {#export}
 
-[Export](files-and-projects.md#export) the view as PNG (++cmd+shift+e++ / ++ctrl+shift+e++): it captures the canvas as drawn, overlay and dimming included. SVG export draws the plain schematic without the overlay.
+[Export](files-and-projects.md#export) the view as PNG (++cmd+shift+e++ / ++ctrl+shift+e++): it captures the canvas as drawn, overlay and dimming included. SVG export draws the plain schematic without the dimming; from NetCrux 2.1, with two or more traces on show, it draws each trace in its colour over it, shared wires striped and shared cells outlined as on the canvas. The legend is not part of either export. On the command line, `netcrux render` with two or more `--cone` targets in one scope draws them the same way, and `--legend` names each in its colour (see [render](cli/headless.md#render)).
 
 !!! tip "Recipe"
 
