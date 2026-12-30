@@ -103,6 +103,9 @@ class WaveformValuesState {
 ///   [kCxpSignalValuesMaxElements], the ones on screen first, one at a time
 ///   (CXP §9.13). The first request names every net on screen, so the peer
 ///   infers its root from all of them; later ones send the root it answered.
+///   A call another tab's call replaced in the runtime's per-peer queue
+///   (`superseded`) is asked again after [debounce], so a tab never rests
+///   on an older instant than the cursor's.
 /// * **Never stale.** Every round of requests has a sequence number, and an
 ///   answer is taken only when it belongs to the latest round and, after the
 ///   round's first answer, names the same instant ([acceptsAnswer]). The
@@ -292,7 +295,17 @@ class WaveformValuesSession {
         if (round == _round) _drop(WaveformValuesState.waiting);
         return;
       }
-      if (_disposed || delivery.superseded) return;
+      if (_disposed) return;
+      if (delivery.superseded) {
+        // The runtime keeps one waiting call per peer for the whole app, so
+        // another tab following the same peer can replace the call. Nothing
+        // else would ask for the cursor's instant again until it moves, so
+        // the latest round asks again after the debounce. A newer round of
+        // the session (round != _round), or one already scheduled, asks by
+        // itself.
+        if (round == _round && _timer == null) _schedule();
+        return;
+      }
       final ack = delivery.ack;
       final time = ack != null && ack.honored ? ack.time : null;
       if (!acceptsAnswer(

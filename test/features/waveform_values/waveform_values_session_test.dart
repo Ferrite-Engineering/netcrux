@@ -27,6 +27,10 @@ class _FakePeer {
   /// When true, each request waits for [release]; otherwise [answer] runs.
   bool hold = false;
 
+  /// How many of the next calls the runtime's per-peer queue replaces with
+  /// another tab's call: each returns `superseded` and is never sent.
+  int supersede = 0;
+
   /// Answers a request: honoured, at [time], with one value per element.
   RequestSignalValuesAck Function(RequestSignalValues request) answer = (r) =>
       RequestSignalValuesAck.declined(
@@ -39,6 +43,15 @@ class _FakePeer {
     RequestSignalValues request,
   ) {
     asked.add(request);
+    if (supersede > 0) {
+      supersede--;
+      return Future.value((
+        delivered: false,
+        ack: null,
+        error: null,
+        superseded: true,
+      ));
+    }
     if (!hold) return Future.value(delivered(answer(request)));
     final c = Completer<CruxCxpSignalValuesDelivery>();
     _pending.add(c);
@@ -48,6 +61,15 @@ class _FakePeer {
   /// Answers the [index]th held request with [ack].
   void release(int index, RequestSignalValuesAck ack) =>
       _pending[index].complete(delivered(ack));
+
+  /// Replaces the [index]th held request, as the runtime does when a newer
+  /// call to the same peer arrives while it waits.
+  void replace(int index) => _pending[index].complete((
+    delivered: false,
+    ack: null,
+    error: null,
+    superseded: true,
+  ));
 
   static CruxCxpSignalValuesDelivery delivered(RequestSignalValuesAck? ack) =>
       (delivered: true, ack: ack, error: null, superseded: false);
@@ -299,6 +321,57 @@ void main() {
       await _settle();
       expect(session.state.time, CxpTime.parse('200ps'));
       expect(session.state.labels.map((l) => l.text), ['1', '1']);
+    });
+
+    test("a call another tab's call replaced is asked again, and its answer "
+        'drawn', () async {
+      // Two tabs of one folder follow the same peer; the runtime keeps one
+      // waiting call per peer, so the other tab's call replaces this one.
+      peer.answer = (r) => _ack(r, '100ps', (_) => ('0', 'binary'));
+      at(_cursor('100ps'));
+      await _settle();
+      expect(session.state.time, CxpTime.parse('100ps'));
+
+      peer
+        ..supersede = 1
+        ..answer = ((r) => _ack(r, '200ps', (_) => ('1', 'binary')));
+      at(_cursor('200ps', seq: 2));
+      await _settle();
+      expect(
+        peer.asked,
+        hasLength(3),
+        reason: 'the replaced call for 200ps is asked again',
+      );
+      expect(peer.asked.last.time, CxpTime.parse('200ps'));
+      expect(session.state.status, WaveformValuesStatus.shown);
+      expect(
+        session.state.time,
+        CxpTime.parse('200ps'),
+        reason: 'never left resting on the older instant',
+      );
+      expect(session.state.labels.map((l) => l.text), ['1', '1']);
+    });
+
+    test('a call replaced by a newer round of the same tab is not asked '
+        'again', () async {
+      peer.hold = true;
+      at(_cursor('100ps'));
+      await _settle();
+      at(_cursor('150ps', seq: 2));
+      await _settle();
+      at(_cursor('200ps', seq: 3));
+      await _settle();
+      // The runtime replaces the waiting 150ps call with the 200ps one.
+      peer.replace(1);
+      await _settle();
+      expect(
+        peer.asked,
+        hasLength(3),
+        reason: 'the newer round asks by itself; asking again would drop it',
+      );
+      peer.release(2, _ack(peer.asked[2], '200ps', (_) => ('1', 'binary')));
+      await _settle();
+      expect(session.state.time, CxpTime.parse('200ps'));
     });
 
     test('a decline of an older request does not clear newer values', () async {
