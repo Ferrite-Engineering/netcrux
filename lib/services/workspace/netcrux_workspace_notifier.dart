@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_telemetry/crux_telemetry.dart';
+import 'package:crux_window_chrome/crux_window_chrome.dart'
+    show WindowBounds, extrasWithWindowBounds;
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
@@ -199,6 +201,25 @@ class NetcruxWorkspaceNotifier extends WorkspaceNotifier<NetcruxTabPayload> {
       'panes': loaded.panes.length,
     });
     return loaded;
+  }
+
+  /// Records the top-level window geometry (Windows and Linux) in the
+  /// workspace `extras` under `kWindowBoundsExtrasKey`, so the next cold
+  /// start reopens the window where the user left it. Called by the
+  /// debounced window-geometry persister in `lib/app.dart` on every resize,
+  /// move or maximize, and once more when the window closes.
+  ///
+  /// Goes through [mutate], never `replaceWith`: `replaceWith` evicts every
+  /// per-tab and per-pane container, which on a resize would throw away the
+  /// state of the tabs on screen. Skipped while [preservesPreviousSession]:
+  /// a launch that did not restore keeps the previous session on disk until
+  /// the user changes something, and a resize must not be what replaces it.
+  Future<void> setWindowBounds(WindowBounds bounds) async {
+    await future;
+    if (preservesPreviousSession) return;
+    await mutate(
+      (ws) => ws.copyWith(extras: extrasWithWindowBounds(ws.extras, bounds)),
+    );
   }
 
   /// Consults the persisted `restoreTabsOnLaunch` preference before the
