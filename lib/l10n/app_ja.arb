@@ -2796,6 +2796,50 @@
     }
   },
   "settingsLayoutCellLimitNone": "制限なし",
+  "settingsFanoutSummaryLimitLabel": "高ファンアウトのネット",
+  "settingsFanoutSummaryLimitDescription": "シンクがこの数を超えるネットは、名前順で最初のシンクだけを配線し、残りを集約ボックスにまとめます。オフにすると、そのようなネットは配線せず、グローバルネットとして表示します。",
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "オフ",
+  "settingsFanoutGroupByLabel": "配線しないシンクのまとめ方",
+  "settingsFanoutGroupByDescription": "高ファンアウトのネットの集約ボックスには、セルタイプ、モジュール、ピンの役割（クロック、リセット、イネーブル、データ）のいずれか 1 つが同じシンクが入ります。",
+  "settingsFanoutGroupByCellType": "セルタイプ",
+  "settingsFanoutGroupByModule": "モジュール",
+  "settingsFanoutGroupByPinRole": "ピンの役割",
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "クロック",
+  "schematicFanoutRoleReset": "リセット",
+  "schematicFanoutRoleEnable": "イネーブル",
+  "schematicFanoutRoleData": "データ",
+  "schematicFanoutGroupPorts": "モジュールポート",
+  "schematicFanoutGroupThisScope": "このスコープ",
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{専用の配線がないシンク 1 個} other{専用の配線がないシンク {count} 個}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "設計をエラボレーション中…",
   "schematicNetlistReadInProgress": "ネットリストを読み込み中…",
   "schematicElaborationStopped": "エラボレーションを停止しました。",

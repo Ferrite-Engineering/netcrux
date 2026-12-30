@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/port_anchor.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/port_direction.dart';
@@ -20,6 +21,7 @@ import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/layout/selector_bank.dart';
 import 'package:netcrux/services/schematic/net_edge_enumeration.dart';
 
@@ -339,21 +341,31 @@ class ElkSubgraph {
 /// have a driver in the layout, one wire in from it
 /// ([attachSelectorBankInputs]); lay out with [buildElkLayoutInput] and pass the
 /// result through [expandSelectorBanks] to place the bank's cells.
+///
+/// With [fanout] enabled, a net with more sinks than its limit routes its
+/// first sinks in natural name order and gathers the rest into summary
+/// boxes, one stack node and one wire per net (`fanout_summary_plan.dart`);
+/// [expandFanoutStacks] places the boxes. A cone view ([only]) decides which
+/// nets are too wide on the whole scope, as before, and plans the cone's
+/// wires of each. With [fanout] off (the default) such a net is left
+/// unrouted whole and the input is what it was before boxes existed.
 Map<String, Object?> buildElkInput(
   Module module, {
   CellSymbolGeometries symbols = CellSymbolGeometries.none,
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
   ElkSubgraph? only,
-}) => buildElkLayoutInput(
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
+}) => buildElkLayoutParts(
   module,
   symbols: symbols,
   liberty: liberty,
   only: only,
+  fanout: fanout,
 ).input;
 
-/// [buildElkInput]'s input, with the selector banks folded into it, which
-/// [expandSelectorBanks] needs to turn the engine's result into the layout
-/// of every cell.
+/// [buildElkInput]'s input with summary boxes off, and the selector banks
+/// folded into it, which [expandSelectorBanks] needs to turn the engine's
+/// result into the layout of every cell.
 ///
 /// With [foldSelectorBanks] false no bank is folded and the banks list is
 /// empty: the part of one scope a cone that crosses module boundaries lays
@@ -363,6 +375,33 @@ Map<String, Object?> buildElkInput(
   CellSymbolGeometries symbols = CellSymbolGeometries.none,
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
   ElkSubgraph? only,
+  bool foldSelectorBanks = true,
+}) {
+  final (:input, :banks, fanouts: _) = buildElkLayoutParts(
+    module,
+    symbols: symbols,
+    liberty: liberty,
+    only: only,
+    foldSelectorBanks: foldSelectorBanks,
+  );
+  return (input: input, banks: banks);
+}
+
+/// [buildElkInput]'s input, with the selector banks and the summary-box
+/// stacks folded into it, which [expandSelectorBanks] and
+/// [expandFanoutStacks] need to turn the engine's result into the layout of
+/// every cell and box. [foldSelectorBanks] as for [buildElkLayoutInput].
+({
+  Map<String, Object?> input,
+  List<SelectorBank> banks,
+  List<FanoutStack> fanouts,
+})
+buildElkLayoutParts(
+  Module module, {
+  CellSymbolGeometries symbols = CellSymbolGeometries.none,
+  LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  ElkSubgraph? only,
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   bool foldSelectorBanks = true,
 }) {
   ElkLayoutWorkCounts.inputBuilds++;
@@ -471,7 +510,8 @@ Map<String, Object?> buildElkInput(
   // Route only "datapath" nets as point-to-point edges, skipping
   // high-fanout global nets (clock, reset, enable — which drive every
   // flop). A net with more than [highFanoutEdgeCap] edges is treated as
-  // global and left un-routed in the layout.
+  // global and left un-routed in the layout; with summary boxes on, its
+  // first sinks are routed and the rest drawn as boxes (below).
   //
   // Why: a single high-fanout net (clk → ~1 600 flops) expands to ~1 600
   // point-to-point edges, and ELK's layered algorithm inserts a dummy
@@ -486,17 +526,22 @@ Map<String, Object?> buildElkInput(
   // The edges come from the enumeration the schematic graph is built
   // from, with their ids unchanged: a skipped net renumbers nothing, so a
   // routed edge's id names the same wire in the graph.
+  //
+  // With summary boxes on ([fanout]), "too wide" means more sinks than the
+  // limit, and such a net is not skipped whole: its first sinks are routed
+  // and the rest gathered into boxes (`fanout_summary_plan.dart`). That is
+  // planned below, once the selector banks are known, since a bank's cells
+  // take no part in it. With them off the input is byte for byte what it
+  // was before boxes existed.
+  bool tooWide(NetEdges group) => fanout.enabled
+      ? _distinctSinkCount(group.edges) > fanout.limit
+      : group.edges.length > highFanoutEdgeCap;
   final routed = <SchematicEdge>[];
   for (final group in netEdges) {
-    if (group.edges.length > highFanoutEdgeCap) continue;
+    if (tooWide(group)) continue;
     for (final edge in group.edges) {
       if (only != null && !only.edgeIds.contains(edge.id)) continue;
       routed.add(edge);
-      edges.add(<String, Object?>{
-        'id': edge.id,
-        'sources': <String>[edge.sourcePortId],
-        'targets': <String>[edge.targetPortId],
-      });
     }
   }
 
@@ -533,14 +578,67 @@ Map<String, Object?> buildElkInput(
       banks,
       [
         for (final group in netEdges)
-          if (group.edges.length > highFanoutEdgeCap)
+          if (tooWide(group))
             for (final edge in group.edges)
               if (only == null || only.edgeIds.contains(edge.id)) edge,
       ],
       placed: present.contains,
     );
-    _foldSelectorBanks(banks, children, edges);
   }
+
+  // The wires in enumeration order: every wire of a net narrow enough to
+  // route, and with summary boxes on, the first sinks' wires of each net too
+  // wide; then each such net's stack of boxes and its one wire.
+  final stacks = <FanoutStack>[];
+  if (!fanout.enabled) {
+    for (final edge in routed) {
+      edges.add(_elkEdge(edge));
+    }
+  } else {
+    final bankCells = <String>{
+      for (final bank in banks)
+        for (final cell in bank.cells) cell.id,
+    };
+    Map<String, Cell>? cellsByName;
+    for (final group in netEdges) {
+      final kept = <SchematicEdge>[
+        for (final edge in group.edges)
+          if (only == null || only.edgeIds.contains(edge.id)) edge,
+      ];
+      if (!tooWide(group)) {
+        for (final edge in kept) {
+          edges.add(_elkEdge(edge));
+        }
+        continue;
+      }
+      // A net a bank's cell drives stays unrouted, as before boxes existed:
+      // the bank's node carries no pins of its cells for a wire to leave.
+      if (kept.any(
+        (edge) => bankCells.contains(cellIdOfPinId(edge.sourcePortId)),
+      )) {
+        continue;
+      }
+      final plan = planFanoutNet(
+        group.netId,
+        kept,
+        options: fanout,
+        cells: cellsByName ??= <String, Cell>{
+          for (final cell in module.cells.values) cell.name: cell,
+        },
+        liberty: liberty,
+        excludedCells: bankCells,
+      );
+      for (final edge in plan.routed) {
+        edges.add(_elkEdge(edge));
+      }
+      if (plan.stack case final stack?) stacks.add(stack);
+    }
+    for (final stack in stacks) {
+      children.add(stack.elkNode());
+      edges.add(stack.elkEdge());
+    }
+  }
+  if (banks.isNotEmpty) _foldSelectorBanks(banks, children, edges);
 
   // For a large dense scope the layered solve dominates wall-time —
   // picorv32's 1 599-cell core measured ~4.5 s on the elkjs engine NetCrux
@@ -575,8 +673,20 @@ Map<String, Object?> buildElkInput(
       'edges': edges,
     },
     banks: banks,
+    fanouts: stacks,
   );
 }
+
+/// The ELK edge of [edge]: one source pin, one target pin.
+Map<String, Object?> _elkEdge(SchematicEdge edge) => <String, Object?>{
+  'id': edge.id,
+  'sources': <String>[edge.sourcePortId],
+  'targets': <String>[edge.targetPortId],
+};
+
+/// How many distinct sink pins [edges] reach.
+int _distinctSinkCount(List<SchematicEdge> edges) =>
+    <String>{for (final edge in edges) edge.targetPortId}.length;
 
 /// How often this isolate has built a layout input and parsed a layout
 /// result: the test seam that shows where [ElkLayoutService.layout] does
@@ -599,6 +709,7 @@ class PreparedElkInput {
     required this.json,
     required this.cacheKey,
     required this.banks,
+    this.fanouts = const <FanoutStack>[],
   });
 
   /// The input document the engine solves, `jsonEncode` of
@@ -610,6 +721,9 @@ class PreparedElkInput {
 
   /// The selector banks folded into the input, for [parseElkLayout].
   final List<SelectorBank> banks;
+
+  /// The summary-box stacks folded into the input, for [parseElkLayout].
+  final List<FanoutStack> fanouts;
 }
 
 /// What [ElkLayoutService.layout] lays out: a scope's module and the options
@@ -622,6 +736,7 @@ class ElkInputRequest {
     this.symbols = CellSymbolGeometries.none,
     this.liberty = LibertyCellSymbols.none,
     this.only,
+    this.fanout = FanoutSummaryOptions.off,
   });
 
   /// The scope's module.
@@ -635,30 +750,40 @@ class ElkInputRequest {
 
   /// As for [buildElkInput].
   final ElkSubgraph? only;
+
+  /// As for [buildElkInput].
+  final FanoutSummaryOptions fanout;
 }
 
 /// Builds [request]'s ELK input, encodes it and keys it. Pure, so it runs on
 /// any isolate; the text and the key are the same wherever it runs.
 PreparedElkInput prepareElkInput(ElkInputRequest request) {
-  final (:input, :banks) = buildElkLayoutInput(
+  final (:input, :banks, :fanouts) = buildElkLayoutParts(
     request.module,
     symbols: request.symbols,
     liberty: request.liberty,
     only: request.only,
+    fanout: request.fanout,
   );
   final json = jsonEncode(input);
   return PreparedElkInput(
     json: json,
     cacheKey: elkLayoutCacheKey(json),
     banks: banks,
+    fanouts: fanouts,
   );
 }
 
 /// The engine's result document [resultJson] as the layout of every cell:
-/// parsed, with each of [banks]' cells placed ([expandSelectorBanks]).
+/// parsed, with each of [banks]' cells placed ([expandSelectorBanks]) and
+/// each of [fanouts]' summary boxes placed ([expandFanoutStacks]).
 /// Throws [LayoutException] when the result is not a JSON object. Pure, so
 /// it runs on any isolate.
-NetlistLayout parseElkLayout(String resultJson, List<SelectorBank> banks) {
+NetlistLayout parseElkLayout(
+  String resultJson,
+  List<SelectorBank> banks, [
+  List<FanoutStack> fanouts = const <FanoutStack>[],
+]) {
   ElkLayoutWorkCounts.resultParses++;
   final decoded = jsonDecode(resultJson);
   if (decoded is! Map<String, Object?>) {
@@ -666,13 +791,19 @@ NetlistLayout parseElkLayout(String resultJson, List<SelectorBank> banks) {
       'the layout engine returned a non-object layout result',
     );
   }
-  return expandSelectorBanks(NetlistLayout.fromJson(decoded), banks);
+  return expandFanoutStacks(
+    expandSelectorBanks(NetlistLayout.fromJson(decoded), banks),
+    fanouts,
+  );
 }
 
 /// Bumped when the layout result format or the engine changes, to
 /// invalidate persisted layouts (the input-derived part of the key already
-/// covers changes to [buildElkInput]).
-const String _cacheVersion = 'elk1';
+/// covers changes to [buildElkInput]). `elk2`: a net above the high-fanout
+/// limit is routed to its first sinks and gains summary boxes, so a scope
+/// with such a net has a new input; the bump makes sure no layout persisted
+/// before that is read back for any scope.
+const String _cacheVersion = 'elk2';
 
 /// Stable, cross-session cache key for a layout. The input JSON fully
 /// determines the layout (it folds in the module structure AND the

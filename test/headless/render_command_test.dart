@@ -264,6 +264,84 @@ void main() {
     });
   });
 
+  // `test/fixtures/netlist/flatten_fanout/captured/flatten_fanout.netlist.json`
+  // (see its PROVENANCE.md): the port `clk` drives the CLK pin of 11 `$dff`
+  // cells and nothing else, so it has 11 sinks.
+  group('high fan-out nets', () {
+    final flatten = p.absolute(
+      'test',
+      'fixtures',
+      'netlist',
+      'flatten_fanout',
+      'captured',
+      'flatten_fanout.netlist.json',
+    );
+    final box = RegExp(
+      r'<g class="fanout-summary" data-net="(\d+)" data-count="(\d+)">',
+    );
+
+    Future<String> render(List<String> extra) async {
+      final svg = p.join(dir.path, 'fanout.svg');
+      final (code, out, err) = await run(cli(), <String>[
+        'render',
+        flatten,
+        '--svg',
+        svg,
+        ...extra,
+        '--json',
+      ]);
+      expect(code, 0, reason: '$out$err');
+      return File(svg).readAsStringSync();
+    }
+
+    test('a net above --fanout-limit draws its first sinks and boxes the '
+        'rest, dashed', () async {
+      if (!requireElkFfiLibrary()) return;
+      final svg = await render(<String>['--fanout-limit', '4']);
+      final boxes = box.allMatches(svg).toList();
+      // Grouped by cell type: the seven hidden sinks are all `$dff`.
+      expect(boxes, hasLength(1));
+      expect(boxes.single[2], '7');
+      expect(svg, contains('>DFF ×7</text>'));
+      // The four routed sinks' wires and the box's own wire, all dashed.
+      expect(
+        'stroke-dasharray="6.00 4.00"'.allMatches(svg).length,
+        5,
+      );
+    });
+
+    test(
+      '--fanout-group module splits the hidden sinks by submodule',
+      () async {
+        if (!requireElkFfiLibrary()) return;
+        final svg = await render(<String>[
+          '--fanout-limit',
+          '4',
+          '--fanout-group',
+          'module',
+        ]);
+        final counts = <int>[
+          for (final m in box.allMatches(svg)) int.parse(m[2]!),
+        ];
+        expect(counts.length, greaterThan(1));
+        expect(counts.fold<int>(0, (a, b) => a + b), 7);
+      },
+    );
+
+    test('the default limit, 32, routes all 11; 0 leaves the net as it '
+        'was', () async {
+      if (!requireElkFfiLibrary()) return;
+      for (final extra in <List<String>>[
+        <String>[],
+        <String>['--fanout-limit', '0'],
+      ]) {
+        final svg = await render(extra);
+        expect(box.hasMatch(svg), isFalse, reason: '$extra');
+        expect(svg, isNot(contains('stroke-dasharray')), reason: '$extra');
+      }
+    });
+  });
+
   group('scopes', () {
     test('--scope draws that scope whole', () async {
       if (!requireElkFfiLibrary()) return;
@@ -824,6 +902,12 @@ void main() {
       (<String>['--svg', 'x.svg', '--depth', '9'], 'from 1 to 8'),
       (<String>['--svg', 'x.svg', '--direction', 'up'], 'fanin, fanout'),
       (<String>['--svg', 'x.svg', '--theme', 'blue'], 'dark or light'),
+      (<String>['--svg', 'x.svg', '--fanout-limit', '-1'], '0 or more'),
+      (<String>['--svg', 'x.svg', '--fanout-limit', 'many'], '0 or more'),
+      (
+        <String>['--svg', 'x.svg', '--fanout-group', 'colour'],
+        'cell-type, module or pin-role',
+      ),
     ]) {
       test('${args.join(' ')} is usage_error', () async {
         final (code, out, _) = await run(cli(), <String>[

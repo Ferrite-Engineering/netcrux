@@ -11,6 +11,7 @@ import 'package:netcrux/domain/models/app_settings.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -43,6 +44,7 @@ class _CountingLayoutService extends ElkLayoutService {
     CellSymbolGeometries symbols = CellSymbolGeometries.none,
     LibertyCellSymbols liberty = LibertyCellSymbols.none,
     ElkSubgraph? only,
+    FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   }) async {
     calls++;
     lastOnly = only;

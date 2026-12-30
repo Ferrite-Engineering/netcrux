@@ -39,6 +39,10 @@ LibertyCellSymbols withSymbolSupplyPins(
     ))[entry.key] = LibertyCellSymbol(
       kind: existing?.kind ?? CellKind.generic,
       clockPins: existing?.clockPins ?? const <String>{},
+      roleClockPins: existing?.roleClockPins ?? const <String>{},
+      resetPins: existing?.resetPins ?? const <String>{},
+      enablePins: existing?.enablePins ?? const <String>{},
+      hasStorageGroup: existing?.hasStorageGroup ?? false,
       powerPins: symbol.powerPins,
       groundPins: symbol.groundPins,
     );

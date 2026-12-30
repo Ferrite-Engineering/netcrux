@@ -5,6 +5,7 @@ import 'package:crux_settings/crux_settings.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/enums/elaboration_time_limit.dart';
 import 'package:netcrux/domain/enums/yosys_path_mode.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/panel_layout_state.dart';
 import 'package:netcrux/domain/models/schematic/scope_layout_gate.dart';
 
@@ -34,6 +35,8 @@ class AppSettings {
     this.layoutCellLimit = kDefaultLayoutCellLimit,
     this.elaborationTimeLimit = ElaborationTimeLimit.automatic,
     this.nativeGateLevelReader = true,
+    this.fanoutSummaryLimit = kDefaultFanoutSummaryLimit,
+    this.fanoutGroupBy = FanoutGroupBy.cellType,
   });
 
   /// Standard defaults. Composes [CoreSettings.defaults] with empty recent-
@@ -50,7 +53,9 @@ class AppSettings {
       autoCheckForUpdates = true,
       layoutCellLimit = kDefaultLayoutCellLimit,
       elaborationTimeLimit = ElaborationTimeLimit.automatic,
-      nativeGateLevelReader = true;
+      nativeGateLevelReader = true,
+      fanoutSummaryLimit = kDefaultFanoutSummaryLimit,
+      fanoutGroupBy = FanoutGroupBy.cellType;
 
   /// The cross-suite shared settings (theme, locale, plugin governance, …).
   final CoreSettings core;
@@ -128,6 +133,21 @@ class AppSettings {
   /// Engines.
   final bool nativeGateLevelReader;
 
+  /// The most sinks a net may have and still be routed to every one. A net
+  /// with more routes its first sinks in natural name order and gathers the
+  /// rest into summary boxes; `0` leaves such a net unrouted, drawn as an
+  /// implied global net. Defaults to [kDefaultFanoutSummaryLimit]. Surfaced
+  /// in Settings, Engines and read by `currentLaidOutGraphProvider`.
+  final int fanoutSummaryLimit;
+
+  /// How the hidden sinks of a high-fanout net are gathered into summary
+  /// boxes: by cell type (the default), by submodule or by pin role.
+  final FanoutGroupBy fanoutGroupBy;
+
+  /// [fanoutSummaryLimit] and [fanoutGroupBy] as the layout takes them.
+  FanoutSummaryOptions get fanoutSummaryOptions =>
+      FanoutSummaryOptions(limit: fanoutSummaryLimit, groupBy: fanoutGroupBy);
+
   /// Forwarder for [CoreSettings.restoreTabsOnLaunch] — whether the persisted
   /// `workspace.json` is rehydrated at launch.
   ///
@@ -165,6 +185,8 @@ class AppSettings {
     int? layoutCellLimit,
     ElaborationTimeLimit? elaborationTimeLimit,
     bool? nativeGateLevelReader,
+    int? fanoutSummaryLimit,
+    FanoutGroupBy? fanoutGroupBy,
   }) {
     return AppSettings(
       core: core ?? this.core,
@@ -181,6 +203,8 @@ class AppSettings {
       elaborationTimeLimit: elaborationTimeLimit ?? this.elaborationTimeLimit,
       nativeGateLevelReader:
           nativeGateLevelReader ?? this.nativeGateLevelReader,
+      fanoutSummaryLimit: fanoutSummaryLimit ?? this.fanoutSummaryLimit,
+      fanoutGroupBy: fanoutGroupBy ?? this.fanoutGroupBy,
     );
   }
 
@@ -197,6 +221,8 @@ class AppSettings {
     if (other.layoutCellLimit != layoutCellLimit) return false;
     if (other.elaborationTimeLimit != elaborationTimeLimit) return false;
     if (other.nativeGateLevelReader != nativeGateLevelReader) return false;
+    if (other.fanoutSummaryLimit != fanoutSummaryLimit) return false;
+    if (other.fanoutGroupBy != fanoutGroupBy) return false;
     if (!_listEquals(other.recentProjectPaths, recentProjectPaths)) {
       return false;
     }
@@ -223,6 +249,8 @@ class AppSettings {
     layoutCellLimit,
     elaborationTimeLimit,
     nativeGateLevelReader,
+    fanoutSummaryLimit,
+    fanoutGroupBy,
   );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {

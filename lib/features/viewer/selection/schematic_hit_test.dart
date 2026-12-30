@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:flutter/widgets.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
@@ -36,6 +37,27 @@ class SchematicHitTester {
   /// touch friendliness. Cells and ports use their declared bounds
   /// directly because they are large enough to hit reliably.
   final double wireSlop;
+
+  /// The summary box of a high-fanout net under [viewportPoint], or `null`.
+  /// A box is no schematic element, so [hitTest] never returns it; a click
+  /// on one lists the sinks it stands for instead of selecting.
+  FanoutSummary? fanoutSummaryAt(Offset viewportPoint) {
+    final summaries = laidOut.layout.fanoutSummaries;
+    if (summaries.isEmpty) return null;
+    final designPoint = _toDesign(viewportPoint);
+    for (final summary in summaries) {
+      final box = laidOut.layout.findNode(summary.id)?.bounds;
+      if (box == null) continue;
+      // The card drawn behind the box, up and to the right, counts too.
+      if (designPoint.dx >= box.x &&
+          designPoint.dx <= box.right + 3 &&
+          designPoint.dy >= box.y - 3 &&
+          designPoint.dy <= box.bottom) {
+        return summary;
+      }
+    }
+    return null;
+  }
 
   /// Returns the [SelectedElement] hit by [viewportPoint], or
   /// [const SelectedElement.none()] when the click lands on empty
@@ -176,6 +198,16 @@ class SchematicHitTester {
           // click.
           final netId =
               edge.netId ?? laidOut.graph.findEdge(edge.id)?.netId ?? -1;
+          // A summary box's wire is no wire of the schematic: it selects
+          // the net through the first wire it stands for, which the
+          // inspector, the cross-probe and the session all know.
+          final summary = laidOut.layout.findFanoutSummaryOfWire(edge.id);
+          if (summary != null && summary.edgeIds.isNotEmpty) {
+            return SelectedElement.wire(
+              edgeId: summary.edgeIds.first,
+              netId: summary.netId,
+            );
+          }
           return SelectedElement.wire(edgeId: edge.id, netId: netId);
         }
       }

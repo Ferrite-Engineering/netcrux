@@ -4,6 +4,7 @@
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 
 /// Result of running an ELK layout over one netlist scope. Contains the
@@ -16,6 +17,7 @@ class NetlistLayout {
     required this.nodes,
     required this.edges,
     required this.bounds,
+    this.fanoutSummaries = const <FanoutSummary>[],
   });
 
   /// Parses ELK's root layout output: `{ "id": "root", "x": …, "y": …,
@@ -46,6 +48,37 @@ class NetlistLayout {
 
   /// Overall layout bounds, taken from the root ELK container.
   final BoundingBox bounds;
+
+  /// The summary boxes of the high-fanout nets: each a node of [nodes]
+  /// and a route of [edges] under the ids it names, standing for sinks
+  /// whose own wires are not routed. Empty when no net has more sinks than
+  /// the limit, or the feature is off. Not part of [toJson]: the boxes are
+  /// worked out from the layout input, which is cached beside the result.
+  final List<FanoutSummary> fanoutSummaries;
+
+  /// The nets with a summary box: their wires are drawn dashed, since some
+  /// of their sinks are not drawn with a wire of their own.
+  Set<int> get dashedNetIds => _dashedNetIdsCache[this] ??= <int>{
+    for (final summary in fanoutSummaries) summary.netId,
+  };
+
+  /// The summary box whose node is [id], or `null`.
+  FanoutSummary? findFanoutSummary(String id) {
+    if (fanoutSummaries.isEmpty) return null;
+    final index = _fanoutIndexCache[this] ??= <String, FanoutSummary>{
+      for (final summary in fanoutSummaries) ...<String, FanoutSummary>{
+        summary.id: summary,
+        summary.wireId: summary,
+      },
+    };
+    return index[id];
+  }
+
+  /// The summary box whose route is [wireId], or `null`.
+  FanoutSummary? findFanoutSummaryOfWire(String wireId) {
+    final summary = findFanoutSummary(wireId);
+    return summary != null && summary.wireId == wireId ? summary : null;
+  }
 
   /// Looks up a node by id in O(1). Returns `null` when there is no
   /// node with that id.
@@ -105,17 +138,24 @@ class NetlistLayout {
       Expando<Map<String, NodePosition>>('NetlistLayout.nodeIndex');
   static final Expando<Map<String, EdgeRoute>> _edgeIndexCache =
       Expando<Map<String, EdgeRoute>>('NetlistLayout.edgeIndex');
+  static final Expando<Set<int>> _dashedNetIdsCache = Expando<Set<int>>(
+    'NetlistLayout.dashedNetIds',
+  );
+  static final Expando<Map<String, FanoutSummary>> _fanoutIndexCache =
+      Expando<Map<String, FanoutSummary>>('NetlistLayout.fanoutIndex');
 
   /// Returns a copy with the given fields replaced.
   NetlistLayout copyWith({
     List<NodePosition>? nodes,
     List<EdgeRoute>? edges,
     BoundingBox? bounds,
+    List<FanoutSummary>? fanoutSummaries,
   }) {
     return NetlistLayout(
       nodes: nodes ?? this.nodes,
       edges: edges ?? this.edges,
       bounds: bounds ?? this.bounds,
+      fanoutSummaries: fanoutSummaries ?? this.fanoutSummaries,
     );
   }
 
@@ -144,6 +184,10 @@ class NetlistLayout {
     for (var i = 0; i < edges.length; i++) {
       if (other.edges[i] != edges[i]) return false;
     }
+    if (other.fanoutSummaries.length != fanoutSummaries.length) return false;
+    for (var i = 0; i < fanoutSummaries.length; i++) {
+      if (other.fanoutSummaries[i] != fanoutSummaries[i]) return false;
+    }
     return true;
   }
 
@@ -152,6 +196,7 @@ class NetlistLayout {
     bounds,
     Object.hashAll(nodes),
     Object.hashAll(edges),
+    Object.hashAll(fanoutSummaries),
   );
 
   @override

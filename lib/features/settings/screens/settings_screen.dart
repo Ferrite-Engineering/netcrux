@@ -21,6 +21,7 @@ import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/settings/providers/extra_settings_categories_provider.dart';
 import 'package:netcrux/features/settings/widgets/color_theme_section.dart';
 import 'package:netcrux/features/settings/widgets/elaboration_time_limit_tile.dart';
+import 'package:netcrux/features/settings/widgets/fanout_summary_tile.dart';
 import 'package:netcrux/features/settings/widgets/layout_cell_limit_tile.dart';
 import 'package:netcrux/features/settings/widgets/native_gate_level_reader_tile.dart';
 import 'package:netcrux/features/settings/widgets/settings_editors_section.dart';
@@ -195,6 +196,10 @@ class _SettingsContent extends ConsumerWidget {
               enabled: settings.nativeGateLevelReader,
             ),
             LayoutCellLimitTile(currentLimit: settings.layoutCellLimit),
+            FanoutSummaryTile(
+              currentLimit: settings.fanoutSummaryLimit,
+              currentGroupBy: settings.fanoutGroupBy,
+            ),
           ],
         ),
       ),

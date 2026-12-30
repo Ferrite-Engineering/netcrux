@@ -4,6 +4,8 @@
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
+import 'package:netcrux/services/layout/fanout_pin_role.dart'
+    show isEnablePinName;
 import 'package:netcrux/services/liberty/liberty_function.dart';
 import 'package:netcrux/services/liberty/liberty_library.dart';
 
@@ -128,15 +130,22 @@ LibertyCellSymbol? libertyCellSymbolFor(LibertyCell cell) {
     }
   }
   final kind = _kindOf(cell);
-  final clocks = kind == CellKind.flipFlop
-      ? _clockPinsOf(cell)
-      : const <String>{};
   if (kind == CellKind.generic && cell.pgPins.isEmpty) {
     return null;
   }
+  // The clock wedge is a flip-flop's; the pin roles a high-fanout summary
+  // groups by come from the data sheet whatever the cell is drawn as (an
+  // integrated clock gate is a box with a `clock : true` pin).
+  final roleClocks = _clockPinsOf(cell);
+  final storage = cell.storage;
+  final enables = storage == null ? const <String>{} : _enablePinsOf(cell);
   return LibertyCellSymbol(
     kind: kind,
-    clockPins: clocks,
+    clockPins: kind == CellKind.flipFlop ? roleClocks : const <String>{},
+    roleClockPins: roleClocks.difference(enables),
+    resetPins: storage == null ? const <String>{} : _resetPinsOf(cell),
+    enablePins: enables,
+    hasStorageGroup: storage != null,
     powerPins: power,
     groundPins: ground,
     otherSupplyPins: other,
@@ -200,8 +209,8 @@ CellKind _kindOf(LibertyCell cell) {
   };
 }
 
-/// A flip-flop's clock pins: those marked `clock : true` and those its
-/// `clocked_on` reads, when they are inputs of the cell.
+/// A cell's clock pins: those marked `clock : true` and those its storage
+/// group's `clocked_on` reads, when they are inputs of the cell.
 Set<String> _clockPinsOf(LibertyCell cell) {
   final inputs = <String>{
     for (final port in cell.ports)
@@ -218,6 +227,51 @@ Set<String> _clockPinsOf(LibertyCell cell) {
         if (inputs.contains(pin)) pin,
   };
 }
+
+/// The inputs of [cell] its storage group's `clear` and `preset` read.
+Set<String> _resetPinsOf(LibertyCell cell) {
+  final inputs = _inputsOf(cell);
+  final storage = cell.storage!;
+  return <String>{
+    for (final expression in <String?>[storage.clear, storage.preset])
+      if (expression != null)
+        for (final pin
+            in LibertyExpression.tryParse(expression)?.variables ??
+                const <String>[])
+          if (inputs.contains(pin)) pin,
+  };
+}
+
+/// The inputs of [cell] that enable its storage: the variables of a latch's
+/// `enable`, or for a flip-flop the inputs its `next_state` reads whose
+/// names are enable names ([isEnablePinName]). A flip-flop's enable has no
+/// attribute of its own; it is folded into `next_state` (`(D&DE) | (IQ&!DE)`).
+Set<String> _enablePinsOf(LibertyCell cell) {
+  final inputs = _inputsOf(cell);
+  final storage = cell.storage!;
+  final enable = storage.enable;
+  if (storage.kind == LibertyStorageKind.latch) {
+    return <String>{
+      if (enable != null)
+        for (final pin
+            in LibertyExpression.tryParse(enable)?.variables ??
+                const <String>[])
+          if (inputs.contains(pin)) pin,
+    };
+  }
+  final nextState = storage.nextState;
+  if (nextState == null) return const <String>{};
+  return <String>{
+    for (final pin
+        in LibertyExpression.tryParse(nextState)?.variables ?? const <String>[])
+      if (inputs.contains(pin) && isEnablePinName(pin)) pin,
+  };
+}
+
+Set<String> _inputsOf(LibertyCell cell) => <String>{
+  for (final port in cell.ports)
+    if (port.direction == LibertyPortDirection.input) port.name,
+};
 
 /// Whether the supply pin [name] of [pgType] is a power pin (`true`), a
 /// ground pin (`false`), or neither as far as can be told (`null`, left

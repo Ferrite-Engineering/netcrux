@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/enums/elaboration_time_limit.dart';
 import 'package:netcrux/domain/enums/yosys_path_mode.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/panel_layout_state.dart';
 import 'package:netcrux/services/settings/netcrux_settings_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,6 +106,40 @@ void main() {
 
       await prefs.setInt('netcrux.layoutCellLimit', -5);
       expect((await codec.load(prefs)).layoutCellLimit, 40000);
+    });
+
+    test(
+      'round-trips the high-fanout limit and grouping, off included',
+      () async {
+        final seeded = const AppSettings.defaults().copyWith(
+          fanoutSummaryLimit: 64,
+          fanoutGroupBy: FanoutGroupBy.pinRole,
+        );
+        await codec.save(prefs, seeded);
+        final loaded = await codec.load(prefs);
+        expect(loaded.fanoutSummaryLimit, 64);
+        expect(loaded.fanoutGroupBy, FanoutGroupBy.pinRole);
+        expect(
+          loaded.fanoutSummaryOptions,
+          const FanoutSummaryOptions(limit: 64, groupBy: FanoutGroupBy.pinRole),
+        );
+
+        await codec.save(prefs, seeded.copyWith(fanoutSummaryLimit: 0));
+        expect((await codec.load(prefs)).fanoutSummaryLimit, 0);
+        expect((await codec.load(prefs)).fanoutSummaryOptions.enabled, isFalse);
+      },
+    );
+
+    test('a missing, negative or unknown high-fanout setting loads as the '
+        'default', () async {
+      expect((await codec.load(prefs)).fanoutSummaryLimit, 32);
+      expect((await codec.load(prefs)).fanoutGroupBy, FanoutGroupBy.cellType);
+
+      await prefs.setInt('netcrux.fanoutSummaryLimit', -1);
+      await prefs.setString('netcrux.fanoutGroupBy', 'byColour');
+      final loaded = await codec.load(prefs);
+      expect(loaded.fanoutSummaryLimit, 32);
+      expect(loaded.fanoutGroupBy, FanoutGroupBy.cellType);
     });
 
     test('round-trips the Yosys time limit', () async {

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
@@ -218,6 +219,10 @@ class SvgExporter {
   ///
   /// The drawing is one frame ([writeFrame]), whose groups carry the design
   /// names [names] gives.
+  ///
+  /// [fanoutLabel] words each summary box of a high-fanout net
+  /// (`DFF ×812`); the export controller passes the canvas's localized
+  /// label, a script the English fallback.
   String toSvg(
     LaidOutGraph graph, {
     BoundingBox? frame,
@@ -225,6 +230,8 @@ class SvgExporter {
     SvgExportPalette palette = SvgExportPalette.dark,
     String? eduMark,
     SvgExportNames names = SvgExportNames.none,
+    String Function(FanoutSummary summary) fanoutLabel =
+        fanoutSummaryFallbackLabel,
   }) {
     final bounds = graph.layout.bounds;
     final x = frame?.x ?? 0;
@@ -258,6 +265,7 @@ class SvgExporter {
       names: names,
       customSymbols: customSymbols,
       palette: palette,
+      fanoutLabel: fanoutLabel,
     );
 
     if (eduMark != null) {
@@ -277,7 +285,9 @@ class SvgExporter {
   /// Writes [graph] to [buffer] as one `<g class="frame">`: its cells, wires
   /// and module ports, each a group named by [names] (see [SvgExportNames]),
   /// in layout coordinates moved by [transform] when given (an SVG
-  /// `transform` value, for a document of several frames).
+  /// `transform` value, for a document of several frames). A net with summary
+  /// boxes ([NetlistLayout.fanoutSummaries]) is drawn dashed, and each box is
+  /// worded by [fanoutLabel].
   void writeFrame(
     StringBuffer buffer,
     LaidOutGraph graph, {
@@ -285,6 +295,8 @@ class SvgExporter {
     CellSymbolSvgSource customSymbols = noCellSymbolSvg,
     SvgExportPalette palette = SvgExportPalette.dark,
     String? transform,
+    String Function(FanoutSummary summary) fanoutLabel =
+        fanoutSummaryFallbackLabel,
   }) {
     final module = graph.graph.moduleName;
     buffer.writeln(
@@ -402,10 +414,12 @@ class SvgExporter {
     }
 
     // Edges, one group per net (every bit of a bus together), nets in the
-    // order of their first wire.
+    // order of their first wire. A net with a summary box is dashed, as on
+    // the canvas: some of its sinks have no wire of their own.
     final drivers = _Drivers(graph.graph, names);
     final wiresOfNet = <String, List<String>>{};
     final bitsOfNet = <String, Set<int>>{};
+    final dashedNets = graph.layout.dashedNetIds;
     for (final edge in graph.layout.edges) {
       if (edge.points.length < 2) continue;
       final pts = edge.points.map((p) => '${_n(p.x)},${_n(p.y)}').join(' ');
@@ -413,10 +427,13 @@ class SvgExporter {
           netIdOfEdgeId(edge.id) ?? graph.graph.findEdge(edge.id)?.netId;
       final path = netId == null ? '' : names.netPath(netId);
       if (netId != null) (bitsOfNet[path] ??= <int>{}).add(netId);
+      final dashes = netId != null && dashedNets.contains(netId)
+          ? ' stroke-dasharray="${_n(kFanoutWireDash)} ${_n(kFanoutWireGap)}"'
+          : '';
       (wiresOfNet[path] ??= <String>[]).add(
         '  <polyline points="$pts" fill="none" '
         'stroke="${palette.wire}" stroke-width="1.2" '
-        'stroke-linecap="round" />',
+        'stroke-linecap="round"$dashes />',
       );
     }
     for (final MapEntry(key: path, value: wires) in wiresOfNet.entries) {
@@ -426,6 +443,39 @@ class SvgExporter {
       );
       wires.forEach(buffer.writeln);
       buffer.writeln('  </g>');
+    }
+
+    // Summary boxes of the high-fanout nets, over their wires: a card
+    // behind, the box in front with its label.
+    for (final summary in graph.layout.fanoutSummaries) {
+      final pos = graph.layout.findNode(summary.id);
+      if (pos == null) continue;
+      final b = pos.bounds;
+      buffer.writeln(
+        '  <g class="fanout-summary" data-net="${summary.netId}" '
+        'data-count="${summary.count}">',
+      );
+      for (final (dx, dy) in const <(double, double)>[(3, -3), (0, 0)]) {
+        buffer.writeln(
+          '    <rect x="${_n(b.x + dx)}" y="${_n(b.y + dy)}" '
+          'width="${_n(b.width)}" height="${_n(b.height)}" rx="3" '
+          'fill="${palette.body}" stroke="${palette.wire}" '
+          'stroke-width="1" />',
+        );
+      }
+      buffer.writeln('  </g>');
+      _writeText(
+        buffer,
+        fanoutLabel(summary),
+        x: b.x + b.width / 2,
+        y: b.y + b.height / 2,
+        anchor: 'middle',
+        baseline: 'middle',
+        fontSize: labelFontSize,
+        fill: palette.label,
+        cssClass: 'fanout-label',
+        maxWidth: b.width - 8,
+      );
     }
 
     // Boundary ports, each named on the side its wire does not use.

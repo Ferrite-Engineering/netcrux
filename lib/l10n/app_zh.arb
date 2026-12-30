@@ -2796,6 +2796,50 @@
     }
   },
   "settingsLayoutCellLimitNone": "不限制",
+  "settingsFanoutSummaryLimitLabel": "高扇出线网",
+  "settingsFanoutSummaryLimitDescription": "汇点数超过此值的线网只按名称顺序连接前面的汇点，其余汇点归入汇总框。关闭后，此类线网不连线，作为全局线网显示。",
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "关闭",
+  "settingsFanoutGroupByLabel": "未连线汇点的分组方式",
+  "settingsFanoutGroupByDescription": "高扇出线网的每个汇总框容纳同一单元类型、同一模块或同一引脚角色（时钟、复位、使能、数据）的汇点。",
+  "settingsFanoutGroupByCellType": "单元类型",
+  "settingsFanoutGroupByModule": "模块",
+  "settingsFanoutGroupByPinRole": "引脚角色",
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "时钟",
+  "schematicFanoutRoleReset": "复位",
+  "schematicFanoutRoleEnable": "使能",
+  "schematicFanoutRoleData": "数据",
+  "schematicFanoutGroupPorts": "模块端口",
+  "schematicFanoutGroupThisScope": "此作用域",
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{没有自身连线的汇点 1 个} other{没有自身连线的汇点 {count} 个}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "正在对设计进行详尽展开…",
   "schematicNetlistReadInProgress": "正在读取网表…",
   "schematicElaborationStopped": "详尽展开已停止。",

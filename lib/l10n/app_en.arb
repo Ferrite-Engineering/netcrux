@@ -3663,6 +3663,95 @@
   "@settingsLayoutCellLimitNone": {
     "description": "The segment of the layout limit control in Settings > Engines that lays every scope out when it is opened, whatever its size."
   },
+  "settingsFanoutSummaryLimitLabel": "High fan-out nets",
+  "@settingsFanoutSummaryLimitLabel": {
+    "description": "Settings > Engines row label for the high-fanout limit: the number of sinks above which a net draws only its first sinks and gathers the rest into summary boxes."
+  },
+  "settingsFanoutSummaryLimitDescription": "A net with more sinks than this draws its first sinks in name order and gathers the rest into summary boxes. Off leaves such a net unrouted, drawn as a global net.",
+  "@settingsFanoutSummaryLimitDescription": {
+    "description": "Help text under the high-fanout limit row in Settings > Engines."
+  },
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "description": "A segment of the high-fanout limit control in Settings > Engines: a number of sinks, shown with digit grouping.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "Off",
+  "@settingsFanoutSummaryLimitOff": {
+    "description": "The segment of the high-fanout limit control in Settings > Engines that turns summary boxes off: a net with many sinks is left unrouted."
+  },
+  "settingsFanoutGroupByLabel": "Group hidden sinks by",
+  "@settingsFanoutGroupByLabel": {
+    "description": "Settings > Engines row label for how the summary boxes of a high-fanout net gather the sinks that are not drawn with their own wire."
+  },
+  "settingsFanoutGroupByDescription": "Each summary box of a high fan-out net holds the sinks of one cell type, one module or one pin role (clock, reset, enable, data).",
+  "@settingsFanoutGroupByDescription": {
+    "description": "Help text under the summary-box grouping row in Settings > Engines."
+  },
+  "settingsFanoutGroupByCellType": "Cell type",
+  "@settingsFanoutGroupByCellType": {
+    "description": "Segment of the summary-box grouping control in Settings > Engines: one box per sink cell type."
+  },
+  "settingsFanoutGroupByModule": "Module",
+  "@settingsFanoutGroupByModule": {
+    "description": "Segment of the summary-box grouping control in Settings > Engines: one box per submodule the sinks sit in."
+  },
+  "settingsFanoutGroupByPinRole": "Pin role",
+  "@settingsFanoutGroupByPinRole": {
+    "description": "Segment of the summary-box grouping control in Settings > Engines: one box per pin role (clock, reset, enable, data)."
+  },
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "description": "Label of a summary box on the schematic: the group the box holds (a cell type such as DFF, a module path or a pin role) and how many sinks of a high-fanout net it stands for.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "Clock",
+  "@schematicFanoutRoleClock": {
+    "description": "Group name in a summary box grouped by pin role: clock inputs."
+  },
+  "schematicFanoutRoleReset": "Reset",
+  "@schematicFanoutRoleReset": {
+    "description": "Group name in a summary box grouped by pin role: reset, set and clear inputs."
+  },
+  "schematicFanoutRoleEnable": "Enable",
+  "@schematicFanoutRoleEnable": {
+    "description": "Group name in a summary box grouped by pin role: enable inputs."
+  },
+  "schematicFanoutRoleData": "Data",
+  "@schematicFanoutRoleData": {
+    "description": "Group name in a summary box grouped by pin role: every other input."
+  },
+  "schematicFanoutGroupPorts": "Module ports",
+  "@schematicFanoutGroupPorts": {
+    "description": "Group name in a summary box that holds module ports of the scope rather than cell pins."
+  },
+  "schematicFanoutGroupThisScope": "This scope",
+  "@schematicFanoutGroupThisScope": {
+    "description": "Group name in a summary box grouped by module, for sinks that sit in the scope itself rather than in a submodule."
+  },
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{1 sink without its own wire} other{{count} sinks without their own wire}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "description": "Header of the list that opens on clicking a summary box: how many sinks of the net the box stands for. Each sink below it can be clicked to go to it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "Elaborating the design…",
   "@schematicElaborationInProgress": {
     "description": "Progress message on the schematic canvas while Yosys elaborates the design's HDL sources, above the Cancel button."

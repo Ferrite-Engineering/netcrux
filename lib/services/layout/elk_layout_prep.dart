@@ -12,6 +12,7 @@ import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/layout/selector_bank.dart';
 
 /// Where [ElkLayoutService.layout] builds a scope's ELK input and reads the
@@ -64,11 +65,12 @@ abstract class ElkLayoutPrep {
     Future<void>? abandon,
   });
 
-  /// Reads the engine's [resultJson] into the layout of every cell
-  /// ([parseElkLayout]). [abandon] as for [prepare].
+  /// Reads the engine's [resultJson] into the layout of every cell and
+  /// summary box ([parseElkLayout]). [abandon] as for [prepare].
   Future<NetlistLayout> parse(
     String resultJson,
     List<SelectorBank> banks, {
+    List<FanoutStack> fanouts = const <FanoutStack>[],
     Future<void>? abandon,
   });
 }
@@ -86,8 +88,9 @@ class _InlinePrep extends ElkLayoutPrep {
   Future<NetlistLayout> parse(
     String resultJson,
     List<SelectorBank> banks, {
+    List<FanoutStack> fanouts = const <FanoutStack>[],
     Future<void>? abandon,
-  }) async => parseElkLayout(resultJson, banks);
+  }) async => parseElkLayout(resultJson, banks, fanouts);
 }
 
 // ── Off the calling isolate ─────────────────────────────────────────────
@@ -128,13 +131,14 @@ class _IsolatePrep extends ElkLayoutPrep {
   Future<NetlistLayout> parse(
     String resultJson,
     List<SelectorBank> banks, {
+    List<FanoutStack> fanouts = const <FanoutStack>[],
     Future<void>? abandon,
   }) async {
     if (resultJson.length < parseInlineBelow) {
-      return parseElkLayout(resultJson, banks);
+      return parseElkLayout(resultJson, banks, fanouts);
     }
     final outcome = await _runOnIsolate(
-      _ParseJob(resultJson, banks),
+      _ParseJob(resultJson, banks, fanouts),
       abandon,
     );
     return _settle<NetlistLayout>(
@@ -179,14 +183,16 @@ T _settle<T>(Object? outcome, String what) {
 }
 
 /// The parse, as a job for [_runOnIsolate]. A class rather than a closure
-/// so that only the result text and the banks cross to the isolate.
+/// so that only the result text, the banks and the stacks cross to the
+/// isolate.
 class _ParseJob {
-  const _ParseJob(this.resultJson, this.banks);
+  const _ParseJob(this.resultJson, this.banks, this.fanouts);
 
   final String resultJson;
   final List<SelectorBank> banks;
+  final List<FanoutStack> fanouts;
 
-  Object? run() => parseElkLayout(resultJson, banks);
+  Object? run() => parseElkLayout(resultJson, banks, fanouts);
 }
 
 /// Runs [job] on a new isolate and returns what it sent back: its result,
@@ -320,6 +326,7 @@ Future<PreparedElkInput> _prepareOnWorker(
             symbols: request.symbols,
             liberty: request.liberty,
             only: request.only,
+            fanout: request.fanout,
           ),
         ),
       );
@@ -437,6 +444,7 @@ void _inputWorkerEntry(SendPort reply) {
               symbols: request.symbols,
               liberty: request.liberty,
               only: request.only,
+              fanout: request.fanout,
             ),
           );
         } on LayoutException catch (e) {
@@ -467,11 +475,12 @@ class _SlicedPrep extends ElkLayoutPrep {
     Future<void>? abandon,
   }) async {
     final slicer = _Slicer(budget, abandon);
-    final (:input, :banks) = buildElkLayoutInput(
+    final (:input, :banks, :fanouts) = buildElkLayoutParts(
       request.module,
       symbols: request.symbols,
       liberty: request.liberty,
       only: request.only,
+      fanout: request.fanout,
     );
     await slicer.pause();
     final json = await _encodeInSlices(input, slicer);
@@ -485,6 +494,7 @@ class _SlicedPrep extends ElkLayoutPrep {
       json: json,
       cacheKey: elkLayoutCacheKeyFor(json.length, hash),
       banks: banks,
+      fanouts: fanouts,
     );
   }
 
@@ -492,6 +502,7 @@ class _SlicedPrep extends ElkLayoutPrep {
   Future<NetlistLayout> parse(
     String resultJson,
     List<SelectorBank> banks, {
+    List<FanoutStack> fanouts = const <FanoutStack>[],
     Future<void>? abandon,
   }) async {
     final slicer = _Slicer(budget, abandon);
@@ -524,7 +535,7 @@ class _SlicedPrep extends ElkLayoutPrep {
       edges: edges,
       bounds: BoundingBox.fromJson(decoded),
     );
-    return expandSelectorBanks(layout, banks);
+    return expandFanoutStacks(expandSelectorBanks(layout, banks), fanouts);
   }
 }
 

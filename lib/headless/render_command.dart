@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:crux_mcp/crux_mcp.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
@@ -40,6 +41,13 @@ const List<String> kRenderDirections = <String>['fanin', 'fanout', 'both'];
 
 /// `render --theme`: the values.
 const List<String> kRenderThemes = <String>['dark', 'light'];
+
+/// `render --fanout-group`: the values, and the grouping each names.
+const Map<String, FanoutGroupBy> kRenderFanoutGroups = <String, FanoutGroupBy>{
+  'cell-type': FanoutGroupBy.cellType,
+  'module': FanoutGroupBy.module,
+  'pin-role': FanoutGroupBy.pinRole,
+};
 
 /// `render --depth`: the most levels a cone walks. The open core's cone
 /// views are depth-limited; this is the deepest the app offers
@@ -92,8 +100,10 @@ class RenderCommand extends NetCommand {
       'netcrux render <design>... --svg <file> [--cone <name>]... '
       '[--net <name>]... [--instance <path>]... '
       '[--direction fanin|fanout|both] [--depth <n>] [--scope <path>] '
-      '[--liberty <file>]... [--theme dark|light] [--title <text>] '
-      '[--caption <text>] [--legend] [--top <module>] [--json]';
+      '[--liberty <file>]... [--fanout-limit <n>] '
+      '[--fanout-group cell-type|module|pin-role] [--theme dark|light] '
+      '[--title <text>] [--caption <text>] [--legend] [--top <module>] '
+      '[--json]';
 
   @override
   late final McpTool tool = McpTool(
@@ -184,6 +194,21 @@ class RenderCommand extends NetCommand {
         splitCommas: false,
       )
       ..addOption(
+        'fanout-limit',
+        help:
+            'A net with more sinks than this draws its first sinks in name '
+            'order and the rest as summary boxes, as the app does (default '
+            '$kDefaultFanoutSummaryLimit; 0 leaves such a net unrouted).',
+        valueHelp: 'n',
+      )
+      ..addOption(
+        'fanout-group',
+        help:
+            "How a net's summary boxes are grouped: cell-type (the default), "
+            'module or pin-role.',
+        valueHelp: 'key',
+      )
+      ..addOption(
         'theme',
         help: "The app theme's colours: dark (the default) or light.",
         valueHelp: 'theme',
@@ -241,6 +266,23 @@ class RenderCommand extends NetCommand {
     if (!kRenderThemes.contains(theme)) {
       throw NetUsageException('`--theme $theme` is not dark or light');
     }
+    final limitArg = args.option('fanout-limit');
+    final limit = limitArg == null
+        ? kDefaultFanoutSummaryLimit
+        : int.tryParse(limitArg);
+    if (limit == null || limit < 0) {
+      throw NetUsageException(
+        '`--fanout-limit $limitArg` is a whole number, 0 or more',
+      );
+    }
+    final groupArg = args.option('fanout-group') ?? 'cell-type';
+    final groupBy = kRenderFanoutGroups[groupArg];
+    if (groupBy == null) {
+      throw NetUsageException(
+        '`--fanout-group $groupArg` is not cell-type, module or pin-role',
+      );
+    }
+    final fanout = FanoutSummaryOptions(limit: limit, groupBy: groupBy);
     final targets = <(RenderTargetKind, String)>[
       for (final c in args.multiOption('cone')) (RenderTargetKind.cone, c),
       for (final n in args.multiOption('net')) (RenderTargetKind.net, n),
@@ -380,6 +422,7 @@ class RenderCommand extends NetCommand {
                 part.scope,
                 solver.solve,
                 liberty: prepared.symbols,
+                fanout: fanout,
               )
             : layOutScopePart(
                 model,
@@ -388,6 +431,7 @@ class RenderCommand extends NetCommand {
                 part.overlay(),
                 solver.solve,
                 liberty: prepared.symbols,
+                fanout: fanout,
               );
         final scopePath = part.scope.canonicalPath(model);
         final module = part.scope.moduleName;

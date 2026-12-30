@@ -5,6 +5,7 @@ import 'package:crux_settings/crux_settings.dart';
 import 'package:netcrux/domain/enums/elaboration_time_limit.dart';
 import 'package:netcrux/domain/enums/yosys_path_mode.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/panel_layout_state.dart';
 import 'package:netcrux/services/settings/netcrux_settings_codec.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -174,6 +175,21 @@ class AppSettingsNotifier extends _$AppSettingsNotifier {
     await _update(
       (current) => current.copyWith(layoutCellLimit: limit < 0 ? 0 : limit),
     );
+  }
+
+  /// Sets the most sinks a net may have and still be routed to every one
+  /// (see [AppSettings.fanoutSummaryLimit]). `0` turns summary boxes off; a
+  /// negative value is stored as `0`. The open scope is laid out again.
+  Future<void> setFanoutSummaryLimit(int limit) async {
+    await _update(
+      (current) => current.copyWith(fanoutSummaryLimit: limit < 0 ? 0 : limit),
+    );
+  }
+
+  /// Sets how a high-fanout net's hidden sinks are grouped into summary
+  /// boxes (see [AppSettings.fanoutGroupBy]).
+  Future<void> setFanoutGroupBy(FanoutGroupBy groupBy) async {
+    await _update((current) => current.copyWith(fanoutGroupBy: groupBy));
   }
 
   /// Sets how long one Yosys elaboration may run (see

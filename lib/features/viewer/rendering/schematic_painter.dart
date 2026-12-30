@@ -17,6 +17,8 @@ import 'package:netcrux/core/theme/netcrux_colors.dart';
 import 'package:netcrux/domain/models/activity/activity_color_scheme.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
+import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
@@ -35,11 +37,13 @@ import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/collaboration/collab_presence_overlay_provider.dart';
 import 'package:netcrux/features/viewer/providers/pane_render_stats.dart';
 import 'package:netcrux/features/viewer/rendering/annotation_badge_layout.dart';
+import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/rendering/lod_band.dart';
 import 'package:netcrux/features/viewer/rendering/overview_batch.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 import 'package:netcrux/features/viewer/symbols/cell_body_painter_factory.dart';
 import 'package:netcrux/features/viewer/symbols/symbol_painters.dart';
+import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
 import 'package:netcrux/services/schematic/schematic_crossing_overlay_provider.dart';
 import 'package:netcrux/shared/widgets/start_ellipsis_text.dart';
@@ -191,9 +195,17 @@ class SchematicCanvas extends LeafRenderObjectWidget {
   /// no-cull baseline.
   final bool cullingEnabled;
 
+  /// The labels of the summary boxes, in the locale of [context] when it
+  /// has NetCrux's localizations, the English fallback otherwise.
+  static String Function(FanoutSummary) _fanoutLabeler(BuildContext context) {
+    final l10n = Localizations.of<L10N>(context, L10N);
+    return (summary) => fanoutSummaryLabel(summary, l10n);
+  }
+
   @override
   SchematicCanvasRenderObject createRenderObject(BuildContext context) {
     return SchematicCanvasRenderObject(
+      fanoutLabel: _fanoutLabeler(context),
       laidOut: laidOut,
       transform: transform,
       statsSink: statsSink,
@@ -217,6 +229,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
     SchematicCanvasRenderObject renderObject,
   ) {
     renderObject
+      ..fanoutLabel = _fanoutLabeler(context)
       ..laidOut = laidOut
       ..transform = transform
       ..statsSink = statsSink
@@ -253,7 +266,9 @@ class SchematicCanvasRenderObject extends RenderBox {
     CollabPresenceOverlay? presenceOverlay,
     bool filterViewMode = false,
     bool cullingEnabled = true,
-  }) : _laidOut = laidOut,
+    String Function(FanoutSummary) fanoutLabel = fanoutSummaryFallbackLabel,
+  }) : _fanoutLabel = fanoutLabel,
+       _laidOut = laidOut,
        _transform = transform,
        _statsSink = statsSink,
        _theme = theme,
@@ -267,6 +282,16 @@ class SchematicCanvasRenderObject extends RenderBox {
        _presenceOverlay = presenceOverlay,
        _filterViewMode = filterViewMode,
        _cullingEnabled = cullingEnabled;
+
+  String Function(FanoutSummary) _fanoutLabel;
+
+  /// The label of each summary box (`DFF ×812`), in the canvas's locale.
+  String Function(FanoutSummary) get fanoutLabel => _fanoutLabel;
+  set fanoutLabel(String Function(FanoutSummary) value) {
+    if (identical(value, _fanoutLabel)) return;
+    _fanoutLabel = value;
+    if (_laidOut.layout.fanoutSummaries.isNotEmpty) markNeedsPaint();
+  }
 
   LaidOutGraph _laidOut;
 
@@ -646,6 +671,7 @@ class SchematicCanvasRenderObject extends RenderBox {
       _paintConeFrames(canvas, _lastLodBand, visibleRect);
       paintedCells = _paintCells(canvas, _lastLodBand, visibleRect);
       paintedEdges = _paintEdges(canvas, _lastLodBand, visibleRect);
+      _paintFanoutSummaries(canvas, _lastLodBand, visibleRect);
       _paintBoundaryPorts(canvas, _lastLodBand, visibleRect);
       // Labels of cells drawn with a custom symbol sit outside the drawing,
       // where wires may pass, so they paint over the wires on a backing.
@@ -1342,6 +1368,7 @@ class SchematicCanvasRenderObject extends RenderBox {
       ..strokeCap = StrokeCap.round;
     final selectedEdgeIds = _selectedEdgeIds();
     final selectedWireNetIds = _selectedWireNetIds();
+    final dashedNets = _laidOut.layout.dashedNetIds;
     final activityOverride = _netActivityColorOverride;
     // While activity coloring is shown, a wire it has no color for recedes,
     // so it cannot be taken for a colored one.
@@ -1376,7 +1403,9 @@ class SchematicCanvasRenderObject extends RenderBox {
       // outside the visible design rect.
       if (!visibleRect.overlaps(scene.wireBounds(i))) continue;
       final isHighlighted =
-          _overlay.isEmpty || _overlay.highlightsEdge(edge.id);
+          _overlay.isEmpty ||
+          _overlay.highlightsEdge(edge.id) ||
+          _isLitSummaryWire(edge.id);
       // A wire selection matches on net id (stable across the layout /
       // graph id-counter divergence) as well as the raw edge id (which a
       // direct canvas hit-test supplies). See [_selectedWireNetIds].
@@ -1458,7 +1487,13 @@ class SchematicCanvasRenderObject extends RenderBox {
           paint = uncoloredPaint;
         }
       }
-      canvas.drawPath(path, paint);
+      // A net with a summary box is drawn dashed: some of its sinks have no
+      // wire of their own. A selected wire stays solid, so the selection
+      // reads at a glance.
+      canvas.drawPath(
+        dashedNets.contains(edge.netId) ? dashedPath(path) : path,
+        paint,
+      );
       count++;
     }
     if (overview != null) {
@@ -1509,6 +1544,77 @@ class SchematicCanvasRenderObject extends RenderBox {
     batches.selected
       ..paint(canvas, selectedGlow)
       ..paint(canvas, selectedCore);
+  }
+
+  // ── Summary boxes of high-fanout nets ───────────────────────────
+
+  /// Whether [summary] is lit by the trace overlay: some wire of a sink it
+  /// stands for is in the overlay. Its box and its own wire share this test.
+  bool _isLitSummary(FanoutSummary summary) =>
+      summary.edgeIds.any(_overlay.highlightsEdge);
+
+  /// Whether [edgeId] is the wire into a summary box the trace overlay
+  /// lights ([_isLitSummary]): that wire is never in the overlay itself, so
+  /// without this it would be dimmed, or hidden in filter view, while its
+  /// box is lit.
+  bool _isLitSummaryWire(String edgeId) {
+    final summary = _laidOut.layout.findFanoutSummaryOfWire(edgeId);
+    return summary != null && _isLitSummary(summary);
+  }
+
+  /// Draws each summary box of a high-fanout net
+  /// ([NetlistLayout.fanoutSummaries]) as a small stack of cards, the front
+  /// one labelled with its group and count (`DFF ×812`) outside the
+  /// overview band. A box is dimmed under a trace overlay that lights none
+  /// of its sinks' wires, and skipped in filter view.
+  void _paintFanoutSummaries(Canvas canvas, LodBand band, Rect visibleRect) {
+    final summaries = _laidOut.layout.fanoutSummaries;
+    if (summaries.isEmpty) return;
+    final fill = Paint()
+      ..color = _theme.colorScheme.surfaceContainerHigh
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = _theme.colorScheme.onSurfaceVariant
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth(band, overview: 0.6, other: 1);
+    final labelStyle = (_theme.textTheme.labelSmall ?? const TextStyle())
+        .copyWith(color: _theme.colorScheme.onSurface);
+    for (final summary in summaries) {
+      final node = _laidOut.layout.findNode(summary.id);
+      if (node == null) continue;
+      final rect = _nodeRect(node);
+      if (!visibleRect.overlaps(rect)) continue;
+      final isHighlighted = _overlay.isEmpty || _isLitSummary(summary);
+      if (_filterViewMode && !_overlay.isEmpty && !isHighlighted) continue;
+      // The card behind says the box stands for more than one sink.
+      final back = RRect.fromRectAndRadius(
+        rect.shift(const Offset(3, -3)),
+        const Radius.circular(3),
+      );
+      final front = RRect.fromRectAndRadius(rect, const Radius.circular(3));
+      canvas
+        ..drawRRect(back, fill)
+        ..drawRRect(back, outline)
+        ..drawRRect(front, fill)
+        ..drawRRect(front, outline);
+      if (band != LodBand.overview) {
+        final label = _fanoutLabel(summary);
+        final painter = _labelLayout(
+          'fanout:${summary.id}:$label',
+          label,
+          labelStyle,
+          math.max(1, rect.width - 8),
+        );
+        painter.paint(
+          canvas,
+          Offset(
+            rect.left + (rect.width - painter.width) / 2,
+            rect.top + (rect.height - painter.height) / 2,
+          ),
+        );
+      }
+      if (!isHighlighted) _paintDimVeil(canvas, rect);
+    }
   }
 
   // ── Boundary port painting ──────────────────────────────────────
@@ -2163,6 +2269,23 @@ class SchematicCanvasRenderObject extends RenderBox {
 
 /// The overview band's wire batches, one per paint: filled while the wires
 /// are walked, each stroked once after the walk.
+/// [path] as dashes of [kFanoutWireDash] separated by gaps of
+/// [kFanoutWireGap], in layout units, along its whole length: the dashes
+/// the SVG export draws (`stroke-dasharray`).
+@visibleForTesting
+Path dashedPath(Path path) {
+  final dashed = Path();
+  for (final metric in path.computeMetrics()) {
+    var distance = 0.0;
+    while (distance < metric.length) {
+      final end = math.min(distance + kFanoutWireDash, metric.length);
+      dashed.addPath(metric.extractPath(distance, end), Offset.zero);
+      distance = end + kFanoutWireGap;
+    }
+  }
+  return dashed;
+}
+
 class _OverviewWireBatches {
   _OverviewWireBatches({required int capacity, required bool withActivity})
     : base = OverviewLineBatch(capacity),

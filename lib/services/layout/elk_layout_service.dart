@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, kIsWeb;
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
@@ -172,17 +173,27 @@ class ElkLayoutService {
   /// in a small memory cache of its own ([maxConeCacheEntries]) and never
   /// on disk: cone views never evict a whole scope's layout from either
   /// cache, and the whole scope's layout survives any number of them.
+  ///
+  /// [fanout] decides which nets get summary boxes (see [buildElkInput]);
+  /// the boxes come back as [NetlistLayout.fanoutSummaries].
   Future<NetlistLayout> layout(
     Module module, {
     CellSymbolGeometries symbols = CellSymbolGeometries.none,
     LibertyCellSymbols liberty = LibertyCellSymbols.none,
     ElkSubgraph? only,
+    FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   }) async {
     final call = Completer<void>();
     _calls.add(call);
     try {
       return await _layout(
-        ElkInputRequest(module, symbols: symbols, liberty: liberty, only: only),
+        ElkInputRequest(
+          module,
+          symbols: symbols,
+          liberty: liberty,
+          only: only,
+          fanout: fanout,
+        ),
         call,
       );
     } finally {
@@ -202,7 +213,12 @@ class ElkLayoutService {
     // The engine's result, with every selector bank's cells placed: what
     // both caches hold, and what the disk cache's raw result becomes.
     Future<NetlistLayout> parse(String resultJson) => _unlessAbandoned(
-      _prep.parse(resultJson, prepared.banks, abandon: call.future),
+      _prep.parse(
+        resultJson,
+        prepared.banks,
+        fanouts: prepared.fanouts,
+        abandon: call.future,
+      ),
       call,
     );
 

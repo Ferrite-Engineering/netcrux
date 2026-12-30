@@ -30,6 +30,7 @@ import 'package:netcrux/features/viewer/selection/schematic_hit_test.dart';
 import 'package:netcrux/features/viewer/selection/schematic_keyboard_navigator.dart';
 import 'package:netcrux/features/viewer/services/clear_schematic_paint.dart';
 import 'package:netcrux/features/viewer/services/trace_overlay_controller.dart';
+import 'package:netcrux/features/viewer/widgets/fanout_summary_menu.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_context_menu_controller.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/schematic/annotation_callout_seams.dart';
@@ -377,6 +378,7 @@ class _SchematicGestureHandlerState
   /// bookkeeping above), never from a tap recognizer.
   void _selectAt(Offset localPosition) {
     if (_openAnnotationBadgeAt(localPosition)) return;
+    if (_openFanoutSummaryAt(localPosition)) return;
     final hit = _hitTestAt(localPosition);
     final notifier = ref.read(selectedElementProvider.notifier);
     final keys = HardwareKeyboard.instance.logicalKeysPressed;
@@ -476,6 +478,34 @@ class _SchematicGestureHandlerState
       context,
       ref,
       AnnotationTarget(kind: marker.kind, targetId: marker.targetId),
+    );
+    return true;
+  }
+
+  /// Handles a click on a high-fanout net's summary box: lists the sinks it
+  /// stands for, each of which can be chosen to go to it
+  /// ([showFanoutSummaryMenu]). Returns false, doing nothing, when no box is
+  /// under [localPosition], so the click selects as usual.
+  bool _openFanoutSummaryAt(Offset localPosition) {
+    final laidOut = ref.read(currentLaidOutGraphProvider).value;
+    if (laidOut == null || laidOut.layout.fanoutSummaries.isEmpty) {
+      return false;
+    }
+    final summary = SchematicHitTester(
+      laidOut: laidOut,
+      transform: ref.read(viewportTransformProvider),
+    ).fanoutSummaryAt(localPosition);
+    if (summary == null) return false;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    unawaited(
+      showFanoutSummaryMenu(
+        context: context,
+        ref: ref,
+        globalPosition: box.localToGlobal(localPosition),
+        summary: summary,
+        laidOut: laidOut,
+      ),
     );
     return true;
   }

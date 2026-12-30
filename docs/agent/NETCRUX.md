@@ -125,8 +125,12 @@ bits, least significant bit first, separated by spaces, such as
 or cell type, so a tool reads the drawing back
 without its geometry. The command line also takes `--direction
 fanin|fanout|both`, `--depth` (1 to 8), `--scope`, `--liberty` (gate shapes
-from a cell library), `--theme dark|light`, `--title`, `--caption` and
-`--legend`. It writes no PNG: convert the SVG if you need one.
+from a cell library), `--fanout-limit` and `--fanout-group
+cell-type|module|pin-role` (a net with more sinks than the limit, 32 by
+default, draws its first sinks and the rest as summary boxes, each a
+`<g class="fanout-summary">` with `data-net` and `data-count`; `0` leaves it
+unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`. It
+writes no PNG: convert the SVG if you need one.
 
 NetCrux Pro adds two, which read the same design and the same names:
 

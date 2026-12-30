@@ -19,6 +19,7 @@ import 'package:netcrux/domain/enums/netcrux_export_kind.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.dart';
 import 'package:netcrux/features/viewer/symbols/cell_symbol_svg_source_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -150,6 +151,7 @@ class SchematicExportController {
         names: model == null || node == null
             ? SvgExportNames.none
             : svgExportNamesFor(model, node),
+        fanoutLabel: (summary) => fanoutSummaryLabel(summary, l10n),
       );
       await File(path).writeAsString(svg);
       _success(NetcruxExportKind.svg, path);

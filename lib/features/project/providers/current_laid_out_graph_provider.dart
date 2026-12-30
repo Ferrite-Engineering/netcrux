@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
 import 'package:netcrux/domain/interfaces/transitive_cone_resolver.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
@@ -14,6 +15,7 @@ import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dar
 import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/features/project/providers/scope_layout_gate_provider.dart';
+import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/statistics/providers/layout_timing_provider.dart';
 import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
@@ -91,6 +93,16 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   // supply pins sit. Awaited before anything is built, so a gate-level scope
   // is laid out once, with its gate symbols, rather than first as boxes.
   final liberty = await ref.watch(libertyCellSymbolsProvider.future);
+
+  // The high-fanout limit and grouping (Settings, Engines): a change lays
+  // the scope out again, since the nets above the limit get a new input.
+  // Until the settings are read, the defaults.
+  final fanout = ref.watch(
+    appSettingsProvider.select(
+      (settings) =>
+          settings.value?.fanoutSummaryOptions ?? const FanoutSummaryOptions(),
+    ),
+  );
 
   final graph = SchematicGraphBuilder(liberty: liberty).build(model, node);
   if (graph.isEmpty) return LaidOutGraph.empty;
@@ -199,6 +211,7 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
       patched,
       symbols: symbols,
       liberty: liberty,
+      fanout: fanout,
       only: members == null
           ? null
           : ElkSubgraph(

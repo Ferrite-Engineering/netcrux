@@ -2796,6 +2796,50 @@
     }
   },
   "settingsLayoutCellLimitNone": "제한 없음",
+  "settingsFanoutSummaryLimitLabel": "팬아웃이 큰 넷",
+  "settingsFanoutSummaryLimitDescription": "싱크가 이보다 많은 넷은 이름순으로 처음 싱크만 배선하고 나머지는 요약 상자로 모읍니다. 끄면 이런 넷은 배선하지 않고 전역 넷으로 표시합니다.",
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "끄기",
+  "settingsFanoutGroupByLabel": "배선하지 않은 싱크 묶기",
+  "settingsFanoutGroupByDescription": "팬아웃이 큰 넷의 요약 상자 하나에는 셀 유형, 모듈 또는 핀 역할(클럭, 리셋, 인에이블, 데이터)이 같은 싱크가 들어갑니다.",
+  "settingsFanoutGroupByCellType": "셀 유형",
+  "settingsFanoutGroupByModule": "모듈",
+  "settingsFanoutGroupByPinRole": "핀 역할",
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "클럭",
+  "schematicFanoutRoleReset": "리셋",
+  "schematicFanoutRoleEnable": "인에이블",
+  "schematicFanoutRoleData": "데이터",
+  "schematicFanoutGroupPorts": "모듈 포트",
+  "schematicFanoutGroupThisScope": "이 스코프",
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{자체 배선이 없는 싱크 1개} other{자체 배선이 없는 싱크 {count}개}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "설계를 엘라보레이션하는 중…",
   "schematicNetlistReadInProgress": "넷리스트를 읽는 중…",
   "schematicElaborationStopped": "엘라보레이션을 중지했습니다.",

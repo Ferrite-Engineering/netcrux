@@ -10,6 +10,7 @@
 import 'dart:convert';
 
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -20,6 +21,7 @@ import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
 import 'package:netcrux/services/layout/elk_layout_core.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/layout/selector_bank.dart';
 import 'package:netcrux/services/schematic/cone_membership.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
@@ -76,12 +78,15 @@ HierarchyNode scopeAtPath(NetlistModel model, String path) {
 /// module ([schematicScopeModule]), solved by [solve]
 /// (ELK JSON in, laid-out ELK JSON out; `NativeElkSolver.solve` on desktop).
 /// With [liberty], cell-library cells are drawn and placed as the canvas
-/// draws them for a project with those libraries.
+/// draws them for a project with those libraries. With [fanout] enabled, a
+/// net above its limit gets the canvas's summary boxes; off (the default)
+/// leaves it unrouted, as the canvas does with the feature off.
 LaidOutGraph layOutScope(
   NetlistModel model,
   HierarchyNode node,
   String Function(String inputJson) solve, {
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
 }) {
   final module = node.resolve(model);
   if (module == null) {
@@ -90,15 +95,19 @@ LaidOutGraph layOutScope(
     );
   }
   final graph = SchematicGraphBuilder(liberty: liberty).build(model, node);
-  final (:input, :banks) = buildElkLayoutInput(
+  final (:input, :banks, :fanouts) = buildElkLayoutParts(
     schematicScopeModule(model, module, liberty: liberty),
     liberty: liberty,
+    fanout: fanout,
   );
-  final layout = expandSelectorBanks(
-    NetlistLayout.fromJson(
-      jsonDecode(solve(jsonEncode(input))) as Map<String, Object?>,
+  final layout = expandFanoutStacks(
+    expandSelectorBanks(
+      NetlistLayout.fromJson(
+        jsonDecode(solve(jsonEncode(input))) as Map<String, Object?>,
+      ),
+      banks,
     ),
-    banks,
+    fanouts,
   );
   return LaidOutGraph(graph: graph, layout: layout);
 }
@@ -107,6 +116,8 @@ LaidOutGraph layOutScope(
 /// lays out a cone view: the graph cut to the cone ([coneSubgraph]), the
 /// layout of those cells, ports and wires alone ([buildElkLayoutInput] with
 /// `only`, as `ElkLayoutService.layout` builds it), solved by [solve].
+/// [fanout] as for [layOutScope]: which nets are too wide is decided on the
+/// whole scope, and the cone's wires of each are planned.
 LaidOutGraph layOutScopePart(
   NetlistModel model,
   HierarchyNode node,
@@ -114,6 +125,7 @@ LaidOutGraph layOutScopePart(
   TraceOverlay members,
   String Function(String inputJson) solve, {
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
 }) {
   final module = node.resolve(model);
   if (module == null) {
@@ -122,20 +134,24 @@ LaidOutGraph layOutScopePart(
     );
   }
   final shown = coneSubgraph(graph, members);
-  final (:input, :banks) = buildElkLayoutInput(
+  final (:input, :banks, :fanouts) = buildElkLayoutParts(
     schematicScopeModule(model, module, liberty: liberty),
     liberty: liberty,
+    fanout: fanout,
     only: ElkSubgraph(
       cellIds: <String>{for (final c in shown.cells) c.id},
       boundaryPortIds: <String>{for (final b in shown.boundaryPorts) b.id},
       edgeIds: <String>{for (final e in shown.edges) e.id},
     ),
   );
-  final layout = expandSelectorBanks(
-    NetlistLayout.fromJson(
-      jsonDecode(solve(jsonEncode(input))) as Map<String, Object?>,
+  final layout = expandFanoutStacks(
+    expandSelectorBanks(
+      NetlistLayout.fromJson(
+        jsonDecode(solve(jsonEncode(input))) as Map<String, Object?>,
+      ),
+      banks,
     ),
-    banks,
+    fanouts,
   );
   return LaidOutGraph(graph: shown, layout: layout);
 }
