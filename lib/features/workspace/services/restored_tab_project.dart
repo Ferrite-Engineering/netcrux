@@ -1,10 +1,13 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/enums/netcrux_design_source.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/services/filelist/filelist_reader.dart';
 import 'package:netcrux/services/project/netcrux_project_file.dart';
@@ -93,6 +96,16 @@ Future<bool> hydrateTabProject(
   NetcruxTabPayload payload, {
   bool Function()? isCurrent,
 }) async {
+  // The tab's overlay files are read again from their paths, whatever
+  // design the tab ends up holding; they are placed once its netlist lands.
+  final overlays = payload.overlayFiles;
+  if (overlays != null &&
+      overlays.isNotEmpty &&
+      container.read(netOverlayFilesProvider).isEmpty) {
+    unawaited(
+      container.read(netOverlayFilesProvider.notifier).restore(overlays),
+    );
+  }
   if (container.read(currentProjectProvider).sourceFiles.isNotEmpty) {
     return false;
   }

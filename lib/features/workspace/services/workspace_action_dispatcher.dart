@@ -32,6 +32,8 @@ import 'package:netcrux/features/diagnostics/providers/diagnostics_providers.dar
 import 'package:netcrux/features/diagnostics/widgets/app_diagnostics_dialog.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/inspector/providers/inspector_providers.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
+import 'package:netcrux/features/overlay/services/net_overlay_loader.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/services/project_save_controller.dart';
@@ -558,6 +560,10 @@ class WorkspaceActionDispatcher {
         unawaited(_onImportFilelistPressed(context));
       case NetcruxAction.editCellLibraries:
         unawaited(_editCellLibraries(context));
+      case NetcruxAction.loadOverlayFile:
+        unawaited(_loadOverlayFile(context));
+      case NetcruxAction.clearOverlayFiles:
+        unawaited(_clearOverlayFiles(context));
       // ── workspace lifecycle ──────────────────────────────────────────
       case NetcruxAction.newWorkspace:
         unawaited(_newWorkspace(context));
@@ -1002,6 +1008,62 @@ class WorkspaceActionDispatcher {
         libertyFiles: edited.libertyFiles,
         blackBoxMissingModules: edited.blackBoxMissingModules,
       ),
+    );
+  }
+
+  /// Asks for an overlay file and loads it into the active tab
+  /// ([loadNetOverlayIntoTab]), keeping its path in the tab's payload so a
+  /// restart restores it. Says how many items the design places, and that
+  /// Diagnostics lists the rest; a file that is not an overlay is a toast
+  /// naming the line, and the tab's overlays stay as they were.
+  Future<void> _loadOverlayFile(BuildContext context) async {
+    final container = _ref.activeTabContainerOrNull(context);
+    if (container == null) return;
+    final l10n = L10N.of(context);
+    // Read before the await: `ref` is invalid across an async gap.
+    final workspace = _ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = _ref.read(netcruxWorkspaceProvider).value?.activeTabId;
+    final picked = await _ref
+        .read(fileOpenServiceProvider)
+        .pickOverlayFile(dialogTitle: l10n.overlayLoadDialogTitle);
+    if (picked.isCancelled || tabId == null || !context.mounted) return;
+    final tabs = _ref.read(netcruxWorkspaceProvider).value?.tabs;
+    if (tabs == null || !tabs.any((tab) => tab.id == tabId)) return;
+    final outcome = await loadNetOverlayIntoTab(
+      container,
+      picked.paths.single,
+      persist: (paths) => workspace.updateTabPayload(
+        tabId,
+        (payload) => payload.copyWith(overlayFiles: paths),
+      ),
+    );
+    if (!context.mounted) return;
+    final refused = outcome.refused;
+    final placed = outcome.placed;
+    if (refused != null) {
+      showCruxErrorSnack(context, l10n.overlayLoadFailed(refused));
+    } else if (placed != null && placed < outcome.total) {
+      showCruxInfoSnack(
+        context,
+        l10n.overlayLoadedWithMisses(placed, outcome.total),
+      );
+    } else if (placed != null) {
+      showCruxInfoSnack(context, l10n.overlayLoaded(placed, outcome.total));
+    }
+  }
+
+  /// Removes the active tab's overlay files, and their paths from its
+  /// payload.
+  Future<void> _clearOverlayFiles(BuildContext context) async {
+    final container = _ref.activeTabContainerOrNull(context);
+    if (container == null) return;
+    final workspace = _ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = _ref.read(netcruxWorkspaceProvider).value?.activeTabId;
+    container.read(netOverlayFilesProvider.notifier).clear();
+    if (tabId == null) return;
+    await workspace.updateTabPayload(
+      tabId,
+      (payload) => payload.copyWith(clearOverlayFiles: true),
     );
   }
 

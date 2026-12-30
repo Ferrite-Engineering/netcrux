@@ -18,6 +18,7 @@ import 'package:netcrux/features/collaboration/collab_presence_overlay_provider.
 import 'package:netcrux/features/collaboration/collab_presence_publisher.dart';
 import 'package:netcrux/features/collaboration/collab_presenter_bridge.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
@@ -337,6 +338,7 @@ class _SchematicCenter extends ConsumerWidget {
     final cellColorOverride = ref.watch(cellColorOverrideProvider);
     final crossingOverlay = ref.watch(schematicCrossingOverlayProvider);
     final annotationMarkers = ref.watch(schematicAnnotationMarkersProvider);
+    final overlayMarks = ref.watch(netOverlayScopeMarksProvider);
     final presenceOverlay = ref.watch(collabPresenceOverlayProvider);
     final filterViewMode = ref.watch(coiFilterViewModeProvider);
     // View > Show Values from WaveCrux: the tab's values at the cursor, or
@@ -400,6 +402,7 @@ class _SchematicCenter extends ConsumerWidget {
               cellColorOverride: cellColorOverride,
               crossingOverlay: crossingOverlay,
               annotationMarkers: annotationMarkers,
+              overlayMarks: overlayMarks,
               presenceOverlay: presenceOverlay,
               valueLabels: waveformValues.status == WaveformValuesStatus.shown
                   ? waveformValues.labels

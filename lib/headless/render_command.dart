@@ -32,6 +32,8 @@ import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
 import 'package:netcrux/services/layout/elk_layout_core.dart';
 import 'package:netcrux/services/layout/native_elk_solver.dart';
+import 'package:netcrux/services/overlay/net_overlay_file.dart';
+import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 import 'package:netcrux/services/remote/cxp/cxp_design_names.dart';
 import 'package:netcrux/services/schematic/cone_membership.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
@@ -103,6 +105,7 @@ class RenderCommand extends NetCommand {
       '[--direction fanin|fanout|both] [--depth <n>] [--scope <path>] '
       '[--liberty <file>]... [--fanout-limit <n>] '
       '[--fanout-group cell-type|module|pin-role] [--theme dark|light] '
+      '[--overlay <file>]... '
       '[--title <text>] [--caption <text>] [--legend] [--top <module>] '
       '[--json]';
 
@@ -112,8 +115,8 @@ class RenderCommand extends NetCommand {
     // Short, and its fields undescribed: a server's definitions are held to
     // 4,000 characters (the suite's MCP definition budget, held by
     // crux_mcp's budget check), and with the Pro edition's two tools this
-    // one takes the last 419 of them. The command's help says the rest.
-    description: 'Draw cones, nets or instances to an SVG, as the app does.',
+    // one takes the last 430 of them. The command's help says the rest.
+    description: 'Draw cones, nets or instances to an SVG.',
     fields: const <McpField>[
       McpField('design', kind: McpFieldKind.path, many: true),
       McpField('top', kind: McpFieldKind.text, flag: '--top'),
@@ -126,6 +129,8 @@ class RenderCommand extends NetCommand {
         many: true,
       ),
       McpField('svg', kind: McpFieldKind.path, flag: '--svg'),
+      // One overlay file; the command line repeats --overlay.
+      McpField('overlay', kind: McpFieldKind.path, flag: '--overlay'),
     ],
     required: const <String>['design', 'svg'],
     checkNamedFiles: checkNetDesignFiles,
@@ -214,6 +219,15 @@ class RenderCommand extends NetCommand {
         help: "The app theme's colours: dark (the default) or light.",
         valueHelp: 'theme',
       )
+      ..addMultiOption(
+        'overlay',
+        help:
+            'An overlay file (JSON): cells, pins and nets to colour, label '
+            'and flag, as File > Load Overlay draws them. An item the design '
+            'does not have is a warning. Repeatable.',
+        valueHelp: 'file',
+        splitCommas: false,
+      )
       ..addOption(
         'title',
         help: 'A title above the drawing.',
@@ -295,6 +309,35 @@ class RenderCommand extends NetCommand {
         throw NetUsageException('`--${kind.name}` needs a name');
       }
     }
+    // Overlays are read before the design: a file that is not an overlay is
+    // refused naming its line, and Yosys never runs for it.
+    final overlays = <NetOverlaySource>[];
+    for (final arg in args.multiOption('overlay')) {
+      if (arg.trim().isEmpty) {
+        throw const NetUsageException('`--overlay` needs a file');
+      }
+      final path = p.absolute(arg);
+      try {
+        overlays.add(await readNetOverlayFile(path));
+      } on NetOverlayLoadException catch (e) {
+        final line = e.line;
+        return McpDocument(
+          tool: context.program,
+          command: name,
+          outcome: McpOutcome.inputError,
+          diagnostics: <McpDiagnostic>[
+            McpDiagnostic.error(
+              line == null ? 'overlay.unreadable' : 'overlay.malformed',
+              '`$arg`: ${e.message}',
+              fix: line == null
+                  ? 'give the path of an overlay file'
+                  : 'correct the file at line $line; the format is '
+                        'docs.netcrux.app/reference/overlay-format/',
+            ),
+          ],
+        );
+      }
+    }
 
     final (prepared, failed) = await prepareNetDesign(
       context,
@@ -308,10 +351,19 @@ class RenderCommand extends NetCommand {
     if (failed != null) return failed;
     final design = prepared!.design;
     final model = design.model;
+    final overlay = overlays.isEmpty
+        ? NetOverlayResolution.empty
+        : resolveNetOverlays(model, overlays);
     final warnings = <McpDiagnostic>[
       // A drawing carries no locations, so nothing about links applies.
       for (final w in design.warnings)
         if (w.code != 'link.unavailable') w,
+      // Every overlay item that marks nothing, with its reason.
+      for (final miss in overlay.unresolved)
+        McpDiagnostic.warning(
+          'overlay.unresolved',
+          miss.text,
+        ),
     ];
     McpDocument refuse(
       McpOutcome outcome,
@@ -467,6 +519,7 @@ class RenderCommand extends NetCommand {
             names: names,
             heading: '$scopePath ($module)',
             traces: traces,
+            overlay: overlay.marksOf(part.scope),
           ),
         );
         described.add(<String, Object?>{
@@ -509,6 +562,7 @@ class RenderCommand extends NetCommand {
             palette: palette,
             names: frames.single.names,
             traces: frames.single.traces,
+            overlay: frames.single.overlay,
           )
         : exporter.toDocument(
             frames,

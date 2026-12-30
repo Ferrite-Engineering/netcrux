@@ -3251,5 +3251,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "inspectorOverlayHeader": "오버레이",
+  "inspectorOverlayLabel": "레이블",
+  "inspectorOverlaySource": "출처",
+  "overlaySeverityError": "오류",
+  "overlaySeverityWarning": "경고",
+  "overlaySeverityInfo": "정보",
+  "overlayFinding": "발견 사항",
+  "actionLoadOverlayFile": "오버레이 불러오기…",
+  "actionClearOverlayFiles": "오버레이 파일 지우기",
+  "overlayLoadDialogTitle": "오버레이 불러오기",
+  "overlayLoadFailed": "오버레이를 불러오지 못했습니다: {reason}",
+  "overlayLoaded": "오버레이를 불러왔습니다: {total}개 항목 중 {placed}개 배치",
+  "overlayLoadedWithMisses": "오버레이를 불러왔습니다: {total}개 항목 중 {placed}개 배치. 나머지는 진단에 표시됩니다."
 }

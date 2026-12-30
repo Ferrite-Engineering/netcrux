@@ -3251,5 +3251,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "inspectorOverlayHeader": "オーバーレイ",
+  "inspectorOverlayLabel": "ラベル",
+  "inspectorOverlaySource": "出典",
+  "overlaySeverityError": "エラー",
+  "overlaySeverityWarning": "警告",
+  "overlaySeverityInfo": "情報",
+  "overlayFinding": "指摘",
+  "actionLoadOverlayFile": "オーバーレイを読み込む…",
+  "actionClearOverlayFiles": "オーバーレイ ファイルをクリア",
+  "overlayLoadDialogTitle": "オーバーレイを読み込む",
+  "overlayLoadFailed": "オーバーレイを読み込めませんでした：{reason}",
+  "overlayLoaded": "オーバーレイを読み込みました：{total} 項目中 {placed} 項目を配置",
+  "overlayLoadedWithMisses": "オーバーレイを読み込みました：{total} 項目中 {placed} 項目を配置。残りは診断に一覧表示されます。"
 }

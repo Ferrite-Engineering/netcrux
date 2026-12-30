@@ -167,6 +167,10 @@ void main() {
         // Cell Libraries… is a dialog-driven File-menu command set once per
         // design, so it carries no chord.
         NetcruxAction.editCellLibraries,
+        // Load Overlay… and Clear Overlay Files are File-menu commands run
+        // once per report, like Cell Libraries…, so they carry no chord.
+        NetcruxAction.loadOverlayFile,
+        NetcruxAction.clearOverlayFiles,
         NetcruxAction.resetWorkspace,
         NetcruxAction.toggleTheme,
         // Collaborative sessions: File menu and palette, unbound by default,

@@ -156,6 +156,20 @@ starts with `-` is refused, as any text argument that could read as a flag
 is; start it with another character. A reply to a note whose file has git
 conflict markers is refused (`note.unreadable`) and nothing is written.
 
+To show findings on the picture, write an overlay file and pass it as
+`overlay` (the command line repeats `--overlay`): JSON with `"version": 1`
+and `items`, each naming a cell, pin or net by the hierarchical name the
+other tools return (`{"kind": "net", "path": "top.u.data", "bit": 3}`, the
+bit by its declared index) with any of `color` (`#rrggbb` or `#rrggbbaa`),
+`width`, `fill` (cells), `label`, `severity` (`error`, `warning`, `info`)
+and `message`. The format is NetCrux's `reference/overlay-format` page. A
+file that does not follow it is `input_error` (`overlay.malformed`) naming
+the line; an item the design does not have is a warning
+(`overlay.unresolved`) and the rest are drawn, each mark a
+`<g class="overlay-mark">` with `data-kind`, `data-path` and
+`data-severity`. A person sees the same file in the desktop app with File >
+Load Overlay….
+
 NetCrux Pro adds two, which read the same design and the same names:
 
 | Tool | Returns | Limits |

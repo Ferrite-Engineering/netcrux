@@ -29,6 +29,7 @@ class NetcruxSession {
     required this.overlayMode,
     required this.expandedScopeKeys,
     this.annotations = const <Annotation>[],
+    this.overlayFiles = const <String>[],
   });
 
   /// Parses a session document. Rejects unknown versions with a
@@ -85,7 +86,11 @@ class NetcruxSession {
             : (order[a.id] ?? 0).compareTo(order[b.id] ?? 0);
       });
     }
+    final overlaysRaw = json['overlays'];
     return NetcruxSession(
+      overlayFiles: overlaysRaw is List
+          ? List<String>.unmodifiable(overlaysRaw.whereType<String>())
+          : const <String>[],
       version: v,
       sourceFilePaths: paths,
       topModule: (json['topModule'] as String?) ?? '',
@@ -157,6 +162,10 @@ class NetcruxSession {
   /// Annotations persisted in the session. Empty when the tab has none.
   final List<Annotation> annotations;
 
+  /// The tab's overlay files, by absolute path, in load order; written as
+  /// `overlays` only when non-empty. Loading the session reads each again.
+  final List<String> overlayFiles;
+
   /// Serializes to a forward-compatible JSON map.
   Map<String, Object?> toJson() => <String, Object?>{
     'version': version,
@@ -171,6 +180,7 @@ class NetcruxSession {
     'expandedScopes': expandedScopeKeys,
     if (annotations.isNotEmpty)
       'annotations': [for (final a in annotations) a.toJson()],
+    if (overlayFiles.isNotEmpty) 'overlays': overlayFiles,
   };
 
   @override
@@ -188,6 +198,7 @@ class NetcruxSession {
     if (!_listEquals(other.expandedScopeKeys, expandedScopeKeys)) return false;
     if (!_mapEquals(other.selectionJson, selectionJson)) return false;
     if (!_listEquals(other.annotations, annotations)) return false;
+    if (!_listEquals(other.overlayFiles, overlayFiles)) return false;
     return true;
   }
 
@@ -204,6 +215,7 @@ class NetcruxSession {
     Object.hashAll(expandedScopeKeys),
     selectionJson == null ? 0 : selectionJson!.length,
     Object.hashAll(annotations),
+    Object.hashAll(overlayFiles),
   );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {

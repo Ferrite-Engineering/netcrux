@@ -110,6 +110,13 @@ enum NetcruxAction implements CruxAction {
   /// cells RTL that instantiates standard cells is elaborated against.
   editCellLibraries,
 
+  /// Load an overlay file (JSON another tool wrote): cells, pins and nets
+  /// to colour, label and flag on the active tab's schematic.
+  loadOverlayFile,
+
+  /// Remove every overlay file from the active tab.
+  clearOverlayFiles,
+
   /// Split the active pane to the right (creates a second pane and
   /// moves the active tab into it).
   splitPaneRight,
@@ -466,6 +473,9 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.importFilelist:
       // Cell libraries are files read alongside the design.
       case NetcruxAction.editCellLibraries:
+      // So are overlay files: another tool's findings about it.
+      case NetcruxAction.loadOverlayFile:
+      case NetcruxAction.clearOverlayFiles:
       // Loading and unloading a waveform / comparison netlist is opening and
       // closing a file, so both halves of each pair live in File rather than
       // split between Tools and View.
@@ -657,6 +667,10 @@ extension NetcruxActionLabel on NetcruxAction {
         return l10n.actionImportFilelist;
       case NetcruxAction.editCellLibraries:
         return l10n.actionEditCellLibraries;
+      case NetcruxAction.loadOverlayFile:
+        return l10n.actionLoadOverlayFile;
+      case NetcruxAction.clearOverlayFiles:
+        return l10n.actionClearOverlayFiles;
       case NetcruxAction.splitPaneRight:
         return l10n.actionSplitPaneRight;
       case NetcruxAction.closePane:
@@ -910,6 +924,8 @@ extension NetcruxActionRequiredTier on NetcruxAction {
       case NetcruxAction.openSession:
       case NetcruxAction.importFilelist:
       case NetcruxAction.editCellLibraries:
+      case NetcruxAction.loadOverlayFile:
+      case NetcruxAction.clearOverlayFiles:
       case NetcruxAction.splitPaneRight:
       case NetcruxAction.closePane:
       case NetcruxAction.focusOtherPane:
@@ -1055,6 +1071,8 @@ extension NetcruxActionGatedFeature on NetcruxAction {
       case NetcruxAction.openSession:
       case NetcruxAction.importFilelist:
       case NetcruxAction.editCellLibraries:
+      case NetcruxAction.loadOverlayFile:
+      case NetcruxAction.clearOverlayFiles:
       case NetcruxAction.splitPaneRight:
       case NetcruxAction.closePane:
       case NetcruxAction.focusOtherPane:

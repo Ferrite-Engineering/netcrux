@@ -20,7 +20,9 @@ import 'package:netcrux/features/inspector/providers/received_timing_path_provid
 import 'package:netcrux/features/inspector/services/parameter_value_text.dart';
 import 'package:netcrux/features/inspector/services/pin_tie_text.dart';
 import 'package:netcrux/features/inspector/widgets/annotation_inspector_section.dart';
+import 'package:netcrux/features/inspector/widgets/overlay_inspector_section.dart';
 import 'package:netcrux/features/inspector/widgets/timing_path_inspector_section.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/features/viewer/providers/schematic_canvas_key_provider.dart';
@@ -110,6 +112,7 @@ class InspectorPanel extends ConsumerWidget {
     final overlayInstalled = ref.watch(proOverlayInstalledProvider);
     final editorHosted = ref.watch(isEditorHostedProvider);
     final pro = ref.watch(proInspectorSectionsProvider);
+    final overlayMarks = ref.watch(netOverlayScopeMarksProvider);
 
     bool resolves(SelectedElement element) => switch (element) {
       SelectedElementNone() => false,
@@ -213,6 +216,9 @@ class InspectorPanel extends ConsumerWidget {
         (context, element) => element is SelectedElementWire
             ? _wireSection(l10n, schematic, module, element)
             : null,
+        // What the tab's overlay files say about the element.
+        (context, element) =>
+            overlayInspectorSection(l10n, overlayLookOf(overlayMarks, element)),
         ...pro,
         (context, element) => resolves(element)
             ? AnnotationInspectorSection(element: element)

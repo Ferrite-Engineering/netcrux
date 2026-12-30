@@ -18,6 +18,7 @@ import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/domain/models/session/netcrux_session.dart';
 import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
@@ -188,6 +189,7 @@ class SessionController {
       overlayMode: overlay.mode?.name,
       expandedScopeKeys: tree.expandedKeys.toList(),
       annotations: marks.annotations,
+      overlayFiles: container.read(netOverlayFilesProvider.notifier).paths,
     );
   }
 
@@ -222,6 +224,11 @@ class SessionController {
     container
         .read(reviewNotesSyncProvider.notifier)
         .loadSessionNotes(session.annotations);
+    // Overlay files are read again from their paths; one that is gone is
+    // said in Diagnostics. They are placed once the design lands.
+    await container
+        .read(netOverlayFilesProvider.notifier)
+        .restore(session.overlayFiles);
 
     final camera = ViewportTransform(
       zoom: SchematicViewportLimits.clampZoom(session.zoom),

@@ -842,6 +842,177 @@ void main() {
     });
   });
 
+  // Overlay targets by hand from counter.json: `top.q_reg` is a drawn cell
+  // of `top`, `top.n` the net `u_inc.y` drives; `top.nope` is not there.
+  group('overlays', () {
+    const overlayText = '''
+{
+  "version": 1,
+  "source": "lint",
+  "items": [
+    {"kind": "cell", "path": "top.q_reg", "color": "#d62728",
+     "severity": "error", "message": "latch inferred"},
+    {"kind": "net", "path": "top.n", "color": "#00ff00", "width": 3},
+    {"kind": "cell", "path": "top.nope", "color": "#000000"}
+  ]
+}
+''';
+
+    test(
+      '--overlay draws the marks; a miss is a warning at its line',
+      () async {
+        if (!requireElkFfiLibrary()) return;
+        final overlay = File(p.join(dir.path, 'lint.json'))
+          ..writeAsStringSync(overlayText);
+        final svg = p.join(dir.path, 'marked.svg');
+        final (code, out, err) = await run(cli(), <String>[
+          'render',
+          counter,
+          '--svg',
+          svg,
+          '--overlay',
+          overlay.path,
+          '--json',
+        ]);
+        expect(code, 0, reason: err);
+        final doc = jsonDecode(out) as Map<String, Object?>;
+        expect(doc['outcome'], 'completed');
+        final warning =
+            (doc['diagnostics']! as List<Object?>).single!
+                as Map<String, Object?>;
+        expect(warning['code'], 'overlay.unresolved');
+        expect(warning['severity'], 'warning');
+        expect(warning['message'], contains('the design has no cell top.nope'));
+        // NetCrux diagnostics carry no location (the envelope's `location`
+        // is null); the message names the line.
+        expect(warning['message'], startsWith('overlay item 3 '));
+        expect(warning['location'], isNull);
+        final text = File(svg).readAsStringSync();
+        expect(
+          text,
+          contains(
+            '<g class="overlay-mark" data-kind="cell" data-path="top.q_reg" '
+            'data-severity="error">',
+          ),
+        );
+        expect(text, contains('stroke="#d62728"'));
+        expect(
+          text,
+          contains(
+            '<g class="overlay-mark" data-kind="net" data-path="top.n">',
+          ),
+        );
+        expect(text, contains('stroke="#00ff00" stroke-width="3.00"'));
+        final envelope =
+            jsonDecode(
+                  File(
+                    p.join('spec', 'mcp', 'schemas', 'document.schema.json'),
+                  ).readAsStringSync(),
+                )
+                as Map<String, Object?>;
+        expect(jsonSchemaProblems(doc, envelope), isEmpty);
+      },
+    );
+
+    test('a malformed overlay is input_error naming its line, the design '
+        'never read', () async {
+      final overlay = File(p.join(dir.path, 'bad.json'))
+        ..writeAsStringSync(
+          '{\n  "version": 1,\n  "items": [\n'
+          '    {"kind": "cell", "path": "top.q_reg", "width": 99}\n  ]\n}',
+        );
+      final svg = p.join(dir.path, 'never.svg');
+      final (code, out, _) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        svg,
+        '--overlay',
+        overlay.path,
+        '--json',
+      ]);
+      final doc = jsonDecode(out) as Map<String, Object?>;
+      expect(doc['outcome'], 'input_error');
+      expect(code, McpExitCodes.suite.exitCodeFor(McpOutcome.inputError));
+      expect(codes(doc), <String>['overlay.malformed']);
+      final error =
+          (doc['diagnostics']! as List<Object?>).single!
+              as Map<String, Object?>;
+      expect(error['message'], contains('line 4: "width" is 99'));
+      expect(error['message'], contains(overlay.path));
+      // Refused before the design was read: no fingerprint, no file.
+      expect(doc['design'], isNull);
+      expect(File(svg).existsSync(), isFalse);
+    });
+
+    test('a missing overlay is input_error', () async {
+      final (_, out, _) = await run(cli(), <String>[
+        'render',
+        counter,
+        '--svg',
+        p.join(dir.path, 'never.svg'),
+        '--overlay',
+        p.join(dir.path, 'none.json'),
+        '--json',
+      ]);
+      expect(codes(jsonDecode(out) as Map<String, Object?>), <String>[
+        'overlay.unreadable',
+      ]);
+    });
+
+    test(
+      'the tool with an overlay answers what render --json writes',
+      () async {
+        if (!requireElkFfiLibrary()) return;
+        final design = p.join(dir.path, 'counter.json');
+        File(counter).copySync(design);
+        final overlay = File(p.join(dir.path, 'lint.json'))
+          ..writeAsStringSync(overlayText);
+        final svg = p.join(dir.path, 'out', 'marked.svg');
+        final text = await callText(cli(), dir.path, <String, Object?>{
+          'design': <String>[design],
+          'svg': svg,
+          'overlay': overlay.path,
+        });
+        final fromTool = File(svg).readAsStringSync();
+        final (code, out, _) = await run(cli(), <String>[
+          'render',
+          design,
+          '--svg',
+          svg,
+          '--overlay',
+          overlay.path,
+          '--json',
+        ]);
+        expect(code, 0);
+        expect(text, out);
+        expect(File(svg).readAsStringSync(), fromTool);
+        expect(fromTool, contains('class="overlay"'));
+      },
+    );
+
+    test('an overlay outside the root is refused, nothing written', () async {
+      final design = p.join(dir.path, 'counter.json');
+      File(counter).copySync(design);
+      final outside = Directory.systemTemp.createTempSync('netcrux_outside_');
+      addTearDown(() => outside.deleteSync(recursive: true));
+      final overlay = File(p.join(outside.path, 'lint.json'))
+        ..writeAsStringSync(overlayText);
+      final svg = p.join(dir.path, 'never.svg');
+      final doc =
+          jsonDecode(
+                await callText(cli(), dir.path, <String, Object?>{
+                  'design': <String>[design],
+                  'svg': svg,
+                  'overlay': overlay.path,
+                }),
+              )
+              as Map<String, Object?>;
+      expect(doc['outcome'], 'usage_error');
+      expect(File(svg).existsSync(), isFalse);
+    });
+  });
+
   group('refusals', () {
     for (final (flag, name) in <(String, String)>[
       ('--cone', 'top.nope'),

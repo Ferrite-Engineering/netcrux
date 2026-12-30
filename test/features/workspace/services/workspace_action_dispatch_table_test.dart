@@ -104,6 +104,8 @@ const _routing = <NetcruxAction, _Routing>{
   NetcruxAction.saveSession: _Routing.tabScoped,
   NetcruxAction.saveProjectAs: _Routing.tabScoped,
   NetcruxAction.editCellLibraries: _Routing.tabScoped,
+  NetcruxAction.loadOverlayFile: _Routing.tabScoped,
+  NetcruxAction.clearOverlayFiles: _Routing.tabScoped,
   NetcruxAction.openSession: _Routing.tabScoped,
   NetcruxAction.showConeOfInfluenceFanin: _Routing.tabScoped,
   NetcruxAction.showConeOfInfluenceFanout: _Routing.tabScoped,

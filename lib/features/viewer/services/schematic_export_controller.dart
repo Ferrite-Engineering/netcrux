@@ -20,6 +20,7 @@ import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/domain/models/trace/trace_palette.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
@@ -33,6 +34,7 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/export/raster_edu_mark.dart';
 import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
+import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 
 /// Resolves the destination path for an export whose suggested file name
 /// is [defaultName]. Returns `null` when the user cancels.
@@ -174,6 +176,10 @@ class SchematicExportController {
                 waveformTimeText(l10n, values.time!),
               )
             : null,
+        // The overlay files' marks on this scope, as the canvas draws them.
+        overlay:
+            container.read(netOverlayScopeMarksProvider) ??
+            NetOverlayScopeMarks.empty,
       );
       await File(path).writeAsString(svg);
       _success(NetcruxExportKind.svg, path);

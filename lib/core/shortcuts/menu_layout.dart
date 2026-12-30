@@ -66,6 +66,8 @@ const CruxMenuLayout<NetcruxAction> kMenuLayout = {
     // unloads it.
     [
       NetcruxAction.editCellLibraries,
+      NetcruxAction.loadOverlayFile,
+      NetcruxAction.clearOverlayFiles,
       NetcruxAction.loadComparisonNetlist,
       NetcruxAction.clearComparisonNetlist,
       NetcruxAction.openWaveformFile,

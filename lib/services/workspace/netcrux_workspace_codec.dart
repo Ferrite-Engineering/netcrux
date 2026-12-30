@@ -42,6 +42,8 @@ class NetcruxWorkspaceCodec extends WorkspaceCodec<NetcruxTabPayload> {
       if (p.libertyFiles != null) 'libertyFiles': p.libertyFiles,
       if (p.blackBoxMissingModules != null)
         'blackBoxMissingModules': p.blackBoxMissingModules,
+      if (p.overlayFiles != null && p.overlayFiles!.isNotEmpty)
+        'overlayFiles': p.overlayFiles,
     };
   }
 
@@ -146,6 +148,24 @@ class NetcruxWorkspaceCodec extends WorkspaceCodec<NetcruxTabPayload> {
       );
     }
 
+    final overlayFilesRaw = json['overlayFiles'];
+    List<String>? overlayFiles;
+    if (overlayFilesRaw is List) {
+      overlayFiles = <String>[];
+      for (final entry in overlayFilesRaw) {
+        if (entry is! String) {
+          throw const FormatException(
+            'NetcruxTabPayload: "overlayFiles" entries must be strings',
+          );
+        }
+        overlayFiles.add(entry);
+      }
+    } else if (overlayFilesRaw != null) {
+      throw const FormatException(
+        'NetcruxTabPayload: "overlayFiles" must be a list when present',
+      );
+    }
+
     final blackBoxRaw = json['blackBoxMissingModules'];
     if (blackBoxRaw != null && blackBoxRaw is! bool) {
       throw const FormatException(
@@ -177,6 +197,9 @@ class NetcruxWorkspaceCodec extends WorkspaceCodec<NetcruxTabPayload> {
           ? null
           : List<String>.unmodifiable(libertyFiles),
       blackBoxMissingModules: blackBoxRaw as bool?,
+      overlayFiles: overlayFiles == null || overlayFiles.isEmpty
+          ? null
+          : List<String>.unmodifiable(overlayFiles),
     );
   }
 

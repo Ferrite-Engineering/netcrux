@@ -6,8 +6,10 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/overlay/net_overlay.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/exported_cell_symbol.dart';
@@ -17,6 +19,7 @@ import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 
 /// The colours an SVG export is drawn in, as CSS colour strings: the canvas
 /// theme roles each mark takes its colour from.
@@ -175,6 +178,7 @@ class SvgExportFrame {
     this.names = SvgExportNames.none,
     this.heading,
     this.traces = const <SvgExportTrace>[],
+    this.overlay = NetOverlayScopeMarks.empty,
   });
 
   /// What the frame draws.
@@ -188,6 +192,9 @@ class SvgExportFrame {
 
   /// The traces drawn over it in their colours ([SvgExporter.writeFrame]).
   final List<SvgExportTrace> traces;
+
+  /// The overlay files' marks on its scope.
+  final NetOverlayScopeMarks overlay;
 }
 
 /// Produces an SVG document representing a [LaidOutGraph].
@@ -263,6 +270,9 @@ class SvgExporter {
   /// `<text class="value-caption">` in the top-left corner. The export
   /// controller passes them only while values are shown; the headless
   /// `netcrux render` has no peer and passes neither.
+  ///
+  /// [overlay] holds the overlay files' marks on this scope; with none the
+  /// document is byte for byte what it was before overlays existed.
   String toSvg(
     LaidOutGraph graph, {
     BoundingBox? frame,
@@ -275,6 +285,7 @@ class SvgExporter {
     List<SvgExportTrace> traces = const <SvgExportTrace>[],
     List<SchematicValueLabel> valueLabels = const <SchematicValueLabel>[],
     String? valueCaption,
+    NetOverlayScopeMarks overlay = NetOverlayScopeMarks.empty,
   }) {
     final bounds = graph.layout.bounds;
     final x = frame?.x ?? 0;
@@ -310,6 +321,7 @@ class SvgExporter {
       palette: palette,
       fanoutLabel: fanoutLabel,
       traces: traces,
+      overlay: overlay,
     );
 
     // Values at the WaveCrux cursor, over the wires, as the canvas draws them.
@@ -364,6 +376,9 @@ class SvgExporter {
   /// dashed polyline per colour, each dash offset by the ones before), a cell
   /// one trace reaches outlined in its colour, and a cell several reach
   /// outlined just outside its body in their colours in turn.
+  ///
+  /// The [overlay] marks are drawn last, over everything else
+  /// ([_writeOverlay]).
   void writeFrame(
     StringBuffer buffer,
     LaidOutGraph graph, {
@@ -374,6 +389,7 @@ class SvgExporter {
     String Function(FanoutSummary summary) fanoutLabel =
         fanoutSummaryFallbackLabel,
     List<SvgExportTrace> traces = const <SvgExportTrace>[],
+    NetOverlayScopeMarks overlay = NetOverlayScopeMarks.empty,
   }) {
     final module = graph.graph.moduleName;
     buffer.writeln(
@@ -595,6 +611,7 @@ class SvgExporter {
       _writeOutsideLabel(buffer, graph, cell, pos, palette);
     }
     if (traces.isNotEmpty) _writeTraces(buffer, graph, traces);
+    if (!overlay.isEmpty) _writeOverlay(buffer, graph, overlay, names, palette);
     buffer.writeln('  </g>');
   }
 
@@ -667,6 +684,186 @@ class SvgExporter {
             'stroke-width="${colors.length == 1 ? '2' : '2.5'}"',
         colors,
       );
+    }
+    buffer.writeln('  </g>');
+  }
+
+  /// The colour of a severity badge, and of a mark with a severity and no
+  /// colour of its own.
+  static String overlaySeverityColor(NetOverlaySeverity severity) =>
+      switch (severity) {
+        NetOverlaySeverity.error => '#d62728',
+        NetOverlaySeverity.warning => '#ff7f0e',
+        NetOverlaySeverity.info => '#1f77b4',
+      };
+
+  /// The colour of a mark that sets a width and neither a colour nor a
+  /// severity.
+  static const String overlayDefaultColor = '#1f77b4';
+
+  /// The stroke width of a mark that sets none.
+  static const double overlayDefaultWidth = 2.5;
+
+  /// How far a cell's overlay outline sits outside its body: beyond the
+  /// selection accent, so a marked, selected cell shows both.
+  static const double overlayCellInset = 4;
+
+  /// The radius of a severity badge.
+  static const double overlayBadgeRadius = 5;
+
+  /// `#rrggbb` and, when [argb] is not opaque, the opacity attribute
+  /// [opacityName] with the alpha byte's value.
+  static String _overlayPaint(String name, String opacityName, int argb) {
+    final rgb = (argb & 0xffffff).toRadixString(16).padLeft(6, '0');
+    final alpha = (argb >> 24) & 0xff;
+    return '$name="#$rgb"'
+        '${alpha == 0xff ? '' : ' $opacityName="${_n(alpha / 255)}"'}';
+  }
+
+  /// The stroke of [look]: its colour, else its severity's, else (when it
+  /// sets a width) the default; null when it asks for no outline.
+  static String? _overlayStroke(NetOverlayLook look) {
+    final width = 'stroke-width="${_n(look.width ?? overlayDefaultWidth)}"';
+    final color = look.color;
+    if (color != null) {
+      return '${_overlayPaint('stroke', 'stroke-opacity', color)} $width';
+    }
+    final severity = look.severity;
+    if (severity != null) {
+      return 'stroke="${overlaySeverityColor(severity)}" $width';
+    }
+    if (look.width != null) return 'stroke="$overlayDefaultColor" $width';
+    return null;
+  }
+
+  /// The overlay files' [marks] on [graph]: one `<g class="overlay">`, and
+  /// in it one `<g class="overlay-mark">` per marked element (cells, module
+  /// ports, pins, then nets) with its kind, path and severity, holding the
+  /// outline or wires in the mark's colours, its label and its badge.
+  void _writeOverlay(
+    StringBuffer buffer,
+    LaidOutGraph graph,
+    NetOverlayScopeMarks marks,
+    SvgExportNames names,
+    SvgExportPalette palette,
+  ) {
+    buffer.writeln('  <g class="overlay">');
+    void open(String kind, String path, NetOverlayLook look) {
+      final severity = look.severity;
+      buffer.writeln(
+        '  <g class="overlay-mark" data-kind="$kind" '
+        'data-path="${_escape(path)}"'
+        '${severity == null ? '' : ' data-severity="${severity.name}"'}>',
+      );
+    }
+
+    void decorate(NetOverlayLook look, double right, double top) {
+      final label = look.label;
+      if (label != null) {
+        _writeText(
+          buffer,
+          label,
+          x: right,
+          y: top - 3,
+          anchor: 'end',
+          baseline: 'text-after-edge',
+          fontSize: labelFontSize,
+          fill: palette.label,
+          cssClass: 'overlay-label',
+        );
+      }
+      final severity = look.severity;
+      if (severity != null) {
+        buffer.writeln(
+          '    <circle class="overlay-badge" cx="${_n(right)}" '
+          'cy="${_n(top)}" r="${_n(overlayBadgeRadius)}" '
+          'fill="${overlaySeverityColor(severity)}" '
+          'stroke="${palette.background}" stroke-width="1.5" />',
+        );
+      }
+    }
+
+    void box(String kind, String path, NodePosition pos, NetOverlayLook look) {
+      const inset = overlayCellInset;
+      final b = pos.bounds;
+      open(kind, path, look);
+      final stroke = _overlayStroke(look);
+      final fill = look.fill;
+      if (stroke != null || fill != null) {
+        buffer.writeln(
+          '    <rect x="${_n(b.x - inset)}" y="${_n(b.y - inset)}" '
+          'width="${_n(b.width + 2 * inset)}" '
+          'height="${_n(b.height + 2 * inset)}" '
+          '${fill == null ? 'fill="none"' : _overlayPaint('fill', 'fill-opacity', fill)}'
+          '${stroke == null ? '' : ' $stroke'} />',
+        );
+      }
+      decorate(look, b.x + b.width + inset, b.y - inset);
+      buffer.writeln('  </g>');
+    }
+
+    for (final MapEntry(key: id, value: look) in marks.cells.entries) {
+      final pos = graph.layout.findNode(id);
+      if (pos != null) box('cell', names.path(id), pos, look);
+    }
+    for (final MapEntry(key: id, value: look) in marks.ports.entries) {
+      final pos = graph.layout.findNode(id);
+      if (pos != null) {
+        box('port', names.path(id.substring('port:'.length)), pos, look);
+      }
+    }
+    for (final MapEntry(key: id, value: look) in marks.pins.entries) {
+      final cell = cellIdOfPinId(id);
+      final pos = cell == null ? null : graph.layout.findNode(cell);
+      final pin = pos?.ports[id];
+      if (pos == null || pin == null) continue;
+      final cx = pos.bounds.x + pin.x + pin.width / 2;
+      final cy = pos.bounds.y + pin.y + pin.height / 2;
+      open('pin', names.pinPath(id), look);
+      final color = look.color;
+      final paint = color != null
+          ? _overlayPaint('fill', 'fill-opacity', color)
+          : 'fill="${look.severity == null ? overlayDefaultColor : overlaySeverityColor(look.severity!)}"';
+      buffer.writeln(
+        '    <circle cx="${_n(cx)}" cy="${_n(cy)}" '
+        'r="${_n(look.width ?? overlayDefaultWidth + 1)}" $paint />',
+      );
+      decorate(look, cx + overlayBadgeRadius, cy - overlayBadgeRadius);
+      buffer.writeln('  </g>');
+    }
+    // Nets: every marked wire of one net in one group, nets in the order of
+    // their first wire, as the drawing's own net groups are.
+    final wiresOf = <String, List<(EdgeRoute, NetOverlayLook)>>{};
+    for (final edge in graph.layout.edges) {
+      if (edge.points.length < 2) continue;
+      final netId =
+          netIdOfEdgeId(edge.id) ?? graph.graph.findEdge(edge.id)?.netId;
+      final look = netId == null ? null : marks.nets[netId];
+      if (look == null) continue;
+      (wiresOf[names.netPath(netId!)] ??= <(EdgeRoute, NetOverlayLook)>[]).add((
+        edge,
+        look,
+      ));
+    }
+    for (final MapEntry(key: path, value: wires) in wiresOf.entries) {
+      final look = wires.first.$2;
+      open('net', path, look);
+      for (final (edge, look) in wires) {
+        final stroke =
+            _overlayStroke(look) ??
+            'stroke="$overlayDefaultColor" '
+                'stroke-width="${_n(overlayDefaultWidth)}"';
+        final pts = edge.points.map((p) => '${_n(p.x)},${_n(p.y)}').join(' ');
+        buffer.writeln(
+          '    <polyline points="$pts" fill="none" $stroke '
+          'stroke-linecap="round" />',
+        );
+      }
+      final first = wires.first.$1.points;
+      final a = first[0];
+      final b = first[1];
+      decorate(look, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      buffer.writeln('  </g>');
     }
     buffer.writeln('  </g>');
   }
@@ -755,6 +952,7 @@ class SvgExporter {
         palette: palette,
         transform: 'translate(${_n(pad - left)},${_n(y - top)})',
         traces: frame.traces,
+        overlay: frame.overlay,
       );
       wider(b.width + 2 * documentFrameMargin);
       y += b.height + 2 * documentFrameMargin + pad;

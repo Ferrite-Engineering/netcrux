@@ -4484,5 +4484,78 @@
         "type": "int"
       }
     }
+  },
+  "inspectorOverlayHeader": "Overlay",
+  "@inspectorOverlayHeader": {
+    "description": "Inspector section header listing what the loaded overlay files say about the selected element."
+  },
+  "inspectorOverlayLabel": "Label",
+  "@inspectorOverlayLabel": {
+    "description": "Inspector field label for the tag an overlay file draws beside the selected element."
+  },
+  "inspectorOverlaySource": "From",
+  "@inspectorOverlaySource": {
+    "description": "Inspector field label naming the tool or run that wrote an overlay finding (the file's source field)."
+  },
+  "overlaySeverityError": "Error",
+  "@overlaySeverityError": {
+    "description": "Severity of one overlay finding, shown as the row label in the Inspector's Overlay section."
+  },
+  "overlaySeverityWarning": "Warning",
+  "@overlaySeverityWarning": {
+    "description": "Severity of one overlay finding, shown as the row label in the Inspector's Overlay section."
+  },
+  "overlaySeverityInfo": "Info",
+  "@overlaySeverityInfo": {
+    "description": "Severity of one overlay finding, shown as the row label in the Inspector's Overlay section."
+  },
+  "overlayFinding": "Finding",
+  "@overlayFinding": {
+    "description": "Row label in the Inspector's Overlay section for a finding that has a message and no severity."
+  },
+  "actionLoadOverlayFile": "Load Overlay…",
+  "@actionLoadOverlayFile": {
+    "description": "File menu and command palette entry that loads an overlay file (JSON from another tool) onto the schematic."
+  },
+  "actionClearOverlayFiles": "Clear Overlay Files",
+  "@actionClearOverlayFiles": {
+    "description": "File menu and command palette entry that removes every loaded overlay file from the active tab."
+  },
+  "overlayLoadDialogTitle": "Load Overlay",
+  "@overlayLoadDialogTitle": {
+    "description": "Title of the file picker for an overlay file."
+  },
+  "overlayLoadFailed": "The overlay was not loaded: {reason}",
+  "@overlayLoadFailed": {
+    "description": "Error toast when an overlay file cannot be read or does not follow the format; the reason names the line.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "overlayLoaded": "Overlay loaded: {placed} of {total} items placed",
+  "@overlayLoaded": {
+    "description": "Info toast after an overlay file loads and every item was placed on the design.",
+    "placeholders": {
+      "placed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "overlayLoadedWithMisses": "Overlay loaded: {placed} of {total} items placed. Diagnostics lists the rest.",
+  "@overlayLoadedWithMisses": {
+    "description": "Warning toast after an overlay file loads and some items name nothing in the design; those are listed in the Diagnostics drawer.",
+    "placeholders": {
+      "placed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

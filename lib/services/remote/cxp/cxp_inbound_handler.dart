@@ -23,6 +23,7 @@ import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/hierarchy/providers/scope_flash_notifier.dart';
 import 'package:netcrux/features/inspector/providers/received_timing_path_provider.dart';
+import 'package:netcrux/features/overlay/services/net_overlay_loader.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
@@ -1354,11 +1355,55 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     PeerIdentity from,
   ) async {
     final kind = request.artifactKind;
-    final result =
-        kind == kCxpFlowRunArtifactKind || kind == kCxpTimingReportArtifactKind
+    final result = kind == kCxpOverlayArtifactKind
+        ? await _openOverlayArtifact(request)
+        : kind == kCxpFlowRunArtifactKind ||
+              kind == kCxpTimingReportArtifactKind
         ? await _openFlowArtifact(request, from)
         : await _resolveOpenArtifact(request);
     return CruxCxpHandlerResult(honored: result.honored, reason: result.reason);
+  }
+
+  /// An overlay file a peer sent (CXP §9.10.2, `overlay`): another tool's
+  /// findings, loaded into the active tab as File > Load Overlay… loads one
+  /// ([loadNetOverlayIntoTab]), free in every edition.
+  ///
+  /// Only the path on the message is considered (no record names an
+  /// overlay), held to the floor ([kCxpOpenArtifactContainment]: empty,
+  /// relative, a NUL, or padded with white space) and to being a file here,
+  /// both before the file is read. A file that is not an overlay is refused
+  /// with the reason, which names the line and never the path (CXP §9.11).
+  Future<({bool honored, String? reason})> _openOverlayArtifact(
+    RequestOpenArtifact request,
+  ) async {
+    final path = request.path;
+    if (path == null) {
+      return (honored: false, reason: 'no overlay path was sent');
+    }
+    final refusal = kCxpOpenArtifactContainment.refuse(path);
+    if (refusal != null) return (honored: false, reason: refusal);
+    if (FileSystemEntity.typeSync(path) != FileSystemEntityType.file) {
+      return (honored: false, reason: 'the overlay is not a file here');
+    }
+    final tab = activeTabContainerLookup();
+    if (tab == null) return (honored: false, reason: 'No active tab');
+    final workspace = rootContainer.read(netcruxWorkspaceProvider);
+    final tabId = workspace.value?.activeTabId;
+    final outcome = await loadNetOverlayIntoTab(
+      tab,
+      path,
+      persist: tabId == null
+          ? null
+          : (paths) => rootContainer
+                .read(netcruxWorkspaceProvider.notifier)
+                .updateTabPayload(
+                  tabId,
+                  (payload) => payload.copyWith(overlayFiles: paths),
+                ),
+    );
+    final refused = outcome.refused;
+    if (refused != null) return (honored: false, reason: refused);
+    return (honored: true, reason: null);
   }
 
   /// A run directory (`flow_run`) or a run's timing report

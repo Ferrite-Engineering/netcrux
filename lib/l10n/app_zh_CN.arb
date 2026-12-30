@@ -3251,5 +3251,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "inspectorOverlayHeader": "叠加层",
+  "inspectorOverlayLabel": "标签",
+  "inspectorOverlaySource": "来源",
+  "overlaySeverityError": "错误",
+  "overlaySeverityWarning": "警告",
+  "overlaySeverityInfo": "信息",
+  "overlayFinding": "发现",
+  "actionLoadOverlayFile": "加载叠加层…",
+  "actionClearOverlayFiles": "清除叠加层文件",
+  "overlayLoadDialogTitle": "加载叠加层",
+  "overlayLoadFailed": "未能加载叠加层：{reason}",
+  "overlayLoaded": "已加载叠加层：{total} 项中已放置 {placed} 项",
+  "overlayLoadedWithMisses": "已加载叠加层：{total} 项中已放置 {placed} 项。其余项列在诊断中。"
 }

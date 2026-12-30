@@ -20,6 +20,7 @@ import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/overlay/net_overlay.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
@@ -46,6 +47,7 @@ import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 import 'package:netcrux/features/viewer/symbols/cell_body_painter_factory.dart';
 import 'package:netcrux/features/viewer/symbols/symbol_painters.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
 import 'package:netcrux/services/schematic/schematic_crossing_overlay_provider.dart';
 import 'package:netcrux/shared/widgets/start_ellipsis_text.dart';
@@ -109,6 +111,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
     this.cellColorOverride,
     this.crossingOverlay,
     this.annotationMarkers,
+    this.overlayMarks,
     this.presenceOverlay,
     this.valueLabels,
     this.filterViewMode = false,
@@ -172,6 +175,12 @@ class SchematicCanvas extends LeafRenderObjectWidget {
   /// `schematicAnnotationMarkersProvider`.
   final SchematicAnnotationMarkers? annotationMarkers;
 
+  /// The overlay files' marks on the scope on the canvas: outlines, tints,
+  /// wire colours, labels and severity badges, drawn after the design and
+  /// before the crossing overlay. `null` or empty skips the pass. See
+  /// `netOverlayScopeMarksProvider`.
+  final NetOverlayScopeMarks? overlayMarks;
+
   /// Remote participants' cursors and selections in a collaborative
   /// session, already filtered to the scope on screen. `null` outside a
   /// session — including for the whole life of an open-core build, whose
@@ -226,6 +235,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
       cellColorOverride: cellColorOverride,
       crossingOverlay: crossingOverlay,
       annotationMarkers: annotationMarkers,
+      overlayMarks: overlayMarks,
       presenceOverlay: presenceOverlay,
       valueLabels: valueLabels,
       filterViewMode: filterViewMode,
@@ -251,6 +261,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
       ..cellColorOverride = cellColorOverride
       ..crossingOverlay = crossingOverlay
       ..annotationMarkers = annotationMarkers
+      ..overlayMarks = overlayMarks
       ..presenceOverlay = presenceOverlay
       ..valueLabels = valueLabels
       ..filterViewMode = filterViewMode
@@ -275,6 +286,7 @@ class SchematicCanvasRenderObject extends RenderBox {
     Map<String, Color>? cellColorOverride,
     SchematicCrossingOverlay? crossingOverlay,
     SchematicAnnotationMarkers? annotationMarkers,
+    NetOverlayScopeMarks? overlayMarks,
     CollabPresenceOverlay? presenceOverlay,
     List<SchematicValueLabel>? valueLabels,
     bool filterViewMode = false,
@@ -292,6 +304,7 @@ class SchematicCanvasRenderObject extends RenderBox {
        _cellColorOverride = cellColorOverride,
        _crossingOverlay = crossingOverlay,
        _annotationMarkers = annotationMarkers,
+       _overlayMarks = overlayMarks,
        _presenceOverlay = presenceOverlay,
        _valueLabels = valueLabels,
        _filterViewMode = filterViewMode,
@@ -612,6 +625,18 @@ class SchematicCanvasRenderObject extends RenderBox {
     markNeedsPaint();
   }
 
+  NetOverlayScopeMarks? _overlayMarks;
+
+  /// The overlay files' marks on the scope on the canvas, drawn after the
+  /// design and before the crossing overlay. `null` or empty skips the
+  /// pass. See `netOverlayScopeMarksProvider`.
+  NetOverlayScopeMarks? get overlayMarks => _overlayMarks;
+  set overlayMarks(NetOverlayScopeMarks? value) {
+    if (identical(value, _overlayMarks)) return;
+    _overlayMarks = value;
+    markNeedsPaint();
+  }
+
   CollabPresenceOverlay? _presenceOverlay;
 
   /// Remote participants' cursors and selections, drawn as the last pass
@@ -704,6 +729,12 @@ class SchematicCanvasRenderObject extends RenderBox {
       final cellColors = _cellColorOverride;
       if (cellColors != null && cellColors.isNotEmpty) {
         _paintCellColors(canvas, cellColors, visibleRect);
+      }
+      // The overlay files' marks: over the design, under the crossing
+      // overlay, the annotation badges and presence.
+      final marks = _overlayMarks;
+      if (marks != null && !marks.isEmpty) {
+        _paintOverlayMarks(canvas, marks, _lastLodBand, visibleRect);
       }
       // Crossing overlay paints last, on top of everything the passes
       // above drew — including the per-cell selection accent, which
@@ -2006,6 +2037,197 @@ class SchematicCanvasRenderObject extends RenderBox {
       canvas
         ..drawRect(rect, fill..color = entry.value.withValues(alpha: 0.35))
         ..drawRect(rect.inflate(1.5), outline..color = entry.value);
+    }
+  }
+
+  // ── Overlay files ───────────────────────────────────────────────
+
+  /// The colour of a severity badge, and of a mark with a severity and no
+  /// colour of its own: the colours an SVG export writes
+  /// (`SvgExporter.overlaySeverityColor`), so the canvas and the file agree.
+  static Color overlaySeverityColor(NetOverlaySeverity severity) =>
+      switch (severity) {
+        NetOverlaySeverity.error => const Color(0xffd62728),
+        NetOverlaySeverity.warning => const Color(0xffff7f0e),
+        NetOverlaySeverity.info => const Color(0xff1f77b4),
+      };
+
+  /// The stroke colour of [look], or null when it asks for no outline.
+  static Color? _overlayStroke(NetOverlayLook look) {
+    final color = look.color;
+    if (color != null) return Color(color);
+    final severity = look.severity;
+    if (severity != null) return overlaySeverityColor(severity);
+    return look.width != null ? const Color(0xff1f77b4) : null;
+  }
+
+  /// Draws the overlay files' [marks]: each marked wire in its colour and
+  /// width (a selected wire keeps its selection paint), each marked cell and
+  /// module port outlined 4 units outside its body (beyond the selection
+  /// accent) and tinted by its fill, each marked pin as a dot; then, in the
+  /// mid and detail bands, labels and severity badges. While a trace dims
+  /// the rest, a mark on a dimmed element is drawn at 35% opacity.
+  ///
+  /// O(marks) for cells, pins and ports (each id resolved through the
+  /// layout's index); the wire pass walks only the wires in view, and is
+  /// skipped when no net is marked.
+  void _paintOverlayMarks(
+    Canvas canvas,
+    NetOverlayScopeMarks marks,
+    LodBand band,
+    Rect visibleRect,
+  ) {
+    final dimming = !_overlay.isEmpty;
+    Color faded(Color c, {required bool lit}) =>
+        dimming && !lit ? c.withValues(alpha: c.a * 0.35) : c;
+    final decorations = <(Rect, NetOverlayLook, bool)>[];
+    if (marks.nets.isNotEmpty) {
+      final selected = _selectedEdgeIds();
+      final scene = SchematicSceneIndex.of(_laidOut);
+      final wires = scene.wires;
+      final candidates = scene.wiresIn(visibleRect);
+      final candidateCount = candidates?.length ?? wires.length;
+      final labelled = <NetOverlayLook>{};
+      for (var k = 0; k < candidateCount; k++) {
+        final i = candidates == null ? k : candidates[k];
+        final edge = wires[i];
+        final netId = edge.netId;
+        final look = netId == null ? null : marks.nets[netId];
+        if (look == null || edge.points.length < 2) continue;
+        if (selected.contains(edge.id)) continue;
+        if (!visibleRect.overlaps(scene.wireBounds(i))) continue;
+        final lit = _overlay.highlightedEdgeIds.contains(edge.id);
+        final color = _overlayStroke(look) ?? const Color(0xff1f77b4);
+        final paint = Paint()
+          ..color = faded(color, lit: lit)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _strokeWidth(
+            band,
+            overview: 1.8,
+            other: look.width ?? 2.5,
+          )
+          ..strokeCap = StrokeCap.round;
+        final path = Path()..moveTo(edge.points.first.x, edge.points.first.y);
+        for (var p = 1; p < edge.points.length; p++) {
+          path.lineTo(edge.points[p].x, edge.points[p].y);
+        }
+        canvas.drawPath(path, paint);
+        if (labelled.add(look)) {
+          final a = edge.points[0];
+          final b = edge.points[1];
+          final mid = Offset((a.x + b.x) / 2, (a.y + b.y) / 2);
+          decorations.add((
+            Rect.fromCenter(center: mid, width: 0, height: 0),
+            look,
+            lit,
+          ));
+        }
+      }
+    }
+    void outline(String id, NetOverlayLook look, {required bool lit}) {
+      final position = _laidOut.layout.findNode(id);
+      if (position == null) return;
+      final body = Rect.fromLTWH(
+        position.bounds.x,
+        position.bounds.y,
+        position.bounds.width,
+        position.bounds.height,
+      ).inflate(4);
+      if (!visibleRect.overlaps(body)) return;
+      final fill = look.fill;
+      if (fill != null) {
+        canvas.drawRect(body, Paint()..color = faded(Color(fill), lit: lit));
+      }
+      final stroke = _overlayStroke(look);
+      if (stroke != null) {
+        canvas.drawRect(
+          body,
+          Paint()
+            ..color = faded(stroke, lit: lit)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = look.width ?? 2.5,
+        );
+      }
+      decorations.add((body, look, lit));
+    }
+
+    for (final MapEntry(key: id, value: look) in marks.cells.entries) {
+      outline(id, look, lit: _overlay.highlightedCellIds.contains(id));
+    }
+    for (final MapEntry(key: id, value: look) in marks.ports.entries) {
+      outline(id, look, lit: _overlay.highlightedBoundaryPortIds.contains(id));
+    }
+    for (final MapEntry(key: id, value: look) in marks.pins.entries) {
+      final separator = id.lastIndexOf(':');
+      if (separator <= 0) continue;
+      final cellId = id.substring(0, separator);
+      final owner = _laidOut.layout.findNode(cellId);
+      final box = owner?.ports[id];
+      if (owner == null || box == null) continue;
+      final center = Offset(
+        owner.bounds.x + box.x + box.width / 2,
+        owner.bounds.y + box.y + box.height / 2,
+      );
+      if (!visibleRect.contains(center)) continue;
+      final lit = _overlay.highlightedCellIds.contains(cellId);
+      final color = _overlayStroke(look) ?? const Color(0xff1f77b4);
+      final radius = look.width ?? 3.5;
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..color = faded(color, lit: lit),
+      );
+      decorations.add((
+        Rect.fromCircle(center: center, radius: radius),
+        look,
+        lit,
+      ));
+    }
+    if (!AnnotationBadgeLayout.drawnIn(band)) return;
+    final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
+      color: _theme.colorScheme.onSurface,
+    );
+    final backing = Paint()
+      ..color = _theme.colorScheme.surface.withValues(alpha: 0.85);
+    for (final (rect, look, lit) in decorations) {
+      final label = look.label;
+      if (label != null) {
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(maxWidth: 240);
+        final origin = Offset(
+          rect.right - painter.width,
+          rect.top - painter.height - 2,
+        );
+        canvas.drawRect(
+          (origin & painter.size).inflate(1.5),
+          backing,
+        );
+        painter
+          ..paint(canvas, origin)
+          ..dispose();
+      }
+      final severity = look.severity;
+      if (severity != null) {
+        final c = rect.topRight;
+        canvas
+          ..drawCircle(
+            c,
+            5,
+            Paint()..color = faded(overlaySeverityColor(severity), lit: lit),
+          )
+          ..drawCircle(
+            c,
+            5,
+            Paint()
+              ..color = _theme.colorScheme.surface
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5,
+          );
+      }
     }
   }
 

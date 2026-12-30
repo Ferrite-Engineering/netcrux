@@ -16,6 +16,7 @@ import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dar
 import 'package:netcrux/features/hierarchy/providers/scope_flash_notifier.dart';
 import 'package:netcrux/features/inspector/providers/inspector_providers.dart';
 import 'package:netcrux/features/inspector/providers/received_timing_path_provider.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/elaboration_diagnostics_provider.dart';
@@ -216,5 +217,13 @@ List<Override> netcruxTabOverridesFactory(TabId tabId) {
     // tab, read for whichever scope was laid out last.
     waveformValuesVisibleProvider.overrideWith(WaveformValuesVisible.new),
     waveformValuesProvider.overrideWith(WaveformValuesNotifier.new),
+    // The tab's overlay files name elements of the tab's design. The three
+    // views of them (placed in the design, on the scope shown, as
+    // Diagnostics lines) follow the files, the netlist and the hierarchy of
+    // this tab, so they re-bind with them.
+    netOverlayFilesProvider.overrideWith(NetOverlayFilesNotifier.new),
+    netOverlayResolutionProvider.overrideWith(netOverlayResolution),
+    netOverlayScopeMarksProvider.overrideWith(netOverlayScopeMarks),
+    netOverlayDiagnosticLinesProvider.overrideWith(netOverlayDiagnosticLines),
   ];
 }

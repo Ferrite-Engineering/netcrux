@@ -40,9 +40,10 @@ void main() {
       // request and annotation drafts + the notes folder beside the design:
       // its anchor, design fingerprint, sync, the reply focus request and the
       // user's deletions + the timing path a peer sent + Show Values from
-      // WaveCrux and its values). When that count changes, update the
-      // `docs/ARCHITECTURE.md` inventory and the verification doc.
-      expect(overrides, hasLength(50));
+      // WaveCrux and its values + the overlay files with their resolution,
+      // canvas marks and Diagnostics lines). When that count changes, update
+      // the `docs/ARCHITECTURE.md` inventory and the verification doc.
+      expect(overrides, hasLength(54));
     });
 
     test('two per-tab containers hold independent state', () {

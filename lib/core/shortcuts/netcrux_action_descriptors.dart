@@ -309,6 +309,18 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
     isEnabled: _requiresTab,
   ),
 
+  // ── Overlay files — browsable, need a tab ───────────────────────────
+  // A local file another tool wrote, so the browser build does not offer
+  // them. An overlay can be loaded before the design finishes elaborating
+  // (it is placed when the netlist lands). Clearing an empty list changes
+  // nothing, so Clear needs only the tab.
+  NetcruxAction.loadOverlayFile ||
+  NetcruxAction.clearOverlayFiles => const NetcruxActionDescriptor(
+    surfaces: _menuPalette,
+    isVisible: _desktopOnly,
+    isEnabled: _requiresTab,
+  ),
+
   // ── Trace overlays — toolbar (as one split button) + menu + palette ──
   // Fan-in / fan-out / clear share a single grouped toolbar slot rather
   // than three near-identical buttons; see NetcruxToolbar.

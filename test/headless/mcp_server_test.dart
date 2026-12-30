@@ -108,11 +108,11 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
       'required': <String>['design', 'name'],
     },
   },
-  // The 2.1 addendum's `render` (netcrux#103): its fields undescribed, to
-  // fit the Pro server's 4,000-character budget.
+  // The 2.1 addendum's `render` (netcrux#103, with netcrux#105's `overlay`):
+  // its fields undescribed, to fit the Pro server's 4,000-character budget.
   <String, Object?>{
     'name': 'render',
-    'description': 'Draw cones, nets or instances to an SVG, as the app does.',
+    'description': 'Draw cones, nets or instances to an SVG.',
     'inputSchema': <String, Object?>{
       'type': 'object',
       'properties': <String, Object?>{
@@ -134,6 +134,7 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
           'items': <String, Object?>{'type': 'string'},
         },
         'svg': <String, Object?>{'type': 'string'},
+        'overlay': <String, Object?>{'type': 'string'},
       },
       'required': <String>['design', 'svg'],
     },
@@ -202,8 +203,9 @@ void main() {
         'info': 421,
         'search': 635,
         'connections': 568,
-        // netcrux#103; the Pro server's budget leaves it no more.
-        'render': 419,
+        // netcrux#103, and #105's `overlay` (28 characters) paid for by a
+        // shorter description (17) and the Pro instructions (13).
+        'render': 430,
         'notes': 481,
         'add_note': 711,
       });
