@@ -386,7 +386,11 @@ impl<'g> NetworkSimplex<'g> {
         self.feasible_tree();
         // improve the initial layering until it is optimal; a cancelled run
         // stops pivoting and keeps the feasible layering it has
-        let mut e = self.leave_edge();
+        let mut e = if progress::is_cancelled() {
+            None
+        } else {
+            self.leave_edge()
+        };
         let mut iter = 0;
         while e.is_some() && iter < self.iteration_limit && !progress::is_cancelled() {
             // current layering is not optimal
@@ -463,8 +467,13 @@ impl<'g> NetworkSimplex<'g> {
             }
         }
 
-        // remove them from the graph like there's no tomorrow
+        // remove them from the graph like there's no tomorrow; a cancelled
+        // run stops removing, and the leafs removed so far are re-attached
+        // as usual
         while let Some(node) = leafs.pop_front() {
+            if progress::is_cancelled() {
+                break;
+            }
             // was the edge already removed?
             let connected = self.graph.node(node).connected_edges();
             if connected.is_empty() {
@@ -519,6 +528,12 @@ impl<'g> NetworkSimplex<'g> {
         if !self.edges.is_empty() {
             self.edge_visited.fill(false);
             while self.tight_tree_dfs(self.graph.nodes[0]) < self.graph.nodes.len() {
+                // Each pass keeps the layering feasible, so a cancelled run
+                // stops here with a feasible layering, and without the cut
+                // values, which only pivoting needs.
+                if progress::is_cancelled() {
+                    return;
+                }
                 // some nodes are still not part of the tree
                 let e = self.minimal_slack().expect("no minimal slack edge found");
                 let edge = self.graph.edge(e);
@@ -536,6 +551,9 @@ impl<'g> NetworkSimplex<'g> {
                     }
                 }
                 self.edge_visited.fill(false);
+            }
+            if progress::is_cancelled() {
+                return;
             }
             // update tree-related attributes
             self.edge_visited.fill(false);

@@ -37,6 +37,9 @@ pub fn process(a: &mut LGraphArena, graph: LGraphId) -> Result<(), String> {
     // directions so only one run is required.
     let mut marked_edges: HashSet<LEdgeId> = HashSet::new();
     mark_conflicts(a, graph, &ni, &mut marked_edges);
+    // Each of the phases below walks the whole graph once per layout; a
+    // cancelled run stops between them and leaves the nodes where they are.
+    crate::core::progress::check_cancelled()?;
 
     // Initialize four layouts which result from the two possible directions
     // respectively.
@@ -96,6 +99,7 @@ pub fn process(a: &mut LGraphArena, graph: LGraphId) -> Result<(), String> {
     }
 
     for bal in layouts.iter_mut() {
+        crate::core::progress::check_cancelled()?;
         // Phase which determines the nodes' memberships in blocks. This
         // happens in four different ways, either from processing the nodes
         // from the first layer to the last or vice versa.
@@ -110,10 +114,12 @@ pub fn process(a: &mut LGraphArena, graph: LGraphId) -> Result<(), String> {
 
     let mut compactor = BKCompactor::new(a, graph);
     for bal in layouts.iter_mut() {
+        crate::core::progress::check_cancelled()?;
         // This phase determines the y coordinates of the blocks and thus the
         // vertical coordinates of all nodes.
         compactor.horizontal_compaction(a, graph, &ni, bal);
     }
+    crate::core::progress::check_cancelled()?;
 
     // Choose a layout from the four calculated layouts. Layouts that contain
     // errors are skipped. The layout with the smallest size is selected. If

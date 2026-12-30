@@ -47,6 +47,8 @@ pub fn apply_layout(
     // process the nodes
     let nodes = a.graph(lgraph).layerless_nodes.clone();
     for lnode in nodes {
+        // A large graph takes as long to transfer as several layout steps.
+        crate::core::progress::check_cancelled()?;
         match a.node(lnode).properties.try_get(&iprops::ORIGIN) {
             Some(Origin::Node(elknode)) => {
                 apply_node_layout(a, elk, lnode, elknode, offset);
@@ -93,6 +95,7 @@ pub fn apply_layout(
 
     let routing: EdgeRouting = elk.node(elk_parent).properties.get(&lopts::EDGE_ROUTING);
     for ledge in edge_list {
+        crate::core::progress::check_cancelled()?;
         apply_edge_layout(a, elk, ledge, routing, offset)?;
     }
 

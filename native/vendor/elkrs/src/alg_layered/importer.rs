@@ -958,6 +958,8 @@ impl<'g> ElkGraphImporter<'g> {
         a: &mut LGraphArena,
         lgraph: LGraphId,
     ) -> Result<LNodeId, String> {
+        // A large graph takes as long to import as several layout steps.
+        crate::core::progress::check_cancelled()?;
         let lnode = a.create_node(lgraph);
         a.node_mut(lnode)
             .properties
@@ -1150,6 +1152,7 @@ impl<'g> ElkGraphImporter<'g> {
         a: &mut LGraphArena,
         lgraph: LGraphId,
     ) -> Result<LEdgeId, String> {
+        crate::core::progress::check_cancelled()?;
         check_edge_validity(self.elk, elkedge)?;
 
         let elk_source_shape = self.elk.edge(elkedge).sources[0];

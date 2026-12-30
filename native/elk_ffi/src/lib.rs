@@ -14,9 +14,12 @@
 //! ten-thousand-cell chain needs no more stack than a ten-cell one; its
 //! `tests/deep_graphs.rs` lays such chains out on a 1 MiB thread.
 //!
-//! Cancel is cooperative: elkrs checks the job's token at every pipeline
-//! step and inside its long loops, and a cancelled job finishes promptly
-//! with status 2 and no document.
+//! Cancel is cooperative: elkrs checks the job's token while it imports the
+//! input, at every pipeline step and inside its long loops, while it hands
+//! the layout back and writes the result, and this library checks it while
+//! it serializes the document; a cancelled job finishes promptly with
+//! status 2 and no document. Parsing the input text is the one step that
+//! runs to its end.
 
 use std::slice;
 use std::sync::Arc;
@@ -70,7 +73,7 @@ struct Shared {
 pub struct ElkJob {
     cancel: CancelToken,
     shared: Arc<Shared>,
-    thread: Option<JoinHandle<Result<String, LayoutError>>>,
+    thread: Option<JoinHandle<Result<Vec<u8>, LayoutError>>>,
     /// Set instead of `thread` when the thread could not start.
     failed: Option<String>,
 }
@@ -89,12 +92,45 @@ fn phase_code(phase: Phase) -> i32 {
     }
 }
 
-fn solve(input: &str, monitor: LayoutMonitor) -> Result<String, LayoutError> {
-    elkrs::create_elk()
-        .layout_json_with_monitor(input, monitor)
-        .and_then(|value| {
-            serde_json::to_string(&value).map_err(|e| LayoutError::Failed(e.to_string()))
-        })
+fn solve(
+    input: &str,
+    monitor: LayoutMonitor,
+    cancel: &CancelToken,
+) -> Result<Vec<u8>, LayoutError> {
+    let value = elkrs::create_elk().layout_json_with_monitor(input, monitor)?;
+    // Writing a large document out takes as long as a layout step, and
+    // nobody wants it once the job is cancelled: the buffer refuses writes
+    // from then on, which ends the serialization.
+    let mut out = CancellableBuffer {
+        bytes: Vec::new(),
+        cancel,
+    };
+    match serde_json::to_writer(&mut out, &value) {
+        Ok(()) => Ok(out.bytes),
+        Err(_) if cancel.is_cancelled() => Err(LayoutError::Cancelled),
+        Err(e) => Err(LayoutError::Failed(e.to_string())),
+    }
+}
+
+/// A byte buffer that refuses every write once `cancel` is set. The bytes it
+/// collects are exactly what `serde_json::to_string` would return.
+struct CancellableBuffer<'a> {
+    bytes: Vec<u8>,
+    cancel: &'a CancelToken,
+}
+
+impl std::io::Write for CancellableBuffer<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.cancel.is_cancelled() {
+            return Err(std::io::Error::other(elkrs::core::progress::CANCELLED));
+        }
+        self.bytes.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 impl ElkJob {
@@ -109,7 +145,7 @@ impl ElkJob {
             .spawn(move || {
                 let reports = thread_shared.clone();
                 let monitor = LayoutMonitor::new()
-                    .cancel_token(thread_cancel)
+                    .cancel_token(thread_cancel.clone())
                     .on_progress(move |p| {
                         let fraction = p.fraction.unwrap_or(f64::NAN);
                         reports
@@ -117,7 +153,7 @@ impl ElkJob {
                             .store(fraction.to_bits(), Ordering::Relaxed);
                         reports.phase.store(phase_code(p.phase), Ordering::Release);
                     });
-                let result = solve(&input, monitor);
+                let result = solve(&input, monitor, &thread_cancel);
                 thread_shared.done.store(true, Ordering::Release);
                 result
             });
@@ -149,7 +185,7 @@ impl ElkJob {
             (None, failed) => Err(LayoutError::Failed(failed.unwrap_or_default())),
         };
         match result {
-            Ok(json) => (json.into_bytes(), ELK_STATUS_OK),
+            Ok(json) => (json, ELK_STATUS_OK),
             Err(LayoutError::Cancelled) => (
                 LayoutError::Cancelled.to_string().into_bytes(),
                 ELK_STATUS_CANCELLED,
@@ -270,6 +306,7 @@ pub extern "C" fn elk_engine_version() -> *const u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     const TWO_NODES: &str = r#"{"id":"root","layoutOptions":{"elk.algorithm":"layered"},
         "children":[{"id":"a","width":10,"height":10},{"id":"b","width":10,"height":10}],
@@ -349,6 +386,49 @@ mod tests {
         }
         unsafe { elk_job_cancel(job) };
         assert_eq!(finish(job).1, ELK_STATUS_OK);
+    }
+
+    /// Waits for `job` to report done, polling as the Dart host does.
+    fn wait_done(job: *mut ElkJob) -> i32 {
+        let (mut phase, mut fraction) = (0, 0.0);
+        while unsafe { elk_job_poll(job, &mut phase, &mut fraction) } == 0 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        phase
+    }
+
+    /// A cancel stops the job promptly wherever in the solve it lands:
+    /// reading the input, any layout step, writing the result. A large
+    /// chain is cancelled at points spread over its whole uncancelled solve
+    /// time, and each cancelled job must report done within an eighth of
+    /// that time, or 200 ms when that is longer. Before every stretch of the
+    /// solve checked the cancel, a cancel during the import, the layering
+    /// or the export kept the job running for a quarter to a half of the
+    /// solve, and one during the export did not stop it at all.
+    #[test]
+    fn a_cancel_stops_a_large_chain_promptly_wherever_it_lands() {
+        let input = long_chain(60_000);
+        let started = Instant::now();
+        let job = unsafe { elk_job_start(input.as_ptr(), input.len()) };
+        wait_done(job);
+        let full = started.elapsed();
+        assert_eq!(finish(job).1, ELK_STATUS_OK);
+        let bound = (full / 8).max(Duration::from_millis(200));
+        for share in [0.02, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9] {
+            let job = unsafe { elk_job_start(input.as_ptr(), input.len()) };
+            std::thread::sleep(full.mul_f64(share));
+            let cancelled = Instant::now();
+            unsafe { elk_job_cancel(job) };
+            let phase = wait_done(job);
+            let latency = cancelled.elapsed();
+            let (_, status) = finish(job);
+            assert!(
+                latency <= bound,
+                "cancelled {:.0}% of the way through a {full:?} solve (phase {phase}): \
+                 done after {latency:?}, over the {bound:?} bound (status {status})",
+                share * 100.0
+            );
+        }
     }
 
     #[test]

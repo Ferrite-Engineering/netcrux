@@ -30,6 +30,7 @@ impl LayoutProvider for LayeredLayoutProvider {
         } else {
             elk_layered::do_layout(&mut arena, lgraph)?;
         }
+        crate::core::progress::check_cancelled()?;
         transferrer::apply_layout(&mut arena, elk, lgraph, layout_node)
     }
 }

@@ -86,3 +86,24 @@ re-vendor from upstream and delete this section.
    runs each solve as a job on top of it, which is how NetCrux shows layout
    progress and stops a solve on request. Fork branch
    `u2-progress-cancel`.
+6. **Cancel checks outside the pipeline steps** (2.1, not yet on the fork).
+   A cancel that arrived while a large graph was being read, handed back or
+   written out was not seen until that work ended, which on a
+   100,000-cell scope kept a core busy for a second or more after the user
+   pressed Cancel, and a cancel after the last pipeline step did not stop
+   the run at all. `Elk::layout_json_with_monitor` (`src/core/mod.rs`) now
+   installs the monitor around the whole run, checking after the JSON parse,
+   the import and the layout; `src/core/json.rs` checks per node and per
+   edge while importing and stops writing children and edges once
+   cancelled; `src/alg_layered/importer.rs` checks per node and edge,
+   `provider.rs` before the transfer and `transferrer.rs` per node and edge
+   in it; `p4nodes/bk.rs` between its phases and layouts; and
+   `alg_common/networksimplex.rs` while removing leaf subtrees and while
+   tightening the feasible tree (both leave a feasible layering, and the cut
+   values and pivoting are skipped). With no monitor, or one that is never
+   cancelled, every check is a no-op: the 201 goldens, the netlist corpus
+   and `tests/progress_cancel.rs` pass unchanged. `native/elk_ffi` also stops
+   serializing a cancelled job's document, and its test
+   `a_cancel_stops_a_large_chain_promptly_wherever_it_lands` cancels a
+   60,000-node chain at eight points of its solve and bounds each cancel at
+   an eighth of the solve time (200 ms at least).
