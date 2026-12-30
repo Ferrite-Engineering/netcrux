@@ -178,6 +178,7 @@
 - [ ] **Implementation run / timing report (§6.8 step 8)** — held to the floor and to the right entry kind before any tier check; open core answers with the "requires NetCrux Pro" toast — `[Coverage: UNIT]` (`cxp_formal_flow_receive_test.dart`)
 - [ ] **Active design announced (§6.8 step 9)** — peers tell two NetCrux windows apart by design name, updated on a tab switch — `[Coverage: UNIT]` (`test/features/remote/providers/cxp_active_document_provider_test.dart`) + `[Coverage: MANUAL]`
 - [ ] **Two separately signed instances (§6.8 step 10)** — steps 1 and 6 between two NetCrux bundles with distinct bundle ids and SimCrux — `[Coverage: MANUAL]`
+- [ ] **Show in Schematic from a source line or range (§6.9, from 2.1)**: a `source` of `<file>:<line>[-<line>]` selects and frames the cells those lines became, in one scope; a multi-line or merged statement is found from any of its lines; nothing maps, an ambiguous file, an absolute path outside the open directories and `..` are declined with fixed reasons; a `file://` URI still opens the editor. `[Coverage: UNIT]` (`test/services/source_pane/source_range_lookup_test.dart`, `test/services/remote/cxp/cxp_source_range_receive_test.dart`)
 
 ## Pro extension-point seams (Open Core)
 

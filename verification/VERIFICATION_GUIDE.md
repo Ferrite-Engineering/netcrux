@@ -1521,6 +1521,22 @@ The cross-probe panel and the Settings → CXP Cross-Probe section render in all
 
 **Automation status.** `[Coverage: UNIT_TEST]` — `test/services/remote/cxp/cxp_formal_flow_receive_test.dart` (steps 1 to 5 and 8, the timing-path selection, the per-tab landing, the never-upgraded mapping, `flow.path.highlighted`), `test/services/remote/cxp/formal_flow_names_test.dart` (the name mapping on generate, escaped, `$`-name and VHDL-lowered names, the property location, its containment and its statement reading), `test/features/inspector/widgets/timing_path_inspector_section_test.dart` (the section, its announcement and Dismiss, five locales), `test/features/viewer/widgets/timing_paths_menu_entry_test.dart` (step 7) and `test/features/remote/providers/cxp_active_document_provider_test.dart` (step 9); reachability in `test/static/cross_probe_reachability_test.dart`. Steps 6, 9 and 10 against real SimCrux and two signed bundles stay `[Coverage: MANUAL]`.
 
+### 6.9 Show in Schematic from a source line or range (from 2.1)
+
+**What it does.** A `request_highlight` of kind `source` whose path is a line or a range, `<file>:<line>[-<line>]` (CXP §8.2 since 1.3 rev. 14), selects and frames the cells those lines became: every cell whose Yosys `src` attribute, or the native reader's line numbers, covers one of the lines. A multi-line statement is found from any of its lines; a cell Yosys merged from several statements from any of them. The cells of one module are shown in one scope. `<file>:<line>:<col>` is read as the line. A `file://` URI or a bare path still opens the editor. Free in every edition.
+
+**Setup.** NetCrux with a Yosys-elaborated two-module design open, and a scripted CXP peer.
+
+**Steps.**
+
+1. Send `request_highlight{source, "<project-relative file>:<line>-<line>"}` over two statements. Expected: the cells of both are selected and framed; the ack is honoured.
+2. Send the second line of a statement written over two lines. Expected: that statement's cell is selected.
+3. Send a line of the submodule's file while the top is shown. Expected: the scope moves into the submodule instance and its cells are selected.
+4. Send a comment line, then a file that is not in the design. Expected: `honored: false`, reason "no cell of the open design comes from those lines", the selection unchanged.
+5. Send an absolute path outside every open directory, and a path with `..`. Expected: `honored: false`, the reason never repeats the path, nothing is opened.
+
+**Automation status.** `[Coverage: UNIT_TEST]`: `test/services/source_pane/source_range_lookup_test.dart` (span parsing, the lookup on a hand-derived fixture, multi-line and `|`-joined spans, file matching and ambiguity, the native reader's line numbers, the path convention, and the mutation proof of the intersect test) and `test/services/remote/cxp/cxp_source_range_receive_test.dart` (steps 1 to 5, the one-scope rule, undrawn cells left out).
+
 ## 7. Pro extension-point seams (Open Core)
 
 Pro features land in the Pro overlay against extension-point seams defined here in open-core. Each seam needs an entry covering: (a) the open-core default behaves correctly with no Pro overlay loaded; (b) the seam is overridable by a Pro implementation; (c) the dispatch path falls back cleanly when the Pro overlay is not present.

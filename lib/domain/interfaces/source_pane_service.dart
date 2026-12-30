@@ -55,6 +55,18 @@ abstract interface class SourcePaneService {
     int? column,
   });
 
+  /// Returns the cells that come from lines [startLine] to [endLine]
+  /// (inclusive, 1-based) of [filePath], as [ElementKind.instance] elements
+  /// named `<module>.<cell>:cell`: every cell with a Yosys `src` span in that
+  /// file covering any of the lines (`cellsInSourceRange`). Empty when the
+  /// service has no netlist, nothing maps, or [filePath] names more than one
+  /// source file of the design.
+  Iterable<ElementId> elementsInSourceRange(
+    String filePath,
+    int startLine,
+    int endLine,
+  );
+
   /// Returns the source-file location(s) where the schematic element
   /// identified by [elementId] is defined. Empty when the service
   /// has no source-attribution data for the element (synthetic
@@ -98,6 +110,13 @@ class NoopSourcePaneService implements SourcePaneService {
     int line, {
     int? column,
   }) => const <ElementId>[];
+
+  @override
+  Iterable<ElementId> elementsInSourceRange(
+    String filePath,
+    int startLine,
+    int endLine,
+  ) => const <ElementId>[];
 
   @override
   Iterable<SourceLocation> sourceLocationsForElement(ElementId elementId) =>

@@ -37,6 +37,13 @@ class _StubService implements SourcePaneService {
   }
 
   @override
+  Iterable<ElementId> elementsInSourceRange(
+    String filePath,
+    int startLine,
+    int endLine,
+  ) => const <ElementId>[];
+
+  @override
   Iterable<ElementId> elementsAtSourceLocation(
     String filePath,
     int line, {

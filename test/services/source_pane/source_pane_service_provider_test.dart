@@ -29,6 +29,13 @@ class _FakeSourcePaneService implements SourcePaneService {
   }) => const [ElementId(kind: ElementKind.instance, path: 'top.fake')];
 
   @override
+  Iterable<ElementId> elementsInSourceRange(
+    String filePath,
+    int startLine,
+    int endLine,
+  ) => const <ElementId>[];
+
+  @override
   Iterable<SourceLocation> sourceLocationsForElement(ElementId elementId) =>
       const [SourceLocation(filePath: 'fake.v', line: 1)];
 
@@ -43,6 +50,11 @@ void main() {
       addTearDown(container.dispose);
       final svc = container.read(sourcePaneServiceProvider);
       expect(svc, isA<NoopSourcePaneService>());
+    });
+
+    test('the open-core default maps no source range to a cell', () {
+      const svc = NoopSourcePaneService();
+      expect(svc.elementsInSourceRange('rtl/alu.v', 1, 100), isEmpty);
     });
 
     test('Pro-style override replaces the default', () async {

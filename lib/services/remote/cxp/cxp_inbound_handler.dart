@@ -31,6 +31,7 @@ import 'package:netcrux/features/viewer/providers/reveal_request_notifier.dart';
 import 'package:netcrux/features/viewer/providers/right_dock_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
+import 'package:netcrux/features/viewer/services/show_source_cells.dart';
 import 'package:netcrux/features/viewer/services/zoom_to_selection_controller.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/file_open/crux_project_resolution.dart';
@@ -46,6 +47,7 @@ import 'package:netcrux/services/remote/cxp/inbound_property_cone.dart';
 import 'package:netcrux/services/remote/cxp/netcrux_name_resolver.dart';
 import 'package:netcrux/services/schematic/netlist_element_lookup.dart';
 import 'package:netcrux/services/schematic/trace_service.dart';
+import 'package:netcrux/services/source_pane/source_range_lookup.dart';
 import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:path/path.dart' as p;
 
@@ -108,14 +110,31 @@ typedef CxpInboundNotice = void Function(String Function(L10N l10n) message);
 const String kCxpElementNotInDesign =
     'the element was not found in the open design';
 
+/// The reason a `source` line or range is declined when no drawn cell of the
+/// open design comes from those lines.
+const String kCxpSourceLinesNotInDesign =
+    'no cell of the open design comes from those lines';
+
+/// The reason a `source` line or range is declined when its file matches
+/// more than one source file of the open design by its trailing path.
+const String kCxpSourceFileAmbiguous =
+    'the file names more than one source of the open design';
+
+/// The reason on an honoured `source` line or range whose lines also became
+/// cells of other modules, which are not shown.
+const String kCxpSourceCellsElsewhere =
+    'some cells from those lines are in other modules';
+
 /// What NetCrux does when a peer asks (`cruxCxpRequestHandlerProvider`), for the
 /// v1 request messages it honours:
 ///
 ///   - [`RequestHighlight`] — focus on an [`ElementId`] in the active
 ///     tab. For [`ElementKind.instance`] / [`ElementKind.scope`] /
 ///     [`ElementKind.port`] / [`ElementKind.net`] the handler updates
-///     the per-tab selection. For [`ElementKind.source`] the handler
-///     hands off to the [`EditorOpenService`].
+///     the per-tab selection. An [`ElementKind.source`] that names a line
+///     or a range (`<file>:<line>[-<line>]`) selects and frames the cells
+///     those lines became ([cellsInSourceRange]); a `file://` URI or a bare
+///     path hands off to the [`EditorOpenService`].
 ///     A `signal` or `net` rooted at the top is found in the scope it names;
 ///     a formal property's failing signal also shows its fanin; a `cell` is
 ///     selected by its netlist name; a `property` is the Pro union cone
@@ -675,16 +694,23 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     final result = await _applyHighlight(element);
     if (result.honored) {
       // An explicit request_highlight frames what it selected, as Zoom to
-      // Selection does (netcrux#19). Scope and source select nothing on the
-      // canvas, so there is nothing to frame; notify_selection gossip never
-      // zooms.
+      // Selection does (netcrux#19). A scope, and a source opened in the
+      // editor, select nothing on the canvas, so there is nothing to frame;
+      // a source line or range selects its cells. notify_selection gossip
+      // never zooms.
       if (frame &&
           tab != null &&
           element.kind != ElementKind.scope &&
-          element.kind != ElementKind.source) {
+          (element.kind != ElementKind.source || _isSourceRange(element))) {
         _frameWhenReady(tab);
       }
       _recordCrossProbe(honored: true);
+      return result;
+    }
+    // A source line is looked up in the design that is open; opening another
+    // design to look for it would load a design nobody asked for.
+    if (_isSourceRange(element)) {
+      _recordCrossProbe(honored: false);
       return result;
     }
     // Shared-workspace consumer: the element didn't resolve locally — fall back
@@ -735,9 +761,12 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
   Future<({bool honored, String? reason})> _applyHighlight(
     ElementId element,
   ) async {
-    // ElementKind.source maps to the editor handler — peers that ask for a
-    // source highlight effectively want the file opened.
+    // A source line or range (`<file>:<line>[-<line>]`, CXP §8.2 since rev.
+    // 14) is shown as the cells it became. A `file://` URI or a bare path
+    // keeps the editor route: that peer wants the file opened.
     if (element.kind == ElementKind.source) {
+      final range = SourceLineRange.parse(element.path);
+      if (range != null) return _applySourceRange(range);
       final (filePath, line, column) = _parseSourceElementId(element);
       if (filePath == null || line == null) {
         return (honored: false, reason: 'Malformed source ElementId');
@@ -796,6 +825,57 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     // netlist: exact-by-kind first, then leaf-match.
     return _applySignalLike(tabContainer, element.kind, local);
   }
+
+  /// Shows the cells a source line or range became ([cellsInSourceRange]) in
+  /// the active tab, selected; [_resolveAndAct] frames them.
+  ///
+  /// Nothing is opened: the file is only a key into the netlist already
+  /// loaded. Still, CXP §11.3 holds: [SourceLineRange.parse] refused an empty
+  /// file, a NUL, `..` and a rooted path with no drive; a relative file is
+  /// matched only against the design's own `src` files, never resolved
+  /// against a working directory; an absolute one must pass the rooted rule,
+  /// as a path handed to the editor does. Every reason is fixed text that
+  /// never repeats the path (CXP §9.11).
+  ({bool honored, String? reason}) _applySourceRange(SourceLineRange range) {
+    final tab = activeTabContainerLookup();
+    if (tab == null) return (honored: false, reason: 'No active tab');
+    final model = tab.read(hierarchyTreeProvider).model;
+    if (model == null) return (honored: false, reason: 'No design loaded');
+    if (range.isAbsolute) {
+      final refusal = _containment.refuse(range.file);
+      if (refusal != null) return (honored: false, reason: refusal);
+    }
+    final match = cellsInSourceRange(
+      model,
+      range.file,
+      range.startLine,
+      range.endLine,
+    );
+    if (match.ambiguousFile) {
+      return (honored: false, reason: kCxpSourceFileAmbiguous);
+    }
+    final shown = showSourceCellsInSchematic(tab, match.cells, fromPeer: true);
+    return switch (shown.outcome) {
+      ShowSourceCellsOutcome.noDesign => (
+        honored: false,
+        reason: 'No design loaded',
+      ),
+      ShowSourceCellsOutcome.nothingMaps => (
+        honored: false,
+        reason: kCxpSourceLinesNotInDesign,
+      ),
+      ShowSourceCellsOutcome.shown => (
+        honored: true,
+        reason: shown.elsewhere > 0 ? kCxpSourceCellsElsewhere : null,
+      ),
+    };
+  }
+
+  /// Whether [element] is a source line or range, shown on the schematic
+  /// rather than opened in the editor.
+  static bool _isSourceRange(ElementId element) =>
+      element.kind == ElementKind.source &&
+      SourceLineRange.parse(element.path) != null;
 
   /// Resolves an inbound signal-like reference ([local], any of the
   /// signal/instance/port/net kinds — or an unmodelled kind a newer peer sent)
