@@ -1061,6 +1061,27 @@ NetCrux's adoption of the cross-suite `crux_workspace` package replaces the sing
 
 ---
 
+## 4.15 Overlay files: another tool's findings on the schematic (from 2.1)
+
+**What it does.** File > Load Overlay… reads an overlay file (JSON: `"version": 1`, items naming a cell, pin or net by hierarchical path and declared-index bit, with colour, width, fill, label, severity and message; or another viewer's style file with no version) into the active tab. Marks draw over the design; the Inspector lists an element's findings; each item that resolves nowhere is a Tab Diagnostics warning at the file and line; Export as SVG writes the marks; the tab and a saved session keep the files by path. Free in every edition, desktop only. Format: `docs-site/docs/reference/overlay-format.md` (held on `release-docs/2.1`).
+
+**Setup.** `spec/fixtures/counter.json` open; an overlay file marking `top.q_reg` (colour, fill, label, `severity: error`, message), `top.n` (colour, width 3) and `top.nope`.
+
+**Steps.**
+
+1. File > Load Overlay…, pick the file. Expected: toast "Overlay loaded: 2 of 3 items placed. Diagnostics lists the rest."; `q_reg` outlined just outside its body, tinted, tagged and badged red; `n` drawn in its colour, thicker; the Diagnostics view lists item 3 with its file and line.
+2. Select `q_reg`. Expected: the Inspector's Overlay section lists the severity and message, the label and the file's `source`.
+3. Trace fan-in from `y`. Expected: marks on dimmed elements draw faint; a selected wire keeps its selection colour.
+4. Load a file with `"width": -1` on line 4. Expected: an error toast naming line 4; the loaded overlays unchanged.
+5. Export as SVG. Expected: one `<g class="overlay">` with the file's colours.
+6. Quit and relaunch, and separately save and reopen a session. Expected: the overlay is back; a file deleted in between is a Diagnostics warning.
+7. Edit the design's source (auto-reload). Expected: the overlay stays and is placed in the new netlist.
+8. File > Clear Overlay Files. Expected: marks and the Diagnostics lines go.
+9. `netcrux render counter.json --svg out.svg --overlay lint.json --json`. Expected: completed, one `overlay.unresolved` warning, the marks in `out.svg`; a malformed file is `input_error` `overlay.malformed` naming the line.
+10. A CXP `request_open_artifact{kind: "overlay", path}` with an absolute file path. Expected: honoured and loaded into the active tab; a relative path is refused and nothing read.
+
+**Automation status.** `[Coverage: UNIT_TEST]` for every step but the look of steps 1 to 3 (`[Coverage: MANUAL]`): `test/domain/models/overlay/net_overlay_parse_test.dart`, `test/services/overlay/net_overlay_resolver_test.dart` (targets by hand from `spec/fixtures/counter.json` and a `[5:2]`/`[0:3]` netlist), `test/features/overlay/net_overlay_providers_test.dart` (load, malformed, Diagnostics lines, reload, scope, restore), `test/features/overlay/net_overlay_persistence_test.dart`, `test/features/viewer/rendering/schematic_overlay_marks_paint_test.dart`, `test/services/export/svg_exporter_overlay_test.dart`, `test/headless/render_command_test.dart` (group "overlays"), `test/services/remote/cxp/cxp_overlay_artifact_test.dart`.
+
 ## 5. Project Files, VHDL, Web Read-Only
 
 This section covers the project/session file formats, filelist import, VHDL (and mixed-language) elaboration through a standalone `ghdl --synth` lowering step, the bounded-memory streaming JSON parser, the web read-only viewer, and Yosys diagnostic surfacing. All items are populated below: the web read-only viewer in §5.1, then `.netcrux-project` (§5.2), `.f` filelist import (§5.3), VHDL via `ghdl --synth` (§5.4), mixed-language designs (§5.5), the JSON streaming parser (§5.6), and Yosys diagnostic surfacing (§5.7).
