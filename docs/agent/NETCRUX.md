@@ -151,9 +151,8 @@ writes no PNG: convert the SVG if you need one.
 `<design file>.netcrux-notes/<id>.json`, and only a person reads it, in the
 NetCrux app's Annotations tab: use it to leave a finding or a question on an
 element for someone to check, never as a verdict. Sign it with `author`
-(your name as an agent); without it the note is unsigned. A `text` that
-starts with `-` is refused, as any text argument that could read as a flag
-is; start it with another character. A reply to a note whose file has git
+(your name as an agent); without it the note is unsigned. A `text` or
+`title` may start with `-`, as a Markdown list does. A reply to a note whose file has git
 conflict markers is refused (`note.unreadable`) and nothing is written.
 
 To show findings on the picture, write an overlay file and pass it as

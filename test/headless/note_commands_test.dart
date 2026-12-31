@@ -578,15 +578,55 @@ void main() {
       );
     });
 
-    test('over MCP a text that starts with - is refused, as crux_mcp refuses '
-        'any text field that could read as a flag', () async {
+    test('over MCP a text that starts with - is accepted, as on the command '
+        'line, and writes the same bytes', () async {
+      final other = _root();
+      addTearDown(() => other.deleteSync(recursive: true));
+      const body = '- check the reset';
+      final (toolText, isError) = await _tool(
+        root.path,
+        'add_note',
+        <String, Object?>{
+          'design': <String>['counter.json'],
+          'target': 'top.q_reg',
+          'text': body,
+        },
+      );
+      expect(isError, isFalse, reason: toolText);
+      final (cliText, code) = await _command(<String>[
+        'add-note',
+        p.join(other.path, 'counter.json'),
+        '--target',
+        'top.q_reg',
+        '--text',
+        body,
+        '--json',
+      ]);
+      expect(code, 0, reason: cliText);
+      String normal(String text, String at) => text
+          .replaceAll(at, '<root>')
+          .replaceAll(Uri.encodeComponent(at), '<root>');
+      expect(normal(toolText, root.path), normal(cliText, other.path));
+      expect(
+        File(p.join(folder, 'an-$_nowMillis-0.json')).readAsStringSync(),
+        File(
+          p.join(
+            other.path,
+            'counter.json.netcrux-notes',
+            'an-$_nowMillis-0.json',
+          ),
+        ).readAsStringSync(),
+      );
+    });
+
+    test('over MCP an empty text is refused', () async {
       final (text, isError) = await _tool(
         root.path,
         'add_note',
         <String, Object?>{
           'design': <String>['counter.json'],
           'target': 'top.q_reg',
-          'text': '- a list',
+          'text': '',
         },
       );
       expect(isError, isTrue);
