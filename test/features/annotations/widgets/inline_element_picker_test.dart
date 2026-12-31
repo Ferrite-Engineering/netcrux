@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -149,6 +150,30 @@ void main() {
 
       expect(find.text('alu_inst'), findsOneWidget);
       expect(find.text('reg_file'), findsNothing);
+    });
+
+    testWidgets('draws an owned search field and one row per element', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          overrides: [
+            currentLaidOutGraphProvider.overrideWith(
+              (_) async => _buildFixtureGraph(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open picker'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CruxTextField), findsOneWidget);
+      expect(find.byType(CruxListRow), findsWidgets);
+      await tester.tap(find.text('alu_inst'));
+      await tester.pumpAndSettle();
+      // A row is one tap target: choosing it closes the picker.
+      expect(find.byType(CruxTextField), findsNothing);
     });
 
     testWidgets('search with no matches shows the no-results placeholder', (

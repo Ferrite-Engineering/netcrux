@@ -456,11 +456,9 @@ class _YosysCustomPathTileState extends ConsumerState<_YosysCustomPathTile> {
         children: <Widget>[
           CruxFormRow(
             label: l10n.settingsYosysCustomPathLabel,
-            child: TextField(
+            child: CruxTextField(
               controller: _controller,
-              decoration: InputDecoration(
-                hintText: l10n.settingsYosysCustomPathHint,
-              ),
+              placeholder: l10n.settingsYosysCustomPathHint,
               onChanged: (value) {
                 unawaited(
                   ref

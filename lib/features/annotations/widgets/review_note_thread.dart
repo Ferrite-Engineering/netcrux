@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -107,25 +108,27 @@ class _ReviewNoteThreadState extends ConsumerState<ReviewNoteThread> {
             spacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              TextButton.icon(
+              CruxButton(
                 key: ValueKey<String>('reviewThreadToggle-${note.id}'),
+                variant: CruxButtonVariant.tertiary,
+                dense: true,
                 onPressed: () => setState(() => _open = !_open),
-                icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
-                label: Text(l10n.annotationThreadReplies(note.replies.length)),
+                icon: _open ? Icons.expand_less : Icons.expand_more,
+                label: l10n.annotationThreadReplies(note.replies.length),
               ),
               if (!widget.readOnly)
-                TextButton(
+                CruxButton(
                   key: ValueKey<String>('reviewThreadResolve-${note.id}'),
+                  variant: CruxButtonVariant.tertiary,
+                  dense: true,
                   onPressed: () => setReviewNoteResolved(
                     _tab,
                     note.id,
                     resolved: !note.threadResolved,
                   ),
-                  child: Text(
-                    note.threadResolved
-                        ? l10n.annotationThreadReopen
-                        : l10n.annotationThreadResolve,
-                  ),
+                  label: note.threadResolved
+                      ? l10n.annotationThreadReopen
+                      : l10n.annotationThreadResolve,
                 ),
             ],
           ),
@@ -135,25 +138,23 @@ class _ReviewNoteThreadState extends ConsumerState<ReviewNoteThread> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: TextField(
+                    child: CruxTextField(
                       key: ValueKey<String>(
                         'reviewThreadReplyField-${note.id}',
                       ),
                       controller: _reply,
                       focusNode: _replyFocus,
-                      decoration: InputDecoration(
-                        hintText: l10n.annotationThreadReplyHint,
-                        isDense: true,
-                      ),
+                      placeholder: l10n.annotationThreadReplyHint,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _submit(),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  TextButton(
+                  CruxButton(
                     key: ValueKey<String>('reviewThreadReplyButton-${note.id}'),
+                    variant: CruxButtonVariant.tertiary,
                     onPressed: _submit,
-                    child: Text(l10n.annotationThreadReplyButton),
+                    label: l10n.annotationThreadReplyButton,
                   ),
                 ],
               ),

@@ -147,9 +147,10 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
                 ),
               ],
             ),
-            TextButton(
+            CruxButton(
+              variant: CruxButtonVariant.tertiary,
               onPressed: controller.exit,
-              child: Text(l10n.actionExitConeView),
+              label: l10n.actionExitConeView,
             ),
           ],
         ),

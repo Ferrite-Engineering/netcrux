@@ -4,6 +4,7 @@
 // LOCALE_SWEEP_EXEMPT: a scale regression test; it asserts how long the list
 // takes to move, and the English text only because the generated messages
 // are English.
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_yosys/crux_yosys.dart';
@@ -178,7 +179,7 @@ void main() {
           );
       await tester.pump();
       final heights = <double>{
-        for (final tile in find.byType(ListTile).evaluate())
+        for (final tile in find.byType(CruxListRow).evaluate())
           tester.getSize(find.byWidget(tile.widget)).height,
       };
       expect(heights, <double>{TabDiagnosticsDrawer.kDiagnosticRowExtent});

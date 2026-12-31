@@ -617,9 +617,9 @@ class _SchematicLayoutLoadingState
               ),
             ],
             const SizedBox(height: 8),
-            TextButton(
+            CruxButton(
               onPressed: service.cancelInFlightLayout,
-              child: Text(l10n.commonCancel),
+              label: l10n.commonCancel,
             ),
           ],
         ),
@@ -682,9 +682,9 @@ class _SchematicLayoutStoppedState
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
-          FilledButton.tonal(
+          CruxButton(
             onPressed: () => ref.invalidate(currentLaidOutGraphProvider),
-            child: Text(l10n.schematicLayoutRetry),
+            label: l10n.schematicLayoutRetry,
           ),
         ],
       ),

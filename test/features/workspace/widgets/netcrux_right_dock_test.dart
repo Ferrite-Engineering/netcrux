@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -329,8 +330,8 @@ void main() {
       container.read(rightDockTabProvider.notifier).reveal(kRightDockTabXTrace);
       await tester.pumpAndSettle();
 
-      final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.clear),
+      final button = tester.widget<CruxIconButton>(
+        find.widgetWithIcon(CruxIconButton, Icons.clear),
       );
       expect(button.onPressed, isNull);
     });

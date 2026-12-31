@@ -191,10 +191,11 @@ class _SchematicErrorViewState extends State<SchematicErrorView> {
               ),
               if (widget._offersBlackBoxes) ...[
                 const SizedBox(height: 16),
-                FilledButton(
+                CruxButton(
                   key: const ValueKey<String>('showMissingModulesAsBlackBoxes'),
+                  variant: CruxButtonVariant.primary,
                   onPressed: onShowMissingModulesAsBlackBoxes,
-                  child: Text(l10n.elaborationErrorShowBlackBoxes),
+                  label: l10n.elaborationErrorShowBlackBoxes,
                 ),
               ],
               if (detail != null && detail.isNotEmpty) ...[

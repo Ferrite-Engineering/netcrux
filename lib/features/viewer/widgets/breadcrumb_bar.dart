@@ -1,6 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -10,7 +12,7 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 
 /// Path bar shown above the schematic canvas — e.g. `top.cpu.alu`.
 ///
-/// Each segment is a clickable `TextButton` that jumps the viewer to
+/// Each segment is a clickable `CruxButton` that jumps the viewer to
 /// that scope. The first segment (the top module) is always present;
 /// subsequent segments are appended as the user pushes into child
 /// instances. Renders nothing when no design is loaded.
@@ -112,25 +114,38 @@ class _BreadcrumbSegment extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.labelMedium?.copyWith(
-      color: isCurrent
-          ? theme.colorScheme.primary
-          : theme.colorScheme.onSurfaceVariant,
-      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
-    );
-    final button = TextButton(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: isCurrent
-          ? null
-          : () => ref
-                .read(hierarchyTreeProvider.notifier)
-                .selectByPath(targetPath),
-      child: Text(label, style: style),
-    );
+    final Widget button;
+    if (isCurrent) {
+      // The current scope is a disabled button that still reads as the
+      // current place: the primary colour at full strength, not the 38 %
+      // a disabled CruxButton label takes.
+      button = Semantics(
+        container: true,
+        button: true,
+        enabled: false,
+        label: label,
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    } else {
+      button = CruxButton(
+        variant: CruxButtonVariant.tertiary,
+        dense: true,
+        minWidth: 0,
+        onPressed: () =>
+            ref.read(hierarchyTreeProvider.notifier).selectByPath(targetPath),
+        label: label,
+      );
+    }
     final tip = tooltip;
     if (tip == null) return button;
     return Tooltip(message: tip, child: button);

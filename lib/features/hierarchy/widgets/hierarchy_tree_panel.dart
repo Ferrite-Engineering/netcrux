@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -133,26 +134,22 @@ class _HierarchyFilterField extends ConsumerWidget {
       // Hide Panel button and every tree row are read as its children.
       child: Semantics(
         container: true,
-        child: TextField(
+        child: CruxTextField(
           controller: controller,
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: const Icon(Icons.filter_alt_outlined, size: 18),
-            hintText: l10n.hierarchyFilterHint,
-            border: const OutlineInputBorder(),
-            suffixIcon: controller.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: l10n.hierarchyClearFilterTooltip,
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: () {
-                      controller.clear();
-                      ref
-                          .read(hierarchyTreeProvider.notifier)
-                          .setFilterText('');
-                    },
-                  ),
-          ),
+          leading: const Icon(Icons.filter_alt_outlined, size: 16),
+          placeholder: l10n.hierarchyFilterHint,
+          trailing: controller.text.isEmpty
+              ? null
+              : CruxIconButton(
+                  tooltip: l10n.hierarchyClearFilterTooltip,
+                  icon: const Icon(Icons.close),
+                  iconSize: 16,
+                  size: 24,
+                  onPressed: () {
+                    controller.clear();
+                    ref.read(hierarchyTreeProvider.notifier).setFilterText('');
+                  },
+                ),
           onChanged: (value) =>
               ref.read(hierarchyTreeProvider.notifier).setFilterText(value),
         ),

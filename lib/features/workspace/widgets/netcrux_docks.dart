@@ -170,20 +170,15 @@ class NetcruxBottomDock extends ConsumerWidget {
           // old title row (whose only other content duplicated this tab's
           // label) is gone.
           actions: [
-            IconButton(
-              icon: const Icon(Icons.copy, size: kCruxDockIconSize),
+            CruxIconButton(
+              icon: const Icon(Icons.copy),
+              iconSize: kCruxDockIconSize,
               tooltip: l10n.elaborationDiagnosticsCopyReport,
               onPressed: hasDiagnostics
                   ? () => unawaited(
                       TabDiagnosticsDrawer.copyReportToClipboard(context, ref),
                     )
                   : null,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(
-                width: 28,
-                height: 28,
-              ),
             ),
           ],
           builder: (_) => const TabDiagnosticsDrawer(),
@@ -280,8 +275,9 @@ List<CruxDockEntry> _movableEntries(
         label: l10n.xTracePanelTitle,
         movable: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.clear, size: kCruxDockIconSize),
+          CruxIconButton(
+            icon: const Icon(Icons.clear),
+            iconSize: kCruxDockIconSize,
             tooltip: l10n.xTracePanelClearButton,
             // Routes through the shared controller, not an inline clear, so
             // this button and `NetcruxAction.clearXTrace` are one code path —
@@ -292,9 +288,6 @@ List<CruxDockEntry> _movableEntries(
                 : () => XTraceController.fromContainer(
                     ProviderScope.containerOf(context, listen: false),
                   ).clear(),
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
           ),
         ],
         builder: (_) => const XTraceResultPanel(),

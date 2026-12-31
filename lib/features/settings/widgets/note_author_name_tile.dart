@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxTextField;
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,7 +46,7 @@ class _NoteAuthorNameTileState extends ConsumerState<NoteAuthorNameTile> {
       child: CruxFormRow(
         label: l10n.settingsNoteAuthorNameLabel,
         help: l10n.settingsNoteAuthorNameHelp,
-        child: TextField(
+        child: CruxTextField(
           key: NoteAuthorNameTile.fieldKey,
           controller: _controller,
           onChanged: (value) {

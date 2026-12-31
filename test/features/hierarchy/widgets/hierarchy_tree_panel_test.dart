@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ import 'package:netcrux/features/viewer/providers/reveal_request_notifier.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/streaming_yosys_json_reader.dart';
+import '../../../helpers/crux_finders.dart';
 
 NetlistModel _model() {
   Cell cell(String name, String type) => Cell(
@@ -228,6 +230,33 @@ void main() {
       await tester.enterText(find.byType(TextField), 'alu');
       await tester.pumpAndSettle();
       expect(container.read(hierarchyTreeProvider).filterText, 'alu');
+    });
+
+    testWidgets('the filter is an owned field and its clear button empties '
+        'it and the state', (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.read(hierarchyTreeProvider.notifier).setModel(_model());
+      await tester.pumpWidget(
+        _wrap(child: const HierarchyTreePanel(), container: container),
+      );
+      await tester.pumpAndSettle();
+      final l10n = L10N.of(tester.element(find.byType(HierarchyTreePanel)));
+      expect(find.byType(CruxTextField), findsOneWidget);
+      // Nothing to clear yet.
+      expect(cruxIconButton(l10n.hierarchyClearFilterTooltip), findsNothing);
+
+      await tester.enterText(find.byType(CruxTextField), 'alu');
+      await tester.pumpAndSettle();
+      final clear = cruxIconButton(l10n.hierarchyClearFilterTooltip);
+      expect(clear, findsOneWidget);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(container.read(hierarchyTreeProvider).filterText, isEmpty);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
     });
 
     testWidgets('surfaces elaboration error when loadedNetlistProvider has '

@@ -99,18 +99,14 @@ class _AnnotationsPanelState extends ConsumerState<AnnotationsPanel> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Tooltip(
-                message: l10n.annotationsPanelHideResolved,
-                child: IconButton(
-                  key: AnnotationsPanel.hideResolvedKey,
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  isSelected: _hideResolved,
-                  icon: const Icon(Icons.task_alt_outlined),
-                  selectedIcon: const Icon(Icons.task_alt),
-                  onPressed: () =>
-                      setState(() => _hideResolved = !_hideResolved),
+              CruxIconButton(
+                key: AnnotationsPanel.hideResolvedKey,
+                tooltip: l10n.annotationsPanelHideResolved,
+                toggled: _hideResolved,
+                icon: Icon(
+                  _hideResolved ? Icons.task_alt : Icons.task_alt_outlined,
                 ),
+                onPressed: () => setState(() => _hideResolved = !_hideResolved),
               ),
               if (sync.folder != null)
                 CruxOverflowMenu(
@@ -395,9 +391,9 @@ class _LayerHeader extends ConsumerWidget {
               style: theme.textTheme.labelMedium,
             ),
           ),
-          IconButton(
+          CruxIconButton(
             iconSize: 16,
-            visualDensity: VisualDensity.compact,
+            size: 24,
             tooltip: hidden
                 ? l10n.annotationLayerShow
                 : l10n.annotationLayerHide,
@@ -413,9 +409,9 @@ class _LayerHeader extends ConsumerWidget {
               }
             },
           ),
-          IconButton(
+          CruxIconButton(
             iconSize: 16,
-            visualDensity: VisualDensity.compact,
+            size: 24,
             tooltip: l10n.annotationLayerDelete,
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {

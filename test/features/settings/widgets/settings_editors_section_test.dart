@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,8 @@ void main() {
       ),
     );
     await tester.pump();
+    // The command field is the owned one, around the framework's editor.
+    expect(find.byType(CruxTextField), findsOneWidget);
     final field = tester.widget<TextField>(find.byType(TextField));
     return field.decoration!.hintText!;
   }

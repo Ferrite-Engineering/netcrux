@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
 import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -259,20 +261,13 @@ Widget _goToSourceButton(L10N l10n, {required VoidCallback onPressed}) =>
       child: Tooltip(
         message: l10n.inspectorGoToSource,
         excludeFromSemantics: true,
-        child: TextButton.icon(
+        child: CruxButton(
           onPressed: onPressed,
-          icon: const Icon(Icons.code, size: 14),
-          label: Text(
-            l10n.inspectorGoToSource,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
-          style: TextButton.styleFrom(
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          ),
+          variant: CruxButtonVariant.tertiary,
+          dense: true,
+          minWidth: 0,
+          icon: Icons.code,
+          label: l10n.inspectorGoToSource,
         ),
       ),
     );
@@ -334,8 +329,12 @@ Widget? _cellSection(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Flexible(
-                child: TextButton(
+                child: CruxButton(
                   key: const ValueKey<String>('inspectorEditSymbol'),
+                  variant: CruxButtonVariant.tertiary,
+                  dense: true,
+                  minWidth: 0,
+                  label: NetcruxAction.editSymbolForCurrentInstance.label(l10n),
                   onPressed: () {
                     if (!allowProAction(
                       context,
@@ -350,9 +349,6 @@ Widget? _cellSection(
                       moduleType: cell.type,
                     );
                   },
-                  child: Text(
-                    NetcruxAction.editSymbolForCurrentInstance.label(l10n),
-                  ),
                 ),
               ),
               const SizedBox(width: 4),

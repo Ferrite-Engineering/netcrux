@@ -1,6 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_stats_strip/crux_stats_strip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,14 +100,15 @@ class SchematicLayoutDeferredView extends ConsumerWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 8),
-                FilledButton(
+                CruxButton(
                   key: showConeKey,
+                  variant: CruxButtonVariant.primary,
                   onPressed: () => ConeViewController(ref.read).enter(),
-                  child: Text(l10n.schematicLayoutDeferredShowCone),
+                  label: l10n.schematicLayoutDeferredShowCone,
                 ),
               ],
               const SizedBox(height: 16),
-              FilledButton.tonal(
+              CruxButton(
                 key: layOutAnywayKey,
                 onPressed: scope == null
                     ? null
@@ -114,7 +117,7 @@ class SchematicLayoutDeferredView extends ConsumerWidget {
                           .approve(
                             scope,
                           ),
-                child: Text(l10n.schematicLayoutDeferredAction),
+                label: l10n.schematicLayoutDeferredAction,
               ),
               const SizedBox(height: 8),
               Text(

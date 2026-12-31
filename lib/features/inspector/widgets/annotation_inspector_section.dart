@@ -4,7 +4,8 @@
 import 'package:crux_annotations/crux_annotations_core.dart'
     show CruxCalloutPlacement;
 import 'package:crux_dock/crux_dock.dart';
-import 'package:crux_ide_layout/crux_ide_layout.dart' show announceCrux;
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant, CruxTextField, announceCrux;
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart' show CruxFormRow;
 import 'package:crux_telemetry/crux_telemetry.dart';
@@ -104,10 +105,11 @@ class _AnnotationInspectorSectionState
         children: <Widget>[
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
+            child: CruxButton(
               key: const ValueKey<String>('inspectorAddAnnotation'),
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(l10n.annotationDialogTitle),
+              variant: CruxButtonVariant.tertiary,
+              icon: Icons.add,
+              label: l10n.annotationDialogTitle,
               onPressed: newDraft != null
                   ? null
                   : () {
@@ -420,25 +422,20 @@ class _AnnotationEditorState extends ConsumerState<_AnnotationEditor> {
       children: <Widget>[
         CruxFormRow(
           label: l10n.annotationDialogTitleLabel,
-          child: TextField(
+          child: CruxTextField(
             key: ValueKey<String>('annotationTitleField-${widget.draftKey}'),
             controller: _title,
             focusNode: _titleFocus,
-            decoration: InputDecoration(
-              hintText: l10n.annotationDialogTitleHint,
-            ),
+            placeholder: l10n.annotationDialogTitleHint,
             onChanged: (_) => _edited(),
           ),
         ),
         CruxFormRow(
           label: l10n.annotationDialogBodyLabel,
-          child: TextField(
+          child: CruxTextField(
             key: ValueKey<String>('annotationBodyField-${widget.draftKey}'),
             controller: _body,
-            decoration: InputDecoration(
-              errorText: showError ? l10n.annotationDialogEmptyError : null,
-              errorMaxLines: 2,
-            ),
+            errorText: showError ? l10n.annotationDialogEmptyError : null,
             minLines: 3,
             maxLines: 8,
             onChanged: (_) => _edited(),
@@ -446,7 +443,7 @@ class _AnnotationEditorState extends ConsumerState<_AnnotationEditor> {
         ),
         CruxFormRow(
           label: l10n.annotationDialogAuthorLabel,
-          child: TextField(
+          child: CruxTextField(
             key: ValueKey<String>('annotationAuthorField-${widget.draftKey}'),
             controller: _author,
             onChanged: (_) => _edited(),

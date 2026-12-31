@@ -27,6 +27,7 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/notes/review_notes_folder.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
 import 'package:netcrux/services/session/annotation_state.dart';
+import '../../../helpers/crux_finders.dart';
 
 String _name = '';
 
@@ -157,7 +158,7 @@ void main() {
     final reply = notes().single.replies.single;
     expect(reply.text, 'Checked the reset.');
     expect(reply.author, 'Ada');
-    expect(find.text('1 reply'), findsOneWidget);
+    expect(cruxButton('1 reply'), findsOneWidget);
     expect(find.textContaining('Ada · '), findsOneWidget);
   });
 
@@ -270,7 +271,12 @@ void main() {
     final field = find.byKey(const ValueKey('reviewThreadReplyField-an-1-0'));
     expect(field, findsOneWidget);
     expect(
-      tester.widget<TextField>(field).focusNode!.hasFocus,
+      tester
+          .widget<TextField>(
+            find.descendant(of: field, matching: find.byType(TextField)),
+          )
+          .focusNode!
+          .hasFocus,
       isTrue,
     );
     expect(container.read(reviewReplyFocusRequestProvider), isNull);

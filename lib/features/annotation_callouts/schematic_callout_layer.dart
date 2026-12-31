@@ -3,6 +3,7 @@
 
 import 'package:crux_a11y/crux_a11y.dart' show CruxFocusRing;
 import 'package:crux_annotations/crux_annotations.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxIconButton;
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -352,10 +353,10 @@ class _CalloutThreadActions extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          IconButton(
+          CruxIconButton(
             key: ValueKey<String>('calloutResolve-${note.id}'),
             iconSize: 16,
-            visualDensity: VisualDensity.compact,
+            size: 24,
             tooltip: note.threadResolved
                 ? l10n.annotationThreadReopen
                 : l10n.annotationThreadResolve,
@@ -372,10 +373,10 @@ class _CalloutThreadActions extends ConsumerWidget {
                     resolved: !note.threadResolved,
                   ),
           ),
-          IconButton(
+          CruxIconButton(
             key: ValueKey<String>('calloutReply-${note.id}'),
             iconSize: 16,
-            visualDensity: VisualDensity.compact,
+            size: 24,
             tooltip: l10n.annotationCalloutReplyTooltip,
             icon: const Icon(Icons.reply_outlined),
             onPressed: readOnly ? null : onReply,

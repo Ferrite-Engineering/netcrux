@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart';
@@ -611,7 +612,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         // The three mode chips + the query field render in every locale.
-        expect(find.byType(ChoiceChip), findsNWidgets(3));
+        expect(find.byType(CruxChip), findsNWidgets(3));
         expect(find.byType(TextField), findsOneWidget);
       });
 

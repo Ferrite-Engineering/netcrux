@@ -11,6 +11,7 @@ import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/features/workspace/providers/recent_lists.dart';
 import 'package:netcrux/features/workspace/widgets/empty_canvas_content.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+import '../../../helpers/crux_finders.dart';
 
 /// A Recent list's store, held in memory.
 class _MemoryStore implements CruxRecentStore {
@@ -118,9 +119,9 @@ void main() {
         locale: const Locale('en'),
         child: _newContent(),
       );
-      expect(find.text('Open Project…'), findsOneWidget);
-      expect(find.text('Open Source Files…'), findsOneWidget);
-      expect(find.text('Open Workspace…'), findsOneWidget);
+      expect(cruxButton('Open Project…'), findsOneWidget);
+      expect(cruxButton('Open Source Files…'), findsOneWidget);
+      expect(cruxButton('Open Workspace…'), findsOneWidget);
       // Canonical (WaveCrux) welcome screen: Open actions + recents only,
       // no "New Tab" affordance.
       expect(find.text('New Tab'), findsNothing);

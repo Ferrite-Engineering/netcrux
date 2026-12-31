@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxIconButton;
 import 'package:crux_keybindings/crux_keybindings.dart'
     show formatShortcutLabel;
 import 'package:crux_material/crux_material.dart';
@@ -48,11 +49,11 @@ class PaneTrailingActions extends ConsumerWidget {
       children: <Widget>[
         const PaneRenderStatsButton(),
         if (canSplit ?? false)
-          IconButton(
+          CruxIconButton(
             key: kTabBarSplitPaneRightButtonKey,
-            icon: const Icon(Icons.vertical_split, size: 16),
+            icon: const Icon(Icons.vertical_split),
             iconSize: 16,
-            visualDensity: VisualDensity.compact,
+            size: 24,
             tooltip: shortcut.isEmpty ? label : '$label  ($shortcut)',
             onPressed: () => unawaited(
               ref.read(netcruxWorkspaceProvider.notifier).splitPaneRight(),

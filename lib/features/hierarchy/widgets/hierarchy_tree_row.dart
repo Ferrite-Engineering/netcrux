@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxIconButton;
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -328,13 +329,9 @@ class _HierarchyTreeRowState extends State<HierarchyTreeRow>
       height: _chevronSize,
       // Pointer only: Right / Left on the focused row expand and collapse.
       child: ExcludeFocus(
-        child: IconButton(
-          padding: EdgeInsets.zero,
+        child: CruxIconButton(
           iconSize: _chevronSize,
-          constraints: const BoxConstraints(
-            minWidth: _chevronSize,
-            minHeight: _chevronSize,
-          ),
+          size: _chevronSize,
           tooltip: tooltip,
           icon: Icon(
             widget.isExpanded ? Icons.expand_more : Icons.chevron_right,

@@ -57,6 +57,28 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets('draws owned controls: rows, remove buttons and the Add button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(
+      tester,
+      initial: const <String>['/pdk/a.lib', '/pdk/old.lib'],
+      picker: _FakePicker(const <String>[]),
+      onClosed: (_) {},
+    );
+    // One two-line row per library, each with its own named remove button.
+    expect(find.byType(CruxListRow), findsNWidgets(2));
+    expect(find.byType(CruxIconButton), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Remove old.lib'), findsOneWidget);
+    final add = tester.widget<CruxButton>(
+      find.byKey(const ValueKey<String>('cellLibrariesAdd')),
+    );
+    expect(add.variant, CruxButtonVariant.normal);
+    expect(add.onPressed, isNotNull);
+    semantics.dispose();
+  });
+
   testWidgets('lists, removes, adds and applies', (tester) async {
     final picker = _FakePicker(<String>['/pdk/b.lib', '/pdk/a.lib']);
     CellLibrariesEdit? result;

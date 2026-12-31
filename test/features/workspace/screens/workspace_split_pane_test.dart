@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_workspace/crux_workspace.dart';
@@ -75,7 +76,7 @@ void main() {
     final button = find.byKey(kTabBarSplitPaneRightButtonKey);
     expect(button, findsOneWidget);
     final label = L10N.of(tester.element(find.byType(Scaffold).first));
-    final tooltip = tester.widget<IconButton>(button).tooltip!;
+    final tooltip = tester.widget<CruxIconButton>(button).tooltip;
     expect(tooltip, startsWith(label.actionSplitPaneRight));
     expect(tooltip, contains('('));
     await WorkspaceAppHarness.unmount(tester);

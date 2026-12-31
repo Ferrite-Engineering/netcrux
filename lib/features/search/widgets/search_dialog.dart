@@ -147,20 +147,20 @@ class _SearchDialogState extends ConsumerState<SearchDialog> {
 
     return Row(
       children: <Widget>[
-        ChoiceChip(
-          label: Text(l10n.searchModeSubstring),
+        CruxChip.selectable(
+          label: l10n.searchModeSubstring,
           selected: _mode == SearchMode.substring,
           onSelected: (_) => select(SearchMode.substring),
         ),
         const SizedBox(width: 8),
-        ChoiceChip(
-          label: Text(l10n.searchModeGlob),
+        CruxChip.selectable(
+          label: l10n.searchModeGlob,
           selected: _mode == SearchMode.glob,
           onSelected: (_) => select(SearchMode.glob),
         ),
         const SizedBox(width: 8),
-        ChoiceChip(
-          label: Text(l10n.searchModeRegex),
+        CruxChip.selectable(
+          label: l10n.searchModeRegex,
           selected: _mode == SearchMode.regex,
           onSelected: (_) => select(SearchMode.regex),
         ),

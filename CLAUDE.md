@@ -108,6 +108,7 @@ Every new or modified Dart file in `lib/` MUST have a corresponding test file in
 ### IMPORTANT: Widget Architecture
 
 - **One widget per file.** Each public widget class lives in its own `.dart` file in `snake_case`.
+- **Owned controls only.** Buttons, text fields, checkboxes, radio buttons, chips and list rows are `CruxButton`, `CruxIconButton`, `CruxTextField` / `CruxTextFormField`, `CruxCheckbox` / `CruxRadio`, `CruxChip` and `CruxListRow` from `crux_ide_layout`, not Material's `TextButton`, `IconButton`, `TextField`, `FilterChip`, `ListTile` and the rest. A button with an icon draws its label in a `Text.rich`, so a test finds it by label with `cruxButton` / `cruxText` (`test/helpers/crux_finders.dart`), not `find.text`.
 - **Keep widgets small.** If `build()` exceeds ~50 lines or has 3+ nesting levels, extract child sections into their own files.
 - **Build for reuse.** Leaf widgets accept data and callbacks via constructor.
 - **Stateless over stateful.** Prefer `ConsumerWidget` with Riverpod. Only use `StatefulWidget` for local mutable state (animations, focus, gesture handlers).

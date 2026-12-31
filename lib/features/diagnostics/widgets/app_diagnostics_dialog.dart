@@ -135,7 +135,7 @@ class _AppDiagnosticsDialogState extends ConsumerState<AppDiagnosticsDialog> {
       titleTrailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          OutlinedButton.icon(
+          CruxButton(
             key: const Key('appDiagnosticsCopyReportButton'),
             onPressed: () => _copyReport(
               context,
@@ -145,11 +145,11 @@ class _AppDiagnosticsDialogState extends ConsumerState<AppDiagnosticsDialog> {
               session: session,
               tabs: tabs,
             ),
-            icon: const Icon(Icons.copy, size: 16),
-            label: Text(l10n.diagnosticsCopyFullReport),
+            icon: Icons.copy,
+            label: l10n.diagnosticsCopyFullReport,
           ),
           const SizedBox(width: 4),
-          IconButton(
+          CruxIconButton(
             key: const Key('appDiagnosticsCloseButton'),
             icon: const Icon(Icons.close),
             tooltip: l10n.diagnosticsCloseTooltip,
