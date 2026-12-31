@@ -1706,7 +1706,7 @@ class NetcruxCxpRequestHandler extends CruxCxpRequestHandler {
     // that keeps an editor to the directories the user has opened.
     final refusal = _containment.refuse(filePath);
     if (refusal != null) {
-      return Future<EditorOpenResult>.value(
+      return Future<EditorOpenResult>.syncValue(
         EditorOpenResult(honored: false, reason: refusal),
       );
     }

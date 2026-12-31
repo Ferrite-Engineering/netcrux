@@ -109,7 +109,7 @@ class WaveformValuesNotifier extends Notifier<WaveformValuesState> {
   ) {
     final sender = ref.read(waveformValuesSenderProvider);
     if (sender == null) {
-      return Future<CruxCxpSignalValuesDelivery>.value((
+      return Future<CruxCxpSignalValuesDelivery>.syncValue((
         delivered: false,
         ack: null,
         error: null,

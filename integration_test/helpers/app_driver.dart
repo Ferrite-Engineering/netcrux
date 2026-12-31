@@ -495,7 +495,7 @@ List<Override> netlistDocumentSeedBootOverrides(String netlistJson) =>
       prebuiltNetlistLoaderProvider.overrideWithValue(
         PrebuiltNetlistLoader(
           read: (location) => location == kSeededNetlistDocumentPath
-              ? Future<String>.value(netlistJson)
+              ? Future<String>.syncValue(netlistJson)
               : fetchWebJson(location),
         ),
       ),

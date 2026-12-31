@@ -45,14 +45,14 @@ class _FakePeer {
     asked.add(request);
     if (supersede > 0) {
       supersede--;
-      return Future.value((
+      return Future.syncValue((
         delivered: false,
         ack: null,
         error: null,
         superseded: true,
       ));
     }
-    if (!hold) return Future.value(delivered(answer(request)));
+    if (!hold) return Future.syncValue(delivered(answer(request)));
     final c = Completer<CruxCxpSignalValuesDelivery>();
     _pending.add(c);
     return c.future;

@@ -101,7 +101,7 @@ void main() {
     if (fontPath != null && File(fontPath).existsSync()) {
       final bytes = File(fontPath).readAsBytesSync();
       final loader = FontLoader('RenderLabel')
-        ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+        ..addFont(Future<ByteData>.syncValue(ByteData.sublistView(bytes)));
       await tester.runAsync(loader.load);
       labelFamily = 'RenderLabel';
     }

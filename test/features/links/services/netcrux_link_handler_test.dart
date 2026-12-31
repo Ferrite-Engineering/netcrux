@@ -649,7 +649,8 @@ void main() {
         (raw) => openNetCruxLink(
           h.root,
           raw,
-          confirm: (_) => first.isCompleted ? Future.value(true) : first.future,
+          confirm: (_) =>
+              first.isCompleted ? Future.syncValue(true) : first.future,
           frame: h.framed.add,
           tabs: h.tabs,
         ),

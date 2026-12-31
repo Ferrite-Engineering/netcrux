@@ -360,7 +360,7 @@ void main() {
       if (!file.existsSync()) continue;
       final loader = FontLoader('SchematicLabel')
         ..addFont(
-          Future<ByteData>.value(
+          Future<ByteData>.syncValue(
             ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer),
           ),
         );
