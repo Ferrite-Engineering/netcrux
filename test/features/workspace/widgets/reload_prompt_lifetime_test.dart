@@ -169,6 +169,39 @@ void main() {
     await WorkspaceAppHarness.unmount(tester);
   }, variant: macOS);
 
+  testWidgets('a change in a background tab waits for that tab to come '
+      'forward', (tester) async {
+    final (h, alpha, beta) = await bootTwoTabs(tester);
+    await change(tester, h, alpha);
+    expect(banner, findsNothing);
+
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(alpha);
+    await frames(tester);
+    expect(banner, findsOneWidget);
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(beta);
+    await frames(tester);
+    expect(banner, findsNothing);
+    await WorkspaceAppHarness.unmount(tester);
+  }, variant: macOS);
+
+  testWidgets('a change made while another tab holds the banner is asked '
+      'about when its tab comes forward', (tester) async {
+    final (h, alpha, beta) = await bootTwoTabs(tester);
+    await change(tester, h, beta);
+    expect(banner, findsOneWidget);
+    await change(tester, h, alpha);
+    expect(banner, findsOneWidget);
+
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(alpha);
+    await frames(tester);
+    expect(banner, findsOneWidget);
+    // It is alpha's now: closing alpha takes it down.
+    await h.root.read(netcruxWorkspaceProvider.notifier).closeTab(alpha);
+    await frames(tester);
+    expect(banner, findsNothing);
+    await WorkspaceAppHarness.unmount(tester);
+  }, variant: macOS);
+
   testWidgets('Ignore closes it and the next change raises it again', (
     tester,
   ) async {

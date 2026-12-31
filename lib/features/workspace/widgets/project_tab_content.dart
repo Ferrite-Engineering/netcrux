@@ -108,18 +108,55 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
   /// has none up.
   ScaffoldMessengerState? _promptMessenger;
 
+  /// How many source files changed while this tab had no banner to show it in
+  /// (it was in the background, or another tab's banner was up); `null` when
+  /// nothing is waiting. Asked about once the tab can ask.
+  int? _pendingChanged;
+
+  /// Whether the netlist began loading after the last source change was
+  /// noted. A load already running when the change came read the sources
+  /// before it, so its result does not answer the banner.
+  bool _loadedSinceChange = false;
+
+  /// Whether this tab is the one in front. A tab with no workspace around it
+  /// (a bare scope) counts as in front.
+  bool _isActiveTab() {
+    final workspace = ref.read(netcruxWorkspaceProvider).value;
+    if (workspace == null) return true;
+    try {
+      return workspace.activeTabId == ref.read(tabIdProvider);
+    } on Object {
+      return true;
+    }
+  }
+
+  /// Notes a source change and asks about it now when this tab is in front
+  /// and the banner is free; otherwise the change waits in [_pendingChanged].
+  void _noteSourceChange(int changed) {
+    _loadedSinceChange = false;
+    _pendingChanged = changed;
+    _askPending();
+  }
+
+  /// Raises the banner for the waiting change when this tab may.
+  void _askPending() {
+    final changed = _pendingChanged;
+    if (changed == null || !mounted || !_isActiveTab()) return;
+    if (_showReloadPrompt(changed)) _pendingChanged = null;
+  }
+
   /// Raises the Reload banner for this tab, unless one is up already (the
-  /// shared banner shows once, and it stays whoever's it is).
-  void _showReloadPrompt(int changed) {
+  /// shared banner shows once, and it stays whoever's it is). Says whether
+  /// this tab now holds it.
+  bool _showReloadPrompt(int changed) {
     final l10n = L10N.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
+    if (messenger == null) return false;
     final holder = _reloadPromptOwner[messenger];
     final taken = holder != null && holder.mounted;
-    if (!taken) {
-      _reloadPromptOwner[messenger] = this;
-      _promptMessenger = messenger;
-    }
+    if (taken) return false;
+    _reloadPromptOwner[messenger] = this;
+    _promptMessenger = messenger;
     showCruxReloadPrompt(
       context,
       message: l10n.fileChangedSnackbar(changed),
@@ -131,6 +168,7 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
       },
       onIgnore: _forgetReloadPrompt,
     );
+    return true;
   }
 
   /// This tab no longer has a banner up (it was answered or closed).
@@ -166,7 +204,16 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
       ) {
         // The netlist was loaded again by some other route (a project reload,
         // a menu Reload, an open): the banner's question has been answered.
-        if (!next.isLoading) _hideReloadPrompt();
+        // Only a load that began after the change counts: one already
+        // running read the sources before it, and its result leaves the
+        // change unanswered.
+        if (next.isLoading) {
+          if (!(previous?.isLoading ?? false)) _loadedSinceChange = true;
+        } else if (_loadedSinceChange) {
+          _loadedSinceChange = false;
+          _pendingChanged = null;
+          _hideReloadPrompt();
+        }
         final model = next.value;
         if (model == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -246,7 +293,7 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
         // The suite's source-changed prompt, the same banner in every
         // product. The event is consumed here, so Ignore has nothing left to
         // clear; it only closes the banner.
-        _showReloadPrompt(next);
+        _noteSourceChange(next);
         ref.read(sourceReloadEventsProvider.notifier).clear();
       })
       // The banner's Reload runs in the tab that raised it, so it goes when
@@ -254,7 +301,6 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
       ..listen<AsyncValue<Workspace<NetcruxTabPayload>>>(
         netcruxWorkspaceProvider,
         (previous, next) {
-          if (_promptMessenger == null) return;
           final workspace = next.value;
           if (workspace == null) return;
           final TabId mine;
@@ -266,6 +312,13 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
           if (workspace.activeTabId != mine ||
               !workspace.tabs.any((t) => t.id == mine)) {
             _hideReloadPrompt();
+          } else if (_pendingChanged != null) {
+            // In front now with a change waiting. The tab that held the
+            // banner closes it in this same notification, so ask once that
+            // has run.
+            WidgetsBinding.instance
+              ..addPostFrameCallback((_) => _askPending())
+              ..ensureVisualUpdate();
           }
         },
       );
