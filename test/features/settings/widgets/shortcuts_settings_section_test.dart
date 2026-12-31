@@ -15,6 +15,8 @@ import 'package:netcrux/features/settings/widgets/shortcuts_settings_section.dar
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/crux_finders.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -54,9 +56,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(KeyBindingRow), findsWidgets);
-    expect(find.text('Import…'), findsOneWidget);
-    expect(find.text('Export…'), findsOneWidget);
-    expect(find.text('Reset all'), findsOneWidget);
+    expect(cruxButton('Import…'), findsOneWidget);
+    expect(cruxButton('Export…'), findsOneWidget);
+    expect(cruxButton('Reset all'), findsOneWidget);
   });
 
   testWidgets(

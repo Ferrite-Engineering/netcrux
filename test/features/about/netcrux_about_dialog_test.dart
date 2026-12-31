@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_app_info/crux_app_info.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxButton;
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/features/about/netcrux_about_dialog.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+
+import '../../helpers/crux_finders.dart';
 
 // ── Shared stub data ──────────────────────────────────────────────────────────
 
@@ -146,13 +149,8 @@ void main() {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
       final labels = tester
-          .widgetList<Text>(
-            find.descendant(
-              of: find.byType(OutlinedButton),
-              matching: find.byType(Text),
-            ),
-          )
-          .map((t) => t.data)
+          .widgetList<CruxButton>(find.byType(CruxButton))
+          .map((b) => b.label)
           .toList();
       expect(labels, const [
         'Visit Website',
@@ -171,13 +169,13 @@ void main() {
     testWidgets('shows "Visit Website" button', (tester) async {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
-      expect(find.text('Visit Website'), findsOneWidget);
+      expect(cruxButton('Visit Website'), findsOneWidget);
     });
 
     testWidgets('shows "Copy Version Info" button', (tester) async {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
-      expect(find.text('Copy Version Info'), findsOneWidget);
+      expect(cruxButton('Copy Version Info'), findsOneWidget);
     });
 
     testWidgets('"Copy Version Info" is enabled once build info loads', (
@@ -185,12 +183,7 @@ void main() {
     ) async {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
-      final button = tester.widget<OutlinedButton>(
-        find.ancestor(
-          of: find.text('Copy Version Info'),
-          matching: find.byType(OutlinedButton),
-        ),
-      );
+      final button = tester.widget<CruxButton>(cruxButton('Copy Version Info'));
       expect(button.onPressed, isNotNull);
     });
   });

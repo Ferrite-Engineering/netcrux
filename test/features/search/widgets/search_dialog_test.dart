@@ -313,8 +313,11 @@ void main() {
 
       expect(find.text(_l10n(tester).searchNoResults), findsNothing);
       expect(find.text('u_cpu'), findsOneWidget);
-      final row = tester.widget<ListTile>(
-        find.ancestor(of: find.text('u_cpu'), matching: find.byType(ListTile)),
+      final row = tester.widget<CruxListRow>(
+        find.ancestor(
+          of: find.text('u_cpu'),
+          matching: find.byType(CruxListRow),
+        ),
       );
       expect(row.leading, isA<Icon>());
     });
@@ -339,7 +342,7 @@ void main() {
       // `clk`, and `find.text` matches an `EditableText`'s content too.
       expect(
         find.descendant(
-          of: find.byType(ListTile),
+          of: find.byType(CruxListRow),
           matching: find.text('clk'),
         ),
         findsOneWidget,
@@ -400,7 +403,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       final highlighted = tester
-          .widgetList<ListTile>(find.byType(ListTile))
+          .widgetList<CruxListRow>(find.byType(CruxListRow))
           .where((t) => t.selected)
           .toList();
       expect(highlighted, hasLength(1));
@@ -524,7 +527,7 @@ void main() {
 
       await tester.tap(
         find.descendant(
-          of: find.byType(ListTile),
+          of: find.byType(CruxListRow),
           matching: find.text('alu_adder'),
         ),
       );
@@ -553,7 +556,7 @@ void main() {
       expect(find.text(_l10n(tester).searchResultNet), findsWidgets);
       await tester.tap(
         find.descendant(
-          of: find.byType(ListTile),
+          of: find.byType(CruxListRow),
           matching: find.text('sig_net'),
         ),
       );
@@ -585,7 +588,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(ListTile),
+            of: find.byType(CruxListRow),
             matching: find.text('float_net'),
           ),
         );

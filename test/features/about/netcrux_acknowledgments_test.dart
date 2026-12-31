@@ -12,6 +12,8 @@ import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/features/about/netcrux_about_dialog.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 
+import '../../helpers/crux_finders.dart';
+
 const _stubBuildInfo = ApplicationBuildInfo(
   version: '1.2.3',
   buildNumber: '42',
@@ -90,9 +92,9 @@ void main() {
       // The action row scrolls: with eight buttons the last two sit below
       // the fold on the 800x600 test surface, and tapping an off-screen
       // finder silently hits nothing.
-      await tester.ensureVisible(find.text('Acknowledgments'));
+      await tester.ensureVisible(cruxButton('Acknowledgments'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Acknowledgments'));
+      await tester.tap(cruxButton('Acknowledgments'));
       await tester.pumpAndSettle();
 
       expect(
@@ -113,9 +115,9 @@ void main() {
       // The action row scrolls: with eight buttons the last two sit below
       // the fold on the 800x600 test surface, and tapping an off-screen
       // finder silently hits nothing.
-      await tester.ensureVisible(find.text('Acknowledgments'));
+      await tester.ensureVisible(cruxButton('Acknowledgments'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Acknowledgments'));
+      await tester.tap(cruxButton('Acknowledgments'));
       await tester.pumpAndSettle();
 
       expect(find.text('NetCrux'), findsWidgets);

@@ -13,6 +13,8 @@ import 'package:netcrux/features/settings/screens/settings_screen.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/crux_finders.dart';
+
 // ── Harness ──────────────────────────────────────────────────────────────────
 //
 // Settings → Privacy is `crux_telemetry`'s `TelemetrySettingsSection`, and its
@@ -105,7 +107,7 @@ void main() {
       expect(find.text(l10n.settingsTelemetryDescription), findsOneWidget);
       expect(find.text(l10n.settingsTelemetryDocsLabel), findsOneWidget);
       expect(find.text(l10n.settingsTelemetryDocsDescription), findsOneWidget);
-      expect(find.text(l10n.telemetryConsentLearnMore), findsOneWidget);
+      expect(cruxButton(l10n.telemetryConsentLearnMore), findsOneWidget);
     });
 
     testWidgets('an unanswered installation reads as off', (tester) async {
