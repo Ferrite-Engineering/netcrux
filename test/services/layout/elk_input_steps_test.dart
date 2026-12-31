@@ -102,7 +102,7 @@ void main() {
     });
 
     test(
-      'run to the end it leaves the whole build\'s input, byte for byte',
+      "run to the end it leaves the whole build's input, byte for byte",
       () {
         final module = _chain(2600);
         final result = WorkStepResult<ElkLayoutParts>();
@@ -135,7 +135,7 @@ void main() {
     });
   });
 
-  group('the scope\'s net-edge enumeration', () {
+  group("the scope's net-edge enumeration", () {
     test('is made once however many cone inputs the scope builds', () {
       final module = _chain(2600);
       for (var cone = 0; cone < 5; cone++) {
