@@ -95,44 +95,97 @@ void main() {
     expect(await peek(), bounds);
   });
 
-  test(
-    'a launch that did not restore keeps the last session on disk through '
-    'a resize, and records the geometry once the user changes something',
-    () async {
-      // The previous session.
+  group('a launch that did not restore', () {
+    const resized = WindowBounds(width: 1000, height: 700);
+
+    /// The previous session: one tab and [bounds]. Returns the document.
+    Future<String> previousSession() async {
       final first = launch();
-      final firstNotifier = first.read(netcruxWorkspaceProvider.notifier);
+      final notifier = first.read(netcruxWorkspaceProvider.notifier);
       await first.read(netcruxWorkspaceProvider.future);
-      await firstNotifier.openTab(
+      await notifier.openTab(
         displayName: 'cpu',
         payload: const NetcruxTabPayload(sourceFiles: ['/d/cpu.v']),
       );
-      await firstNotifier.setWindowBounds(bounds);
-      await firstNotifier.flushPendingSave();
-      final file = File('${tmp.path}/workspace.json');
-      final kept = file.readAsStringSync();
-
-      // "Restore tabs on launch" off: the resize must not replace it.
-      final second = launch(restore: false);
-      final notifier = second.read(netcruxWorkspaceProvider.notifier);
-      await second.read(netcruxWorkspaceProvider.future);
-      await notifier.setWindowBounds(
-        const WindowBounds(width: 1000, height: 700),
-      );
+      await notifier.setWindowBounds(bounds);
       await notifier.flushPendingSave();
-      expect(file.readAsStringSync(), kept);
-      expect(await peek(), bounds);
+      return File('${tmp.path}/workspace.json').readAsStringSync();
+    }
 
-      // The user opens a file: a new session, and the geometry follows it.
+    /// "Restore tabs on launch" off, with the window persister's recorder
+    /// writing through setWindowBounds, as `lib/app.dart` wires it.
+    Future<(NetcruxWorkspaceNotifier, WindowGeometryRecorder, List<int>)>
+    preservedLaunch(WindowBounds Function() window) async {
+      final c = launch(restore: false);
+      final notifier = c.read(netcruxWorkspaceProvider.notifier);
+      await c.read(netcruxWorkspaceProvider.future);
+      final writes = <int>[0];
+      final recorder = WindowGeometryRecorder(
+        read: () async => window(),
+        write: (b) async {
+          await notifier.setWindowBounds(b);
+          writes[0]++;
+        },
+        debounce: const Duration(milliseconds: 1),
+      );
+      addTearDown(recorder.dispose);
+      return (notifier, recorder, writes);
+    }
+
+    test('keeps the last session on disk through a resize', () async {
+      final kept = await previousSession();
+      var window = bounds;
+      final (notifier, recorder, writes) = await preservedLaunch(
+        () => window,
+      );
+
+      window = resized;
+      recorder.schedule();
+      await waitFor(() => writes[0] == 1, reason: 'the debounced write');
+      await notifier.flushPendingSave();
+      expect(File('${tmp.path}/workspace.json').readAsStringSync(), kept);
+      expect(notifier.preservesPreviousSession, isTrue);
+    });
+
+    test('a resize recorded before the first change reaches the disk with '
+        'it, and the close-time write keeps it', () async {
+      await previousSession();
+      var window = bounds;
+      final (notifier, recorder, writes) = await preservedLaunch(
+        () => window,
+      );
+
+      window = resized;
+      recorder.schedule();
+      await waitFor(() => writes[0] == 1, reason: 'the debounced write');
+
+      // The user opens a file: a new session. Nothing calls setWindowBounds
+      // again until the window closes.
       await notifier.openTab(
         displayName: 'alu',
         payload: const NetcruxTabPayload(sourceFiles: ['/d/alu.v']),
       );
-      await notifier.setWindowBounds(
-        const WindowBounds(width: 1000, height: 700),
-      );
       await notifier.flushPendingSave();
-      expect(await peek(), const WindowBounds(width: 1000, height: 700));
-    },
-  );
+      expect(await peek(), resized, reason: 'saved with the first change');
+
+      await recorder.flush();
+      await notifier.flushPendingSave();
+      expect(await peek(), resized);
+    });
+
+    test(
+      'with no resize, the first change keeps the previous geometry',
+      () async {
+        await previousSession();
+        final (notifier, _, _) = await preservedLaunch(() => bounds);
+
+        await notifier.openTab(
+          displayName: 'alu',
+          payload: const NetcruxTabPayload(sourceFiles: ['/d/alu.v']),
+        );
+        await notifier.flushPendingSave();
+        expect(await peek(), bounds);
+      },
+    );
+  });
 }

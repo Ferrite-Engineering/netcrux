@@ -736,18 +736,14 @@ class NetcruxApp extends ConsumerWidget {
     if (!useCustomWindowChrome) return app;
     // And record the window geometry into the workspace document: debounced
     // on every resize, move or maximize, and once more on a window close
-    // (an exit request here), followed by a flush so it reaches the disk.
+    // (an exit request here) or a Quit (`saveWindowGeometryBeforeQuit`),
+    // followed by a flush so it reaches the disk. No catch here: the
+    // persister catches a failed write and writes the geometry again next
+    // time, which a catch here would hide.
     return Consumer(
       builder: (context, ref, frame) => buildWindowGeometryPersister(
-        onChanged: (bounds) async {
-          try {
-            await ref
-                .read(netcruxWorkspaceProvider.notifier)
-                .setWindowBounds(bounds);
-          } on Object {
-            // Best-effort: a resize must never surface an error.
-          }
-        },
+        onChanged: (bounds) =>
+            ref.read(netcruxWorkspaceProvider.notifier).setWindowBounds(bounds),
         onClose: () =>
             ref.read(netcruxWorkspaceProvider.notifier).flushPendingSave(),
         child: frame!,
@@ -777,10 +773,11 @@ class NetcruxApp extends ConsumerWidget {
     // the Actions handler the WORKSPACE screen registers, so on the welcome
     // route a menu Quit silently no-oped (the app could only be quit from
     // the Dock). Handle it here, with the same semantics as the workspace
-    // dispatcher's case: `cruxExit`, so the session is recorded as ended
-    // cleanly before the process goes.
+    // dispatcher's case: the window geometry is saved, then `cruxExit`, so
+    // the session is recorded as ended cleanly before the process goes.
     if (action == NetcruxAction.quit) {
-      cruxExit();
+      unawaited(saveWindowGeometryBeforeQuit().whenComplete(cruxExit));
+      return;
     }
     // Prefer the focused context so a screen-specific handler still wins,
     // but only when it actually resolves one: right after launch primary

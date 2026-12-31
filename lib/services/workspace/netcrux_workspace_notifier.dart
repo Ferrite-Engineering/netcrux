@@ -3,7 +3,7 @@
 
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart'
-    show WindowBounds, extrasWithWindowBounds;
+    show WindowBounds, extrasWithWindowBounds, kWindowBoundsExtrasKey;
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
@@ -209,18 +209,23 @@ class NetcruxWorkspaceNotifier extends WorkspaceNotifier<NetcruxTabPayload> {
   /// debounced window-geometry persister in `lib/app.dart` on every resize,
   /// move or maximize, and once more when the window closes.
   ///
-  /// Goes through [mutate], never `replaceWith`: `replaceWith` evicts every
-  /// per-tab and per-pane container, which on a resize would throw away the
-  /// state of the tabs on screen. Skipped while [preservesPreviousSession]:
-  /// a launch that did not restore keeps the previous session on disk until
-  /// the user changes something, and a resize must not be what replaces it.
-  Future<void> setWindowBounds(WindowBounds bounds) async {
-    await future;
-    if (preservesPreviousSession) return;
-    await mutate(
-      (ws) => ws.copyWith(extras: extrasWithWindowBounds(ws.extras, bounds)),
-    );
-  }
+  /// Goes through [mutateAmbient] (an in-place [mutate]), never
+  /// `replaceWith`: `replaceWith` evicts every per-tab and per-pane
+  /// container, which on a resize would throw away the state of the tabs on
+  /// screen. While [preservesPreviousSession] holds (a launch that did not
+  /// restore keeps the previous session on disk until the user changes
+  /// something), the geometry is kept in memory only and reaches the disk
+  /// with the user's first change, so a resize never replaces the kept
+  /// session.
+  Future<void> setWindowBounds(WindowBounds bounds) => mutateAmbient(
+    (ws) => ws.copyWith(extras: extrasWithWindowBounds(ws.extras, bounds)),
+  );
+
+  /// A launch that does not restore starts from an empty workspace that
+  /// still carries the window geometry of the kept document, so the first
+  /// save of the new session does not drop it.
+  @override
+  Set<String> get extrasKeptWhenNotRestoring => const {kWindowBoundsExtrasKey};
 
   /// Consults the persisted `restoreTabsOnLaunch` preference before the
   /// framework loads `workspace.json`.

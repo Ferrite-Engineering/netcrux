@@ -11,6 +11,8 @@ import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_updates/crux_updates.dart';
+import 'package:crux_window_chrome/crux_window_chrome.dart'
+    show saveWindowGeometryBeforeQuit;
 import 'package:crux_workspace/crux_workspace.dart'
     show CruxRecentKind, CruxRecentListStrings, clearCruxRecentList;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -482,7 +484,10 @@ class WorkspaceActionDispatcher {
       case NetcruxAction.closeProject:
         unawaited(_closeActiveTab());
       case NetcruxAction.quit:
-        cruxExit();
+        // The window geometry first (Windows and Linux; at once elsewhere):
+        // `cruxExit` sends no exit request, so the persister's close-time
+        // write would not run.
+        unawaited(saveWindowGeometryBeforeQuit().whenComplete(cruxExit));
       case NetcruxAction.openAbout:
         unawaited(NetcruxAboutDialog.openAdaptive(context, _ref));
       case NetcruxAction.checkForUpdates:
