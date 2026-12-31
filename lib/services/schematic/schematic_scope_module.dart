@@ -145,7 +145,7 @@ Iterable<void> withoutUnconnectedSupplyPinsSteps(
   while (_hideUnconnectedSupplyPins(cells, liberty, patch)) {
     yield null;
   }
-  result.value = patch.result;
+  yield* patch.resultSteps(result);
 }
 
 /// Takes the unconnected supply pins off up to [kWorkStepItems] more

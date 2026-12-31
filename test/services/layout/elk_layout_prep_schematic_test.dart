@@ -11,7 +11,9 @@
 // to stopping when abandoned.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,7 @@ import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 import 'package:netcrux/services/schematic/schematic_scope_module.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
 
 import '../../helpers/schematic_scope_corpus.dart';
 
@@ -81,50 +84,8 @@ const _desktopSteps = ElkLayoutPrep.offIsolate(
 /// The web kind with a zero budget: a pause after every step.
 const _webSteps = ElkLayoutPrep.sliced(budget: Duration.zero);
 
-/// A flat design of [n] inverters in series, `in` → u_0 → … → `out`.
-NetlistModel _chain(int n) => NetlistModel.fromJson(<String, Object?>{
-  'creator': 'Yosys test',
-  'modules': <String, Object?>{
-    'chain': <String, Object?>{
-      'attributes': const <String, Object?>{'top': '1'},
-      'ports': <String, Object?>{
-        'in': const <String, Object?>{
-          'direction': 'input',
-          'bits': <Object>[2],
-        },
-        'out': <String, Object?>{
-          'direction': 'output',
-          'bits': <Object>[2 + n],
-        },
-      },
-      'cells': <String, Object?>{
-        for (var i = 0; i < n; i++)
-          'u_$i': <String, Object?>{
-            'hide_name': 0,
-            'type': r'$not',
-            'parameters': const <String, Object?>{},
-            'attributes': const <String, Object?>{},
-            'port_directions': const <String, Object?>{
-              'A': 'input',
-              'Y': 'output',
-            },
-            'connections': <String, Object?>{
-              'A': <Object>[2 + i],
-              'Y': <Object>[3 + i],
-            },
-          },
-      },
-      'netnames': <String, Object?>{
-        for (var i = 0; i <= n; i++)
-          'w_$i': <String, Object?>{
-            'hide_name': 0,
-            'bits': <Object>[2 + i],
-            'attributes': const <String, Object?>{},
-          },
-      },
-    },
-  },
-});
+/// A flat design of [n] inverters in series ([inverterChain]).
+NetlistModel _chain(int n) => inverterChain(n);
 
 /// How many turns the event loop took while [work] ran: zero when it ran
 /// in one piece.
@@ -280,6 +241,62 @@ void main() {
     }
   });
 
+  group('SchematicGraphBuilder.scopeSteps: no step walks the whole scope', () {
+    // Every walk over the scope's cells, ports or nets reads its map through
+    // a view that counts the entries read; the most any one step reads is
+    // the longest the event loop waits. A step may finish one walk and
+    // start the next, so up to two steps' worth, plus the reads that find a
+    // walk's end.
+    for (final (name, connectY) in <(String, bool)>[
+      ('nothing hidden or added', true),
+      ('every cell given its unconnected output', false),
+    ]) {
+      test(name, () {
+        final model = _wideScope(
+          cells: 6000,
+          ports: 3000,
+          connectY: connectY,
+        );
+        final module = model.modules['wide']!;
+        final counted = module.copyWith(
+          cells: _CountingMap(module.cells),
+          ports: _CountingMap(module.ports),
+          nets: _CountingMap(module.nets),
+        );
+        final result = WorkStepResult<SchematicScope>();
+        final steps = const SchematicGraphBuilder()
+            .scopeSteps(model, counted, result)
+            .iterator;
+        _entriesRead = 0;
+        var longest = 0;
+        var count = 0;
+        while (true) {
+          final before = _entriesRead;
+          final more = steps.moveNext();
+          longest = max(longest, _entriesRead - before);
+          if (!more) break;
+          count++;
+        }
+        // The walks read thousands of entries in all; no step reads more
+        // than two steps' worth of them.
+        expect(_entriesRead, greaterThan(30000));
+        expect(longest, lessThanOrEqualTo(2 * kWorkStepItems + 8));
+        expect(count, greaterThan(40));
+        expect(
+          result.value.module,
+          connectY ? same(counted) : isNot(same(counted)),
+        );
+        expect(
+          result.value.graph,
+          const SchematicGraphBuilder().build(
+            model,
+            SchematicCorpusDesign.nodeOf(module),
+          ),
+        );
+      });
+    }
+  });
+
   group('ElkLayoutService.schematicScope', () {
     test(
       'counts as a layout in flight, and Cancel abandons it at once',
@@ -315,4 +332,118 @@ void main() {
       expect(built.module, same(module));
     });
   });
+}
+
+/// A flat module `wide`: [cells] inverters in series, each output net
+/// carrying an initial value, `in` and `out`, and [ports] more input ports
+/// on nets of their own. With [connectY] false no inverter connects its
+/// output, so each is given the declared port and the module the schematic
+/// draws is a module of its own.
+NetlistModel _wideScope({
+  required int cells,
+  required int ports,
+  required bool connectY,
+}) => NetlistModel.fromJson(<String, Object?>{
+  'creator': 'Yosys test',
+  'modules': <String, Object?>{
+    'wide': <String, Object?>{
+      'attributes': const <String, Object?>{'top': '1'},
+      'ports': <String, Object?>{
+        'in': const <String, Object?>{
+          'direction': 'input',
+          'bits': <Object>[2],
+        },
+        'out': <String, Object?>{
+          'direction': 'output',
+          'bits': <Object>[2 + cells],
+        },
+        for (var j = 0; j < ports; j++)
+          'p_$j': <String, Object?>{
+            'direction': 'input',
+            'bits': <Object>[3 + cells + j],
+          },
+      },
+      'cells': <String, Object?>{
+        for (var i = 0; i < cells; i++)
+          'u_$i': <String, Object?>{
+            'hide_name': 0,
+            'type': r'$not',
+            'parameters': const <String, Object?>{},
+            'attributes': const <String, Object?>{},
+            'port_directions': <String, Object?>{
+              'A': 'input',
+              if (connectY) 'Y': 'output',
+            },
+            'connections': <String, Object?>{
+              'A': <Object>[2 + i],
+              if (connectY) 'Y': <Object>[3 + i],
+            },
+          },
+      },
+      'netnames': <String, Object?>{
+        for (var i = 0; i <= cells; i++)
+          'w_$i': <String, Object?>{
+            'hide_name': 0,
+            'bits': <Object>[2 + i],
+            'attributes': <String, Object?>{if (i > 0) 'init': '0'},
+          },
+      },
+    },
+  },
+});
+
+/// How many entries every [_CountingMap] has read since a test reset it.
+int _entriesRead = 0;
+
+/// A read-only view of a map that counts, in [_entriesRead], every entry a
+/// walk over it reads, whether over its keys, values or entries.
+class _CountingMap<K, V> extends MapBase<K, V> {
+  _CountingMap(this._inner);
+
+  final Map<K, V> _inner;
+
+  @override
+  V? operator [](Object? key) => _inner[key];
+
+  @override
+  bool containsKey(Object? key) => _inner.containsKey(key);
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  Iterable<K> get keys => _CountingIterable<K>(_inner.keys);
+
+  @override
+  void operator []=(K key, V value) => throw UnsupportedError('read only');
+
+  @override
+  void clear() => throw UnsupportedError('read only');
+
+  @override
+  V? remove(Object? key) => throw UnsupportedError('read only');
+}
+
+class _CountingIterable<T> extends Iterable<T> {
+  _CountingIterable(this._inner);
+
+  final Iterable<T> _inner;
+
+  @override
+  Iterator<T> get iterator => _CountingIterator<T>(_inner.iterator);
+}
+
+class _CountingIterator<T> implements Iterator<T> {
+  _CountingIterator(this._inner);
+
+  final Iterator<T> _inner;
+
+  @override
+  T get current => _inner.current;
+
+  @override
+  bool moveNext() {
+    _entriesRead++;
+    return _inner.moveNext();
+  }
 }

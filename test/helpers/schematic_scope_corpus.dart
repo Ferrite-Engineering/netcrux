@@ -268,3 +268,49 @@ SchematicCorpusDesign _sky130(String design) {
     liberty: LibertyCellIndex(<LibertyLibrary>[library]).symbolsFor(model),
   );
 }
+
+/// A flat design, module `chain`, of [n] inverters in series,
+/// `in` → u_0 → … → `out`: n cells and n + 1 nets, each net one edge.
+NetlistModel inverterChain(int n) => NetlistModel.fromJson(<String, Object?>{
+  'creator': 'Yosys test',
+  'modules': <String, Object?>{
+    'chain': <String, Object?>{
+      'attributes': const <String, Object?>{'top': '1'},
+      'ports': <String, Object?>{
+        'in': const <String, Object?>{
+          'direction': 'input',
+          'bits': <Object>[2],
+        },
+        'out': <String, Object?>{
+          'direction': 'output',
+          'bits': <Object>[2 + n],
+        },
+      },
+      'cells': <String, Object?>{
+        for (var i = 0; i < n; i++)
+          'u_$i': <String, Object?>{
+            'hide_name': 0,
+            'type': r'$not',
+            'parameters': const <String, Object?>{},
+            'attributes': const <String, Object?>{},
+            'port_directions': const <String, Object?>{
+              'A': 'input',
+              'Y': 'output',
+            },
+            'connections': <String, Object?>{
+              'A': <Object>[2 + i],
+              'Y': <Object>[3 + i],
+            },
+          },
+      },
+      'netnames': <String, Object?>{
+        for (var i = 0; i <= n; i++)
+          'w_$i': <String, Object?>{
+            'hide_name': 0,
+            'bits': <Object>[2 + i],
+            'attributes': const <String, Object?>{},
+          },
+      },
+    },
+  },
+});

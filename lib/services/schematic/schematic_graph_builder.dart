@@ -115,9 +115,15 @@ class SchematicGraphBuilder {
     while (_addDrivenCellNets(drivers, driven)) {
       yield null;
     }
-    _addDrivenPortNets(module, driven);
-    final initByNet = initValuesByNetId(module);
-    yield null;
+    final drivingPorts = module.ports.values.iterator;
+    while (_addDrivenPortNets(drivingPorts, driven)) {
+      yield null;
+    }
+    final initByNet = <int, String>{};
+    final nets = module.nets.values.iterator;
+    while (_addInitValues(nets, initByNet)) {
+      yield null;
+    }
 
     final cells = <SchematicCell>[];
     final drawn = module.cells.values.iterator;
@@ -125,15 +131,11 @@ class SchematicGraphBuilder {
       yield null;
     }
 
-    final boundaryPorts = <SchematicBoundaryPort>[
-      for (final entry in module.ports.entries)
-        SchematicBoundaryPort(
-          id: 'port:${entry.value.name}',
-          name: entry.value.name,
-          direction: entry.value.direction,
-          width: entry.value.bits.length,
-        ),
-    ];
+    final boundaryPorts = <SchematicBoundaryPort>[];
+    final ports = module.ports.values.iterator;
+    while (_addBoundaryPorts(ports, boundaryPorts)) {
+      yield null;
+    }
 
     // The shared enumeration `buildElkInput` lays out, so every routed
     // edge carries the id the graph gives the same wire.
@@ -167,6 +169,27 @@ class SchematicGraphBuilder {
     for (var n = 0; n < kWorkStepItems; n++) {
       if (!cells.moveNext()) return false;
       into.add(_schematicCell(cells.current, driven, initByNet));
+    }
+    return true;
+  }
+
+  /// Adds the boundary port of each of up to [kWorkStepItems] more of the
+  /// scope's [ports]; false once [ports] is exhausted.
+  static bool _addBoundaryPorts(
+    Iterator<Port> ports,
+    List<SchematicBoundaryPort> into,
+  ) {
+    for (var n = 0; n < kWorkStepItems; n++) {
+      if (!ports.moveNext()) return false;
+      final port = ports.current;
+      into.add(
+        SchematicBoundaryPort(
+          id: 'port:${port.name}',
+          name: port.name,
+          direction: port.direction,
+          width: port.bits.length,
+        ),
+      );
     }
     return true;
   }
@@ -264,7 +287,8 @@ class SchematicGraphBuilder {
     final driven = <int>{};
     final cells = module.cells.values.iterator;
     while (_addDrivenCellNets(cells, driven)) {}
-    _addDrivenPortNets(module, driven);
+    final ports = module.ports.values.iterator;
+    while (_addDrivenPortNets(ports, driven)) {}
     return driven;
   }
 
@@ -285,13 +309,18 @@ class SchematicGraphBuilder {
     return true;
   }
 
-  /// Adds the nets [module]'s input and inout ports drive to [driven].
-  static void _addDrivenPortNets(Module module, Set<int> driven) {
-    for (final port in module.ports.values) {
+  /// Adds the nets up to [kWorkStepItems] more of a module's [ports] drive
+  /// (its input and inout ports) to [driven]; false once [ports] is
+  /// exhausted.
+  static bool _addDrivenPortNets(Iterator<Port> ports, Set<int> driven) {
+    for (var n = 0; n < kWorkStepItems; n++) {
+      if (!ports.moveNext()) return false;
+      final port = ports.current;
       if (port.direction != PortDirection.output) {
         _addNetBits(port.bits, driven);
       }
     }
+    return true;
   }
 
   static void _addNetBits(Iterable<BitRef> bits, Set<int> into) {
@@ -306,14 +335,26 @@ class SchematicGraphBuilder {
   @visibleForTesting
   static Map<int, String> initValuesByNetId(Module module) {
     final byNet = <int, String>{};
-    for (final net in module.nets.values) {
+    final nets = module.nets.values.iterator;
+    while (_addInitValues(nets, byNet)) {}
+    return byNet;
+  }
+
+  /// Adds the `init` attribute of each of up to [kWorkStepItems] more
+  /// [nets] that carries one to [byNet], keyed by each net id among its
+  /// bits, the first net to name a bit winning; false once [nets] is
+  /// exhausted.
+  static bool _addInitValues(Iterator<Net> nets, Map<int, String> byNet) {
+    for (var n = 0; n < kWorkStepItems; n++) {
+      if (!nets.moveNext()) return false;
+      final net = nets.current;
       final init = net.attributes['init'];
       if (init == null) continue;
       for (final bit in net.bits) {
         if (bit is NetBit) byNet.putIfAbsent(bit.netId, () => init);
       }
     }
-    return byNet;
+    return true;
   }
 
   /// The init value of the first net [cell]'s outputs drive that carries

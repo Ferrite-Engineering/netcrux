@@ -54,7 +54,7 @@ Iterable<void> withDeclaredCellPortsSteps(
   while (_addDeclaredPorts(model, cells, patch)) {
     yield null;
   }
-  result.value = patch.result;
+  yield* patch.resultSteps(result);
 }
 
 /// Adds the declared-but-unconnected ports of up to [kWorkStepItems] more
