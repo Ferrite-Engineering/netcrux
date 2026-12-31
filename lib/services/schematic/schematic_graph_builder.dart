@@ -140,7 +140,7 @@ class SchematicGraphBuilder {
     // The shared enumeration `buildElkInput` lays out, so every routed
     // edge carries the id the graph gives the same wire.
     final groups = WorkStepResult<List<NetEdges>>();
-    yield* enumerateNetEdgesSteps(module, groups);
+    yield* enumerateWholeModuleNetEdgesSteps(module, groups);
     final edges = <SchematicEdge>[];
     final wires = groups.value.iterator;
     while (_addEdges(wires, edges)) {

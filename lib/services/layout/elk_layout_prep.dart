@@ -68,8 +68,9 @@ abstract class ElkLayoutPrep {
   /// loop free between them, so frames keep coming (web, which has no
   /// isolates). The input's encoding and hash, the result's reading and the
   /// scope's schematic ([schematicScope], [SchematicGraphBuilder.scopeSteps])
-  /// are sliced finely; the input build and the result's JSON decode run as
-  /// one step each.
+  /// and the input's build ([buildElkLayoutPartsSteps]) are sliced finely;
+  /// the result's JSON decode runs as one step (on the web it is the
+  /// browser's `JSON.parse`, which cannot be paused).
   const factory ElkLayoutPrep.sliced({Duration budget}) = _SlicedPrep;
 
   /// Builds, encodes and keys [request]'s input ([prepareElkInput]).
@@ -536,13 +537,19 @@ class _SlicedPrep extends ElkLayoutPrep {
     Future<void>? abandon,
   }) async {
     final slicer = _Slicer(budget, abandon);
-    final (:input, :banks, :fanouts) = buildElkLayoutParts(
+    final built = WorkStepResult<ElkLayoutParts>();
+    final steps = buildElkLayoutPartsSteps(
       request.module,
+      built,
       symbols: request.symbols,
       liberty: request.liberty,
       only: request.only,
       fanout: request.fanout,
-    );
+    ).iterator;
+    while (steps.moveNext()) {
+      if (slicer.due) await slicer.pause();
+    }
+    final (:input, :banks, :fanouts) = built.value;
     await slicer.pause();
     final json = await _encodeInSlices(input, slicer);
     var hash = fnv1a32Seed;

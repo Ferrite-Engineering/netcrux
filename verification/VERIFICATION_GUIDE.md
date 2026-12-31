@@ -845,9 +845,11 @@ NetCrux's adoption of the cross-suite `crux_workspace` package replaces the sing
 
   | Scope | Cells | Whole scope | Cone, fan-in 1 / 2 / 4 / 8 levels | Fan-in and fan-out, 2 / 8 levels | Cone walk | Graph build |
   |---|---|---|---|---|---|---|
-  | `grid_100k` | 100,000 | 4,492 ms | 93 / 93 / 93 / 118 ms (2 to 9 cells) | 125 / 118 ms (5, 17 cells) | 40 to 82 ms | 196 ms |
-  | `chain_10k` | 10,000 | 466 ms | 10 / 7 / 10 / 9 ms | 8 / 10 ms | 3 to 6 ms | 31 ms |
-  | `picorv32` | 1,599 | 532 ms | 21 / 27 / 29 / 59 ms (5 to 386 cells) | 8 / 57 ms (15, 386 cells) | 2 to 7 ms | 37 ms |
+  | `grid_100k` | 100,000 | 5,140 ms | 60 / 65 / 13 / 12 ms (2 to 9 cells) | 10 / 12 ms (5, 17 cells) | 53 to 114 ms | 306 ms |
+  | `chain_10k` | 10,000 | 603 ms | 29 / 9 / 7 / 7 ms | 5 / 5 ms | 5 to 10 ms | 84 ms |
+  | `picorv32` | 1,599 | 696 ms | 44 / 7 / 28 / 69 ms (5 to 386 cells) | 4 / 60 ms (15, 386 cells) | 3 to 10 ms | 45 ms |
+
+  A cone's ELK input is built from the scope's net-edge enumeration, which the graph build has already made and the scope's module remembers, so the input build walks none of the scope's cells for it; the first cone of a run also pays the engine's and the compiler's warm-up (the 60 and 65 ms on `grid_100k`), before that a cone's time was the input build over the whole module (93 to 125 ms). The bench reads the cone's module from the same scope as its graph, as the app does.
 
   The repository has no 16,000-cell dense netlist; a generated chain grid lays out far faster per cell than a dense post-synthesis netlist, so the whole-scope figure is a floor, and the cone figure holds for any scope whose cone is small.
 - **Automation Assessment.**

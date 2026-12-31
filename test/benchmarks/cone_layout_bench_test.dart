@@ -13,7 +13,6 @@ import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/native_elk_solver.dart';
 import 'package:netcrux/services/schematic/cone_membership.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
-import 'package:netcrux/services/schematic/schematic_scope_module.dart';
 import 'package:netcrux/services/yosys/streaming_yosys_json_reader.dart';
 
 import '../helpers/elk_ffi_library_gate.dart';
@@ -45,10 +44,16 @@ void main() {
       for (final name in fixtures.split(',')) {
         final model = _load(name);
         final node = HierarchyNode.rootOf(model)!;
-        final module = schematicScopeModule(model, node.resolve(model)!);
+        // The graph and the module it was built from, as the laid-out graph
+        // provider holds them: the cone's input is built from that module.
         final graphWatch = Stopwatch()..start();
-        final graph = const SchematicGraphBuilder().build(model, node);
+        final scope = const SchematicGraphBuilder().scope(
+          model,
+          node.resolve(model)!,
+        );
         graphWatch.stop();
+        final graph = scope.graph;
+        final module = scope.module;
         final cells = graph.cells.toList();
         // Past the middle by a two-hundredth of the scope, so the root of a
         // scope built of chains (grid_100k's rows) is inside a chain rather

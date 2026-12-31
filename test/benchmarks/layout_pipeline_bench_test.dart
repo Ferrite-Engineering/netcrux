@@ -65,6 +65,28 @@ void main() {
       final patchMs = time(
         () => patched = schematicScopeModule(model, module),
       );
+      // The input's build, encode and key in slices between frames (web): the
+      // longest stretch the calling isolate's event loop is blocked, the
+      // number the input build's steps are held to. Run first, while the
+      // heap holds little but the model, so a pause of the garbage collector
+      // over the later rows' large strings and maps is not read as the
+      // build's (the whole layout() rows below also hold the result's JSON
+      // decode, which cannot be paused on the web, where it is the browser's
+      // JSON.parse). The scope's net edges are enumerated once per module,
+      // by run 0: later runs and the `buildInputMs` below start from them.
+      for (var run = 0; run < 3; run++) {
+        final stopwatch = Stopwatch()..start();
+        final prepareBlockedMs = await _longestBlock(
+          () => const ElkLayoutPrep.sliced().prepare(ElkInputRequest(patched)),
+        );
+        record(<String, Object?>{
+          'path': 'slicedPrepare',
+          'run': run,
+          'prepareWallMs': stopwatch.elapsedMilliseconds,
+          'prepareBlockedMs': prepareBlockedMs,
+        });
+      }
+
       late final Map<String, Object?> input;
       late final List<SelectorBank> banks;
       final buildMs = time(() {

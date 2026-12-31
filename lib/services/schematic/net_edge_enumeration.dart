@@ -94,6 +94,41 @@ Iterable<void> enumerateNetEdgesSteps(
   result.value = groups;
 }
 
+/// The whole-module enumerations made so far, by module identity: what a
+/// scope's schematic graph is built from and its layout input then reads
+/// again, and what each cone view of the scope reads again, so none of them
+/// walks the scope's cells a second time. A module is never changed after it
+/// is made, so its enumeration never goes stale, and it lives exactly as long
+/// as its module does.
+final Expando<List<NetEdges>> _wholeModuleGroups = Expando<List<NetEdges>>(
+  'whole-module net edges',
+);
+
+/// [enumerateNetEdgesSteps] over the whole of [module] (no `onlyNetIds`, no
+/// `skipHiddenCells`), remembered for [module]'s identity: the first call
+/// runs the steps, every later call leaves the same groups in [result] with no
+/// step at all.
+Iterable<void> enumerateWholeModuleNetEdgesSteps(
+  Module module,
+  WorkStepResult<List<NetEdges>> result,
+) sync* {
+  final known = _wholeModuleGroups[module];
+  if (known != null) {
+    result.value = known;
+    return;
+  }
+  wholeModuleNetEdgeWalks++;
+  final fresh = WorkStepResult<List<NetEdges>>();
+  yield* enumerateNetEdgesSteps(module, fresh);
+  result.value = _wholeModuleGroups[module] = fresh.value;
+}
+
+/// How many whole-module enumerations this isolate has run rather than
+/// remembered: the test seam that shows a layout input or a graph was built
+/// from the remembered groups, not from a second walk of the cells.
+@visibleForTesting
+int wholeModuleNetEdgeWalks = 0;
+
 /// Records the attachments of up to [kWorkStepItems] more of [cells];
 /// false once [cells] is exhausted.
 bool _attachCells(
