@@ -303,14 +303,21 @@ jobs:
       #
       # Re-measured 2026-10-27 on this runner (run 40528830486, commit
       # 627ece2a4990b51dcbbbdd617cdf2828db9c9a2e): 3515 ran, 8 skipped.
+      #
+      # 12 skipped after the layout-pipeline (two tests) and fan-out summary
+      # benchmarks landed. Every one is gated: eleven behind
+      # --dart-define=RUN_BENCHMARKS=true (test/benchmarks and test/perf), which
+      # the Performance workflow sets, and test/tools/render_schematic_test.dart
+      # behind its render request. The ceiling is the measured 12, so a missing
+      # engine or service shows up as the thirteenth skip.
       - name: Test count did not shrink
         if: runner.os == 'Linux'
         env:
           TEST_REPORT: build/test-results.json
           # The floor is 0.5% under a Linux CI count, the ceiling the
-          # measured skips plus 2.
+          # measured skips.
           MIN_TESTS: '4771'
-          MAX_SKIPPED: '11'
+          MAX_SKIPPED: '12'
         run: |
           python3 - "$TEST_REPORT" <<'PY'
           import json, os, sys
