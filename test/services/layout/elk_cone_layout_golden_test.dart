@@ -12,7 +12,15 @@
 // its frame's edge on its side, a wire that crosses a frame edge ending at the
 // frame pin. The golden (`test/fixtures/cone/cone_two_level.layout.golden`)
 // pins the engine's coordinates, so a change to the cone input or the engine
-// shows up as a diff; regenerate it with
+// shows up as a diff.
+//
+// A second cone, the fan-in of top.g_out in
+// `test/fixtures/cone/cone_fanout_clock.json` with the high-fanout limit at
+// 2, crosses into u_regs, whose clock reaches four flops: the first two in
+// natural order keep their wires and the other two are one summary box,
+// laid out inside the u_regs frame
+// (`test/fixtures/cone/cone_fanout_clock.layout.golden`). Regenerate both
+// with
 //
 //     flutter test --update-goldens \
 //       test/services/layout/elk_cone_layout_golden_test.dart
@@ -24,11 +32,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/services/layout/elk_cone_input.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/layout/native_elk_solver.dart';
 import 'package:netcrux/services/schematic/cone_crossing.dart';
 import 'package:netcrux/services/schematic/cone_drawing.dart';
@@ -39,6 +49,7 @@ import '../../helpers/elk_ffi_library_gate.dart';
 
 // Not `.json`: every `.json` under test/fixtures is read as a Yosys netlist.
 const _golden = 'test/fixtures/cone/cone_two_level.layout.golden';
+const _fanoutGolden = 'test/fixtures/cone/cone_fanout_clock.layout.golden';
 
 ConeDrawing _drawing() {
   final model = NetlistModel.fromJson(
@@ -68,27 +79,119 @@ ConeDrawing _drawing() {
   )!;
 }
 
+/// The fan-in cone of top.g_out at depth 8 in
+/// `test/fixtures/cone/cone_fanout_clock.json`, drawn as the u_regs frame.
+ConeDrawing _fanoutDrawing() {
+  final model = NetlistModel.fromJson(
+    jsonDecode(
+          File(
+            'test/fixtures/cone/cone_fanout_clock.json',
+          ).readAsStringSync(),
+        )
+        as Map<String, Object?>,
+  );
+  const top = HierarchyNode(path: <String>[], moduleName: 'top');
+  const builder = SchematicGraphBuilder();
+  final graphs = ConeScopeGraphs(
+    model: model,
+    scope: top,
+    scopeGraph: builder.build(model, top),
+    build: (node) => builder.build(model, node),
+  );
+  final cone = crossingConeMembership(
+    graphs,
+    const SelectedElement.cell(cellId: 'g_out'),
+    mode: ConeOfInfluenceMode.fanin,
+    depth: 8,
+  );
+  return coneDrawing(
+    cone,
+    graphs,
+    moduleOf: (node) => schematicScopeModule(model, node.resolve(model)!),
+  )!;
+}
+
+void _expectGolden(NetlistLayout layout, String golden) {
+  final text =
+      '${const JsonEncoder.withIndent('  ').convert(layout.toJson())}\n';
+  final file = File(golden);
+  if (autoUpdateGoldenFiles) file.writeAsStringSync(text);
+  expect(
+    text,
+    file.readAsStringSync(),
+    reason: 'the cone layout changed; regenerate $golden (see the header)',
+  );
+}
+
 void main() {
   test('the two-level cone lays out as nested frames', () {
     if (!requireElkFfiLibrary()) return;
     final drawing = _drawing();
     final solver = NativeElkSolver.open();
     addTearDown(solver.dispose);
-    final layout = parseElkConeLayout(
-      solver.solve(jsonEncode(buildElkConeLayoutInput(drawing.scopes))),
+    // The app's high-fanout limit: no net of this fixture reaches it, so the
+    // input and the layout are what they were with summary boxes off.
+    const fanout = FanoutSummaryOptions();
+    final parts = buildElkConeLayoutParts(drawing.scopes, fanout: fanout);
+    expect(parts.fanouts, isEmpty);
+    expect(
+      jsonEncode(parts.input),
+      jsonEncode(buildElkConeLayoutInput(drawing.scopes)),
     );
+    final layout = parseElkConeLayout(solver.solve(jsonEncode(parts.input)));
 
     _expectStructure(drawing, layout);
+    _expectGolden(layout, _golden);
+  });
 
-    final text =
-        '${const JsonEncoder.withIndent('  ').convert(layout.toJson())}\n';
-    final file = File(_golden);
-    if (autoUpdateGoldenFiles) file.writeAsStringSync(text);
-    expect(
-      text,
-      file.readAsStringSync(),
-      reason: 'the cone layout changed; regenerate $_golden (see the header)',
+  test('a wide clock in a frame lays out its first sinks and a box', () {
+    if (!requireElkFfiLibrary()) return;
+    final drawing = _fanoutDrawing();
+    final solver = NativeElkSolver.open();
+    addTearDown(solver.dispose);
+    final parts = buildElkConeLayoutParts(
+      drawing.scopes,
+      fanout: const FanoutSummaryOptions(limit: 2),
     );
+    // regs' clock reaches four flops: two keep their wires, two are boxed.
+    final stack = parts.fanouts.single;
+    expect(stack.driverPortId, 'u_regs:clk');
+    expect(stack.summaries.single.sinkPortIds, <String>[
+      'top.u_regs.q2:CLK',
+      'top.u_regs.q3:CLK',
+    ]);
+    // The stack is laid out inside the frame, with its wire from the
+    // frame's pin; nothing of it is at the root.
+    final root = (parts.input['children']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    expect(root.where((n) => n['id'] == stack.nodeId), isEmpty);
+    final frame = root.singleWhere((n) => n['id'] == 'u_regs');
+    expect(
+      (frame['children']! as List<Object?>).cast<Map<String, Object?>>().where(
+        (n) => n['id'] == stack.nodeId,
+      ),
+      hasLength(1),
+    );
+    expect(
+      (frame['edges']! as List<Object?>).cast<Map<String, Object?>>().where(
+        (e) =>
+            e['id'] == stack.wireId &&
+            (e['sources']! as List<Object?>).single == 'u_regs:clk',
+      ),
+      hasLength(1),
+    );
+
+    final layout = expandFanoutStacks(
+      parseElkConeLayout(solver.solve(jsonEncode(parts.input))),
+      parts.fanouts,
+    );
+    final box = layout.findNode(stack.summaries.single.id)!.bounds;
+    final bounds = layout.findNode('u_regs')!.bounds;
+    expect(box.x, greaterThanOrEqualTo(bounds.x));
+    expect(box.x + box.width, lessThanOrEqualTo(bounds.x + bounds.width));
+    expect(box.y, greaterThanOrEqualTo(bounds.y));
+    expect(box.y + box.height, lessThanOrEqualTo(bounds.y + bounds.height));
+    _expectGolden(layout, _fanoutGolden);
   });
 }
 

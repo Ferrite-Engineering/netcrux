@@ -23,6 +23,7 @@ import 'package:netcrux/services/custom_cell_symbols/cell_symbol_geometry_provid
 import 'package:netcrux/services/layout/elk_cone_input.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/schematic/cone_crossing.dart';
 import 'package:netcrux/services/schematic/cone_drawing.dart';
 import 'package:netcrux/services/schematic/cone_membership.dart';
@@ -197,13 +198,19 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   final stopwatch = Stopwatch()..start();
   try {
     if (drawing != null && coneHere != null) {
+      // Each scope's nets above the high-fanout limit draw their first
+      // sinks and summary boxes in the scope's frame, as in a cone of one
+      // scope; the boxes are placed once the engine has placed the stacks.
+      final parts = buildElkConeLayoutParts(
+        drawing.scopes,
+        symbols: symbols,
+        liberty: liberty,
+        fanout: fanout,
+      );
       final layout = await service.layoutCone(
-        buildElkConeLayoutInput(
-          drawing.scopes,
-          symbols: symbols,
-          liberty: liberty,
-        ),
-        parseElkConeLayout,
+        parts.input,
+        (resultJson) =>
+            expandFanoutStacks(parseElkConeLayout(resultJson), parts.fanouts),
       );
       ref.read(layoutTimingProvider.notifier).completed(stopwatch.elapsed);
       final laidOut = LaidOutGraph(

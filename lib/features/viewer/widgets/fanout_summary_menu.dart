@@ -64,7 +64,9 @@ Future<String?> showFanoutSummaryMenu({
 
 /// Selects the sink pin [sinkPortId] (a cell's pin, or a module port) and
 /// brings its cell into view, keeping the traces on show, as a click on the
-/// pin would.
+/// pin would. In a cone view that crossed module boundaries the sink is a
+/// drawn pin, and carries its origin (`ConeViewExtent.place`), so it names
+/// its real hierarchical path, as a click on it does.
 void goToFanoutSink(WidgetRef ref, LaidOutGraph laidOut, String sinkPortId) {
   final cellId = cellIdOfPinId(sinkPortId);
   final SelectedElement element;
@@ -83,7 +85,9 @@ void goToFanoutSink(WidgetRef ref, LaidOutGraph laidOut, String sinkPortId) {
       portName: sinkPortId.substring(cellId.length + 1),
     );
   }
-  ref.read(selectedElementProvider.notifier).select(element);
+  ref
+      .read(selectedElementProvider.notifier)
+      .select(laidOut.cone?.place(element) ?? element);
   ref.read(revealRequestProvider.notifier).request(cellId ?? sinkPortId);
 }
 

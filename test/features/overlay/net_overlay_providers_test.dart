@@ -15,14 +15,25 @@ import 'dart:io';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/netlist_layout.dart';
+import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/overlay/net_overlay.dart';
+import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
+import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/overlay/services/net_overlay_loader.dart';
+import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/elaboration_diagnostics_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
+import 'package:netcrux/services/layout/elk_layout_service.dart';
+import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
 import 'package:netcrux/services/overlay/net_overlay_file.dart';
 import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 
@@ -38,6 +49,20 @@ NetlistModel? _design;
 class _FakeNetlist extends LoadedNetlist {
   @override
   Future<NetlistModel?> build() async => _design;
+}
+
+/// Lays a cone across module boundaries out with no geometry: the marks
+/// are read from the drawing, not from where the engine puts it.
+class _NoGeometryLayout extends ElkLayoutService {
+  @override
+  Future<NetlistLayout> layoutCone(
+    Map<String, Object?> input,
+    NetlistLayout Function(String resultJson) parse,
+  ) async => const NetlistLayout(
+    nodes: <NodePosition>[],
+    edges: <EdgeRoute>[],
+    bounds: BoundingBox(x: 0, y: 0, width: 0, height: 0),
+  );
 }
 
 const String _overlay = '''
@@ -61,7 +86,10 @@ void main() {
     _design = _counter();
     files = <String, String>{'/r/lint.json': _overlay};
     container = ProviderContainer(
-      overrides: [loadedNetlistProvider.overrideWith(_FakeNetlist.new)],
+      overrides: [
+        loadedNetlistProvider.overrideWith(_FakeNetlist.new),
+        elkLayoutServiceProvider.overrideWithValue(_NoGeometryLayout()),
+      ],
     );
     container.read(netOverlayFilesProvider.notifier).reader = (path) async {
       final text = files[path];
@@ -191,6 +219,65 @@ void main() {
         .selectScope(HierarchyNode.rootOf(model)!.child(model, 'u_inc')!);
     expect(container.read(netOverlayScopeMarksProvider)!.cells.keys, [
       r'$add$inc.v:3$1',
+    ]);
+  });
+
+  test('a crossing cone draws the marks inside its frames', () async {
+    // The fan-in cone of top.q_reg at depth 3 follows D out of u_inc's y
+    // into inc, through its adder and back out of its a: top is drawn at
+    // the root with u_inc as the frame `u_inc`, and inc's adder is drawn as
+    // `top.u_inc.$add$inc.v:3$1` inside it. inc's net a (bits 2 and 3)
+    // reaches the adder's A on wires `@top.u_inc/e_2_0` and
+    // `@top.u_inc/e_3_0`, each drawn under a net id of its own.
+    files['/r/cone.json'] =
+        '{"version": 1, "items": [ '
+        '{"kind": "cell", "path": "top.q_reg", "color": "#ff0000"}, '
+        r'{"kind": "cell", "path": "top.u_inc.$add$inc.v:3$1", '
+        '"color": "#0000ff", "severity": "error", "message": "overflow"}, '
+        '{"kind": "net", "path": "top.u_inc.a", "color": "#00ff00"}]}';
+    await designLoaded();
+    await loadNetOverlayIntoTab(container, '/r/cone.json');
+    final scope = container.read(hierarchyTreeProvider).selected!;
+    container
+        .read(coneViewProvider.notifier)
+        .show(
+          ConeViewRequest(
+            scope: scope,
+            root: const SelectedElement.cell(cellId: 'q_reg'),
+            depth: 3,
+          ),
+        );
+    final sub = container.listen<AsyncValue<LaidOutGraph>>(
+      currentLaidOutGraphProvider,
+      (previous, next) {},
+    );
+    addTearDown(sub.close);
+    final laidOut = await container.read(currentLaidOutGraphProvider.future);
+    final frame = laidOut.cone!.frames.single;
+    expect(frame.id, 'u_inc');
+
+    final marks = container.read(netOverlayScopeMarksProvider)!;
+    const adder = r'top.u_inc.$add$inc.v:3$1';
+    expect(marks.cells.keys, unorderedEquals(<String>['q_reg', adder]));
+    expect(marks.cells[adder]!.notes.single.message, 'overflow');
+    // The adder is drawn in u_inc's frame: it is inc's own adder.
+    expect(laidOut.cone!.origins[adder]!.scope, frame.scope);
+    expect(laidOut.cone!.origins[adder]!.localId, r'$add$inc.v:3$1');
+    expect(laidOut.graph.cells.map((c) => c.id), contains(adder));
+    // inc's net a is marked by the drawn nets of its two wires.
+    final drawnNets = <int>{
+      laidOut.graph.findEdge('@top.u_inc/e_2_0')!.netId,
+      laidOut.graph.findEdge('@top.u_inc/e_3_0')!.netId,
+    };
+    expect(drawnNets, hasLength(2));
+    expect(drawnNets.every((n) => n < 0), isTrue);
+    expect(marks.nets.keys.toSet(), drawnNets);
+
+    // Stay in this scope: one scope again, and top's own marks only.
+    container.read(coneViewProvider.notifier).setStayInScope(true);
+    await container.read(currentLaidOutGraphProvider.future);
+    expect(container.read(netOverlayScopeMarksProvider)!.cells.keys, [
+      'q_reg',
     ]);
   });
 

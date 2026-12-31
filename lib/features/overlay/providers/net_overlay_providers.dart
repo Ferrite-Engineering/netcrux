@@ -4,7 +4,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
+import 'package:netcrux/services/overlay/net_overlay_cone_marks.dart';
 import 'package:netcrux/services/overlay/net_overlay_file.dart';
 import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 
@@ -128,6 +131,10 @@ NetOverlayResolution netOverlayResolution(Ref ref) {
 
 /// The overlay marks on the scope the tab's canvas shows, or null when it
 /// has none (the painter then skips its overlay pass).
+///
+/// When the canvas shows a cone view that crossed module boundaries, the
+/// marks of every scope it is drawn over, by the drawn ids
+/// ([crossingConeOverlayMarks]), so a mark inside a frame is drawn there.
 final netOverlayScopeMarksProvider = Provider<NetOverlayScopeMarks?>(
   netOverlayScopeMarks,
   name: 'netOverlayScopeMarksProvider',
@@ -137,7 +144,27 @@ final netOverlayScopeMarksProvider = Provider<NetOverlayScopeMarks?>(
 NetOverlayScopeMarks? netOverlayScopeMarks(Ref ref) {
   final resolution = ref.watch(netOverlayResolutionProvider);
   if (resolution.scopes.isEmpty) return null;
-  final marks = resolution.marksOf(ref.watch(hierarchyTreeProvider).selected);
+  final scope = ref.watch(hierarchyTreeProvider).selected;
+  // Only a cone view that may cross reads the laid-out graph, which the
+  // canvas holds then anyway; the whole scope never waits on a layout here.
+  final cone = ref.watch(coneViewProvider);
+  if (scope != null &&
+      cone != null &&
+      cone.scope == scope &&
+      !cone.stayInScope) {
+    final laidOut = ref.watch(currentLaidOutGraphProvider).value;
+    final extent = laidOut?.cone;
+    if (laidOut != null && extent != null && extent.crossesScopes) {
+      final marks = crossingConeOverlayMarks(
+        resolution,
+        scope: scope,
+        cone: extent,
+        graph: laidOut.graph,
+      );
+      return marks.isEmpty ? null : marks;
+    }
+  }
+  final marks = resolution.marksOf(scope);
   return marks.isEmpty ? null : marks;
 }
 

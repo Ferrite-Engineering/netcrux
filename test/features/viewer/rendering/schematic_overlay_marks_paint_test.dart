@@ -12,6 +12,7 @@ import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/port_direction.dart';
@@ -61,7 +62,17 @@ List<(Rect, Paint)> _rects(List<RecordedInvocation> calls, int rgb) => [
 /// Two nets: `u_a:Y` to `port:y` (net 4, wires (100, 60) to (160, 38) and
 /// (100, 70) to (160, 90)) and `u_b:Y` to `port:z` (net 5, wire (100, 160)
 /// to (160, 138)). A wire's net is read from its `e_<net>_<k>` id.
-LaidOutGraph _twoNets() {
+///
+/// With [crossing], net 4's two wires are wires of another module in a cone
+/// view that crossed module boundaries: `@top.u/e_4_0` and `@top.u/e_4_1`,
+/// drawn as net -1, which their ids do not carry. [summaries] are the
+/// layout's summary boxes (no box node is placed).
+LaidOutGraph _twoNets({
+  bool crossing = false,
+  List<FanoutSummary> summaries = const <FanoutSummary>[],
+}) {
+  final net4 = crossing ? -1 : 4;
+  String wire4(int k) => crossing ? '@top.u/e_4_$k' : 'e_4_$k';
   SchematicCell gate(String id) => SchematicCell(
     id: id,
     kind: CellKind.andGate,
@@ -85,20 +96,20 @@ LaidOutGraph _twoNets() {
     moduleName: 'top',
     cells: <SchematicCell>[gate('u_a'), gate('u_b')],
     boundaryPorts: <SchematicBoundaryPort>[port('y'), port('z')],
-    edges: const <SchematicEdge>[
+    edges: <SchematicEdge>[
       SchematicEdge(
-        id: 'e_4_0',
+        id: wire4(0),
         sourcePortId: 'u_a:Y',
         targetPortId: 'port:y',
-        netId: 4,
+        netId: net4,
       ),
       SchematicEdge(
-        id: 'e_4_1',
+        id: wire4(1),
         sourcePortId: 'u_a:Y',
         targetPortId: 'port:y',
-        netId: 4,
+        netId: net4,
       ),
-      SchematicEdge(
+      const SchematicEdge(
         id: 'e_5_0',
         sourcePortId: 'u_b:Y',
         targetPortId: 'port:z',
@@ -106,8 +117,8 @@ LaidOutGraph _twoNets() {
       ),
     ],
   );
-  const layout = NetlistLayout(
-    nodes: <NodePosition>[
+  final layout = NetlistLayout(
+    nodes: const <NodePosition>[
       NodePosition(
         id: 'u_a',
         bounds: BoundingBox(x: 20, y: 30, width: 80, height: 60),
@@ -127,22 +138,44 @@ LaidOutGraph _twoNets() {
     ],
     edges: <EdgeRoute>[
       EdgeRoute(
-        id: 'e_4_0',
-        points: <LayoutPoint>[LayoutPoint(100, 60), LayoutPoint(160, 38)],
+        id: wire4(0),
+        points: const <LayoutPoint>[LayoutPoint(100, 60), LayoutPoint(160, 38)],
       ),
       EdgeRoute(
-        id: 'e_4_1',
-        points: <LayoutPoint>[LayoutPoint(100, 70), LayoutPoint(160, 90)],
+        id: wire4(1),
+        points: const <LayoutPoint>[LayoutPoint(100, 70), LayoutPoint(160, 90)],
       ),
-      EdgeRoute(
+      const EdgeRoute(
         id: 'e_5_0',
         points: <LayoutPoint>[LayoutPoint(100, 160), LayoutPoint(160, 138)],
       ),
     ],
-    bounds: BoundingBox(x: 0, y: 0, width: 200, height: 200),
+    bounds: const BoundingBox(x: 0, y: 0, width: 200, height: 200),
+    fanoutSummaries: summaries,
   );
   return LaidOutGraph(graph: graph, layout: layout);
 }
+
+/// The paths stroked in [rgb] (alpha ignored).
+List<Path> _paths(List<RecordedInvocation> calls, int rgb) => <Path>[
+  for (final call in calls)
+    if (call.invocation.memberName == #drawPath &&
+        ((call.invocation.positionalArguments[1] as Paint).color.toARGB32() &
+                0xFFFFFF) ==
+            rgb)
+      call.invocation.positionalArguments[0] as Path,
+];
+
+/// How many stroked paths are made of more than one piece: a dashed wire.
+int _dashedPaths(List<RecordedInvocation> calls) => <RecordedInvocation>[
+  for (final call in calls)
+    if (call.invocation.memberName == #drawPath &&
+        (call.invocation.positionalArguments[0] as Path)
+                .computeMetrics()
+                .length >
+            1)
+      call,
+].length;
 
 String _describe(List<RecordedInvocation> calls) => <String>[
   for (final call in calls)
@@ -302,6 +335,50 @@ void main() {
         (b) => b == const Offset(130, 49) || b == const Offset(130, 80),
       ),
       hasLength(1),
+    );
+  });
+
+  test('a net of another module in a crossing cone is marked by its drawn '
+      'net', () {
+    // The marks of a crossing cone are by drawn ids
+    // (`crossingConeOverlayMarks`): the other module's net 4 is drawn as
+    // -1, and its wires, whose ids name no net, are marked by it; the own
+    // scope's net 5 is not.
+    final calls = _paint(
+      _twoNets(crossing: true),
+      const NetOverlayScopeMarks(
+        nets: <int, NetOverlayLook>{-1: NetOverlayLook(color: 0xffd62728)},
+      ),
+    );
+    final marked = _paths(calls, 0xd62728);
+    expect(marked, hasLength(2));
+    expect(
+      marked.map((p) => p.getBounds().top),
+      unorderedEquals(<double>[38, 70]),
+    );
+  });
+
+  test('a net of another module with a summary box is drawn dashed', () {
+    // Net -1's box (no node placed): both of its drawn wires are dashed, as
+    // a net with a box is in one scope; the own net 5 is not.
+    const box = FanoutSummary(
+      netId: -1,
+      index: 0,
+      driverPortId: 'u_a:Y',
+      groupBy: FanoutGroupBy.cellType,
+      groupKey: r'$dff',
+      sinkPortIds: <String>['top.u.q:CLK'],
+      edgeIds: <String>['@top.u/e_4_2'],
+    );
+    expect(_dashedPaths(_paint(_twoNets(crossing: true), null)), 0);
+    expect(
+      _dashedPaths(
+        _paint(
+          _twoNets(crossing: true, summaries: const <FanoutSummary>[box]),
+          null,
+        ),
+      ),
+      2,
     );
   });
 }

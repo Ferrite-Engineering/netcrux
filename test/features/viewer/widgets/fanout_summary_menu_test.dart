@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // A click on a high-fanout net's summary box lists the sinks it stands for;
-// choosing one selects that pin. A click on the box's wire selects the net.
+// choosing one selects that pin, in a cone view that crossed module
+// boundaries with the pin's real scope. A click on the box's wire selects
+// the net.
 
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,11 +14,14 @@ import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/netlist/port_direction.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/selection/element_origin.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/viewport_transform_notifier.dart';
@@ -126,15 +131,109 @@ LaidOutGraph _graph() {
   );
 }
 
+const HierarchyNode _top = HierarchyNode(path: <String>[], moduleName: 'top');
+const HierarchyNode _regs = HierarchyNode(
+  path: <String>['u_regs'],
+  moduleName: 'regs',
+);
+
+/// [_graph] as a cone view that crossed into `u_regs`: the flops are that
+/// module's, drawn as `top.u_regs.ff<n>` with their origins, and the box
+/// stands for the drawn pins of two of them.
+LaidOutGraph _crossingGraph() {
+  String drawn(String id) => 'top.u_regs.$id';
+  String drawnPin(String pin) => pin.startsWith('port:') ? pin : drawn(pin);
+  final plain = _graph();
+  SchematicCell flop(SchematicCell cell) => SchematicCell(
+    id: drawn(cell.id),
+    kind: cell.kind,
+    type: cell.type,
+    ports: <SchematicPort>[
+      for (final port in cell.ports)
+        SchematicPort(
+          id: drawn(port.id),
+          name: port.name,
+          direction: port.direction,
+          side: port.side,
+        ),
+    ],
+  );
+  final box = FanoutSummary(
+    netId: -1,
+    index: 0,
+    driverPortId: 'port:clk',
+    groupBy: FanoutGroupBy.cellType,
+    groupKey: r'$dff',
+    sinkPortIds: <String>[for (final s in _box.sinkPortIds) drawn(s)],
+    edgeIds: <String>[for (final e in _box.edgeIds) '@top.u_regs/$e'],
+  );
+  return LaidOutGraph(
+    graph: SchematicGraph(
+      moduleName: 'top',
+      cells: <SchematicCell>[for (final c in plain.graph.cells) flop(c)],
+      boundaryPorts: plain.graph.boundaryPorts,
+      edges: <SchematicEdge>[
+        for (final e in plain.graph.edges)
+          SchematicEdge(
+            id: '@top.u_regs/${e.id}',
+            sourcePortId: drawnPin(e.sourcePortId),
+            targetPortId: drawnPin(e.targetPortId),
+            netId: -1,
+          ),
+      ],
+    ),
+    layout: NetlistLayout(
+      nodes: <NodePosition>[
+        for (final n in plain.layout.nodes)
+          if (n.id == _box.id)
+            NodePosition(id: box.id, bounds: n.bounds)
+          else
+            NodePosition(
+              id: n.id.startsWith('port:') ? n.id : drawn(n.id),
+              bounds: n.bounds,
+            ),
+      ],
+      edges: <EdgeRoute>[
+        for (final e in plain.layout.edges)
+          EdgeRoute(
+            id: e.id == _box.wireId ? box.wireId : '@top.u_regs/${e.id}',
+            points: e.points,
+          ),
+      ],
+      bounds: plain.layout.bounds,
+      fanoutSummaries: <FanoutSummary>[box],
+    ),
+    cone: ConeViewExtent(
+      request: const ConeViewRequest(
+        scope: _top,
+        root: SelectedElement.cell(cellId: 'g_out'),
+      ),
+      scopeCellCount: 1,
+      origins: <String, ElementOrigin>{
+        for (final c in plain.graph.cells)
+          drawn(c.id): ElementOrigin(scope: _regs, localId: c.id),
+        for (final e in plain.graph.edges)
+          '@top.u_regs/${e.id}': ElementOrigin(
+            scope: _regs,
+            localId: e.id,
+            localNetId: e.netId,
+          ),
+      },
+    ),
+  );
+}
+
 void main() {
-  /// Pumps the canvas over [_graph] in [locale] and clicks the summary box.
+  /// Pumps the canvas over [_graph] (or [graph]) in [locale] and clicks the
+  /// summary box.
   Future<ProviderContainer> openBox(
     WidgetTester tester, {
     Locale? locale,
+    LaidOutGraph Function() graph = _graph,
   }) async {
     final container = ProviderContainer(
       overrides: [
-        currentLaidOutGraphProvider.overrideWith((ref) async => _graph()),
+        currentLaidOutGraphProvider.overrideWith((ref) async => graph()),
       ],
     );
     addTearDown(container.dispose);
@@ -214,6 +313,25 @@ void main() {
         cellId: 'ff3',
         portId: 'ff3:CLK',
         portName: 'CLK',
+      ),
+    );
+  });
+
+  testWidgets('in a crossing cone a row selects the sink in its own scope', (
+    tester,
+  ) async {
+    final container = await openBox(tester, graph: _crossingGraph);
+
+    expect(find.text('top.u_regs.ff3.CLK'), findsOneWidget);
+    await tester.tap(find.text('top.u_regs.ff3.CLK'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(selectedElementProvider).primary,
+      const SelectedElement.port(
+        cellId: 'top.u_regs.ff3',
+        portId: 'top.u_regs.ff3:CLK',
+        portName: 'CLK',
+        origin: ElementOrigin(scope: _regs, localId: 'ff3'),
       ),
     );
   });

@@ -14,7 +14,8 @@ import 'package:netcrux/services/schematic/cone_crossing.dart';
 /// What the canvas draws for a cone that crossed module boundaries: one flat
 /// [graph] under drawn ids, the [frames] of the modules it crossed into, the
 /// [origins] of every drawn id of another scope, and the per-scope parts of
-/// the layout input ([scopes], for `buildElkConeLayoutInput`).
+/// the layout input ([scopes], for `buildElkConeLayoutInput`, each with the
+/// drawn net id of each of its nets, which its summary boxes take).
 @immutable
 class ConeDrawing {
   /// Creates a drawing.
@@ -328,6 +329,10 @@ ConeDrawing? coneDrawing(
           for (final port in members.boundaryPorts) port.substring(5),
         },
         frameInstances: members.frames,
+        netIds: <int, int>{
+          for (final MapEntry(key: (scope, net), :value) in netIds.entries)
+            if (scope == node) net: value,
+        },
       ),
     );
   }

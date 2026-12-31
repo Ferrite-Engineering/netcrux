@@ -7,12 +7,14 @@ import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 
 /// One scope's part of a cone that crosses module boundaries, for
 /// [buildElkConeLayoutInput]: what to build from the scope ([module],
@@ -30,6 +32,7 @@ class ElkConeScope {
     this.frameTitle = '',
     this.framePins = const <String>{},
     this.frameInstances = const <String>{},
+    this.netIds = const <int, int>{},
   });
 
   /// The scope's module, as the schematic draws it (`schematicScopeModule`).
@@ -65,6 +68,26 @@ class ElkConeScope {
 
   /// The scope's submodule instances drawn as frames, by cell id.
   final Set<String> frameInstances;
+
+  /// The net id each of the scope's nets is drawn with, by its id in the
+  /// scope's module, for every net with a drawn wire: empty for the cone's
+  /// own scope (empty [edgePrefix]), whose nets keep their ids; the negative
+  /// id the drawing gave each (scope, net) for any other.
+  final Map<int, int> netIds;
+
+  /// The id net [netId] of the scope is drawn with. Throws
+  /// [LayoutException] for a net of another scope the drawing gave no id,
+  /// which a summary box would otherwise draw under the wrong net.
+  int drawnNetId(int netId) {
+    if (edgePrefix.isEmpty) return netId;
+    final drawn = netIds[netId];
+    if (drawn == null) {
+      throw LayoutException(
+        'the cone gave no drawn id to net $netId of a module it crossed into',
+      );
+    }
+    return drawn;
+  }
 }
 
 /// The marker the input puts on the two halves of a wire that only passes
@@ -77,7 +100,7 @@ const String _viaNode = '#via';
 ///
 /// Each of [scopes] (outer scopes before the scopes inside them; the first is
 /// the outermost) is built as the walk in one scope builds its cone
-/// ([buildElkLayoutInput] with its `only`, selector banks not folded), then
+/// ([buildElkLayoutParts] with its `only`, selector banks not folded), then
 /// renamed by its prefixes and nested: the outermost scope's cells, boundary
 /// ports and wires at the root, every other scope's inside the node of the
 /// submodule instance it is drawn in. That node becomes a frame: a compound
@@ -93,26 +116,64 @@ const String _viaNode = '#via';
 /// [parseElkConeLayout] joins again: given directly, the engine routes such a
 /// wire around the outside of the frame.
 ///
+/// With [fanout] enabled, each scope's part is built with summary boxes:
+/// which nets are too wide is decided on the whole scope, as in a cone of
+/// one scope, and each such net's stack is renamed into drawn form with the
+/// scope's cells ([buildElkConeLayoutParts]). With it off (the default) such
+/// a net stays unrouted and the input is what it was before boxes reached
+/// these cones.
+///
 /// Numbers are written as integers, so the text is the same on every
 /// platform, and the same scopes give the same bytes.
 Map<String, Object?> buildElkConeLayoutInput(
   List<ElkConeScope> scopes, {
   CellSymbolGeometries symbols = CellSymbolGeometries.none,
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
+}) => buildElkConeLayoutParts(
+  scopes,
+  symbols: symbols,
+  liberty: liberty,
+  fanout: fanout,
+).input;
+
+/// [buildElkConeLayoutInput]'s input, and the summary-box stacks in it in
+/// drawn form, which `expandFanoutStacks` places after [parseElkConeLayout].
+///
+/// A stack of the cone's own scope keeps its net's id; a stack of another
+/// scope takes the negative id the drawing gave that (scope, net)
+/// ([ElkConeScope.drawnNetId]), so its node (`fanout:<id>`), pin, wire and
+/// boxes are unique across the scopes, and each box's wire
+/// (`e_<id>_fanout<i>`) is a wire of the net the drawing gave the scope's
+/// net, lit and dashed with it. Its driver and sinks are the drawn pins (a
+/// cell's pin after the scope's cell prefix, a boundary port the pin on the
+/// scope's frame or the outermost scope's drawn port), and the wires it
+/// stands for the drawn wires, so a row of its list names the sink in its
+/// own scope (`ConeViewExtent.place`).
+({Map<String, Object?> input, List<FanoutStack> fanouts})
+buildElkConeLayoutParts(
+  List<ElkConeScope> scopes, {
+  CellSymbolGeometries symbols = CellSymbolGeometries.none,
+  LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
 }) {
   final rootChildren = <Map<String, Object?>>[];
   final rootEdges = <Map<String, Object?>>[];
   final frames = <String, Map<String, Object?>>{};
+  final drawnStacks = <FanoutStack>[];
   var cellCount = 0;
 
   for (final scope in scopes) {
-    final (:input, banks: _) = buildElkLayoutInput(
+    final (:input, banks: _, :fanouts) = buildElkLayoutParts(
       scope.module,
       symbols: symbols,
       liberty: liberty,
       only: scope.only,
+      fanout: fanout,
       foldSelectorBanks: false,
     );
+    final stackNodeIds = <String>{for (final stack in fanouts) stack.nodeId};
+    final stackWireIds = <String>{for (final stack in fanouts) stack.wireId};
     final frameId = scope.frameId;
     final List<Map<String, Object?>> children;
     final List<Map<String, Object?>> edges;
@@ -149,6 +210,8 @@ Map<String, Object?> buildElkConeLayoutInput(
         }
         continue;
       }
+      // A summary-box stack goes in below, renamed into drawn form.
+      if (stackNodeIds.contains(id)) continue;
       cellCount++;
       final drawn = '${scope.cellPrefix}$id';
       final ports = (child['ports'] as List<Object?>?)
@@ -178,6 +241,7 @@ Map<String, Object?> buildElkConeLayoutInput(
 
     for (final edge
         in (input['edges']! as List<Object?>).cast<Map<String, Object?>>()) {
+      if (stackWireIds.contains(edge['id'])) continue;
       final id = '${scope.edgePrefix}${edge['id']! as String}';
       final source = (edge['sources']! as List<Object?>).single! as String;
       final target = (edge['targets']! as List<Object?>).single! as String;
@@ -205,10 +269,40 @@ Map<String, Object?> buildElkConeLayoutInput(
         'targets': <String>[pin(target)],
       });
     }
+
+    // Each summary-box stack of the scope, in drawn form, laid out with the
+    // scope's cells (in its frame, for a scope drawn in one).
+    for (final stack in fanouts) {
+      final netId = scope.drawnNetId(stack.netId);
+      final driver = pin(stack.driverPortId);
+      final drawn = FanoutStack(
+        netId: netId,
+        driverPortId: driver,
+        summaries: <FanoutSummary>[
+          for (final summary in stack.summaries)
+            FanoutSummary(
+              netId: netId,
+              index: summary.index,
+              driverPortId: driver,
+              groupBy: summary.groupBy,
+              groupKey: summary.groupKey,
+              sinkPortIds: List<String>.unmodifiable(<String>[
+                for (final sink in summary.sinkPortIds) pin(sink),
+              ]),
+              edgeIds: List<String>.unmodifiable(<String>[
+                for (final edge in summary.edgeIds) '${scope.edgePrefix}$edge',
+              ]),
+            ),
+        ],
+      );
+      drawnStacks.add(drawn);
+      children.add(drawn.elkNode());
+      edges.add(drawn.elkEdge());
+    }
   }
 
   const largeScopeCellThreshold = 500;
-  return <String, Object?>{
+  final input = <String, Object?>{
     'id': 'root',
     'layoutOptions': <String, Object?>{
       'elk.algorithm': 'layered',
@@ -224,6 +318,10 @@ Map<String, Object?> buildElkConeLayoutInput(
     'children': rootChildren,
     'edges': rootEdges,
   };
+  return (
+    input: input,
+    fanouts: List<FanoutStack>.unmodifiable(drawnStacks),
+  );
 }
 
 /// Turns the submodule instance's node [node] into the frame [scope] is

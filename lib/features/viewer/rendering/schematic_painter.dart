@@ -1589,6 +1589,10 @@ class SchematicCanvasRenderObject extends RenderBox {
     final selectedEdgeIds = _selectedEdgeIds();
     final selectedWireNetIds = _selectedWireNetIds();
     final dashedNets = _laidOut.layout.dashedNetIds;
+    // By the net the wire is drawn with: a wire of another module in a
+    // crossing cone carries its drawn net in the graph, not in its id.
+    bool isDashed(EdgeRoute edge) =>
+        dashedNets.isNotEmpty && dashedNets.contains(_drawnNetIdOf(edge));
     final activityOverride = _netActivityColorOverride;
     // While activity coloring is shown, a wire it has no color for recedes,
     // so it cannot be taken for a colored one.
@@ -1710,9 +1714,7 @@ class SchematicCanvasRenderObject extends RenderBox {
           // that light it, striped where they share it.
           final colors = _traceColorsOfEdge(edge.id);
           strokeTrace(
-            colors.length == 1 && dashedNets.contains(edge.netId)
-                ? dashedPath(path)
-                : path,
+            colors.length == 1 && isDashed(edge) ? dashedPath(path) : path,
             colors,
           );
           count++;
@@ -1728,10 +1730,7 @@ class SchematicCanvasRenderObject extends RenderBox {
       // A net with a summary box is drawn dashed: some of its sinks have no
       // wire of their own. A selected wire stays solid, so the selection
       // reads at a glance.
-      canvas.drawPath(
-        dashedNets.contains(edge.netId) ? dashedPath(path) : path,
-        paint,
-      );
+      canvas.drawPath(isDashed(edge) ? dashedPath(path) : path, paint);
       count++;
     }
     if (overview != null) {
@@ -2117,7 +2116,9 @@ class SchematicCanvasRenderObject extends RenderBox {
       for (var k = 0; k < candidateCount; k++) {
         final i = candidates == null ? k : candidates[k];
         final edge = wires[i];
-        final netId = edge.netId;
+        // A wire of another module in a crossing cone is marked by the net
+        // the drawing gave it (`crossingConeOverlayMarks`).
+        final netId = _drawnNetIdOf(edge);
         final look = netId == null ? null : marks.nets[netId];
         if (look == null || edge.points.length < 2) continue;
         if (selected.contains(edge.id)) continue;
