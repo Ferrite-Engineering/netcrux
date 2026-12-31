@@ -1,0 +1,8 @@
+Port clk
+ff1, $dff cell
+ff2, $dff cell
+ff3, $dff cell
+ff4, $adff cell
+Summary box DFF ×2. Press Enter to list its sinks.
+Summary box ADFF ×1. Press Enter to list its sinks.
+Port clk

@@ -2313,6 +2313,15 @@
       }
     }
   },
+  "schematicKeyboardFanoutSummary": "汇总框 {label}。按 Enter 键列出其汇点。",
+  "@schematicKeyboardFanoutSummary": {
+    "description": "Screen-reader announcement when the keyboard walk reaches a summary box of a high-fanout net; label is the box's own label such as DFF ×812. Enter opens the list of the sinks the box holds.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "schematicKeyboardNet": "线网 {name}",
   "@schematicKeyboardNet": {
     "description": "Screen-reader announcement when the keyboard selects a net on the schematic canvas; name is the net name, or its numeric id when the net is unnamed.",

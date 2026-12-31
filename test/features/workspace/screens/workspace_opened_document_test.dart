@@ -110,7 +110,16 @@ void main() {
         commands: const <String>['proc', 'exec -- touch /tmp/pwned'],
       ),
     );
-    await WorkspaceAppHarness.settle(tester);
+    // The refusal is read from disk and shown on a later frame: wait for its
+    // text rather than for a fixed number of frames.
+    await WorkspaceAppHarness.settleUntil(
+      tester,
+      () => find
+          .textContaining('custom Yosys command "exec"')
+          .evaluate()
+          .isNotEmpty,
+      reason: 'the refusal of the unvetted Yosys command',
+    );
 
     expect(h.root.read(netcruxWorkspaceProvider).value!.tabs, isEmpty);
     expect(find.textContaining('custom Yosys command "exec"'), findsOneWidget);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
@@ -30,11 +31,46 @@ class SchematicKeyboardNavigator {
   final LaidOutGraph laidOut;
 
   /// Cells and boundary ports that have a laid-out position, in reading
-  /// order.
+  /// order, then the summary boxes of high-fanout nets ([summaryBoxes]).
   ///
   /// Sorted once per scope and kept in the [SchematicSceneIndex]; every
   /// keypress used to rebuild and re-sort the whole list.
-  List<SelectedElement> get elements => _scene.readingOrder;
+  List<SelectedElement> get elements {
+    final boxes = summaryBoxes;
+    if (boxes.isEmpty) return _scene.readingOrder;
+    return _walkCache[laidOut] ??= <SelectedElement>[
+      ..._scene.readingOrder,
+      ...boxes,
+    ];
+  }
+
+  static final Expando<List<SelectedElement>> _walkCache =
+      Expando<List<SelectedElement>>('schematicKeyboardWalk');
+
+  static final Expando<List<SelectedElement>> _boxCache =
+      Expando<List<SelectedElement>>('schematicSummaryBoxes');
+
+  /// The summary boxes drawn in this scope, in layout order, each as the
+  /// wire the box ends: a box is selected as its net's wire, so the net
+  /// lights as it does for a click on any of its wires. The walk visits them
+  /// after every cell and boundary port, so the sinks a net draws come
+  /// before the box that stands for the rest.
+  List<SelectedElement> get summaryBoxes {
+    final summaries = laidOut.layout.fanoutSummaries;
+    if (summaries.isEmpty) return const <SelectedElement>[];
+    return _boxCache[laidOut] ??= <SelectedElement>[
+      for (final summary in summaries)
+        SelectedElementWire(edgeId: summary.wireId, netId: summary.netId),
+    ];
+  }
+
+  /// The summary box [element] is, or null for any other element.
+  FanoutSummary? summaryOf(SelectedElement element) => switch (element) {
+    SelectedElementWire(:final edgeId) => laidOut.layout.findFanoutSummary(
+      edgeId,
+    ),
+    _ => null,
+  };
 
   SchematicSceneIndex get _scene => SchematicSceneIndex.of(laidOut);
 
@@ -48,19 +84,26 @@ class SchematicKeyboardNavigator {
   }) {
     final list = elements;
     if (list.isEmpty) return const SelectedElement.none();
-    final index = _scene.readingIndexOf(anchorFor(current));
+    final anchor = anchorFor(current);
+    final boxIndex = summaryOf(anchor) == null
+        ? -1
+        : summaryBoxes.indexOf(anchor);
+    final index = boxIndex != -1
+        ? _scene.readingOrder.length + boxIndex
+        : _scene.readingIndexOf(anchor);
     if (index == -1) return forward ? list.first : list.last;
     return list[(index + (forward ? 1 : -1)) % list.length];
   }
 
   /// The element a net walk from [current] is anchored on: a cell or a
   /// boundary port is its own anchor, a pin's anchor is its cell, and a
-  /// wire's anchor is the element that drives it. None when [current] is
-  /// none or no longer drawn.
+  /// wire's anchor is the element that drives it (a summary box is its own
+  /// anchor). None when [current] is none or no longer drawn.
   SelectedElement anchorFor(SelectedElement current) => switch (current) {
     SelectedElementCell() || SelectedElementBoundaryPort() => current,
     SelectedElementPort(:final cellId) => SelectedElement.cell(cellId: cellId),
-    SelectedElementWire(:final edgeId) => _driverOf(edgeId),
+    SelectedElementWire(:final edgeId) =>
+      summaryOf(current) != null ? current : _driverOf(edgeId),
     SelectedElementNone() => const SelectedElement.none(),
   };
 
@@ -139,6 +182,8 @@ class SchematicKeyboardNavigator {
           laidOut.layout.findNode(cellId)?.bounds,
         SelectedElementBoundaryPort(:final portId) =>
           laidOut.layout.findNode(portId)?.bounds,
+        final SelectedElementWire box =>
+          laidOut.layout.findNode(summaryOf(box)?.id ?? '')?.bounds,
         _ => null,
       };
 
