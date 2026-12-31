@@ -14,14 +14,31 @@ import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/services/schematic/declared_cell_ports.dart';
 import 'package:netcrux/services/schematic/net_edge_enumeration.dart';
 import 'package:netcrux/services/schematic/schematic_scope_module.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
+
+/// A scope as the schematic draws it ([SchematicGraphBuilder.scope]).
+@immutable
+class SchematicScope {
+  /// Pairs a scope's [graph] with the [module] it is drawn from.
+  const SchematicScope({required this.graph, required this.module});
+
+  /// What the canvas paints.
+  final SchematicGraph graph;
+
+  /// The module [graph] is drawn from and the layout lays out
+  /// ([schematicScopeModule]): the scope's own module when nothing in it is
+  /// hidden or added.
+  final Module module;
+}
 
 /// Derives a renderable [SchematicGraph] for the scope addressed by a
 /// [HierarchyNode] in a [NetlistModel].
 ///
 /// Pure function — no caching, no I/O, no isolate boundary. The
-/// service is a no-state class only so it can be swapped out via
-/// Riverpod for diagnostic instrumentation or alternative cell-kind
-/// taxonomies later.
+/// laid-out graph provider has `ElkLayoutPrep` run it in steps between
+/// frames ([scopeSteps]) for a large scope. The service is a no-state class
+/// only so it can be swapped out via Riverpod for diagnostic
+/// instrumentation or alternative cell-kind taxonomies later.
 ///
 /// The builder *only* walks one scope. It does not descend into child
 /// instances — the schematic canvas paints whatever is at the current
@@ -41,10 +58,10 @@ class SchematicGraphBuilder {
   /// ([schematicScopeModule]).
   final LibertyCellSymbols liberty;
 
-  /// How many whole-scope graphs [build] has built in this isolate. A test
-  /// reads it before and after an action to assert the action built none:
-  /// building walks every cell of the scope, which a scope held back for its
-  /// size must not pay for a lookup.
+  /// How many whole-scope graphs [build], [scope] and [scopeSteps] have
+  /// built in this isolate. A test reads it before and after an action to
+  /// assert the action built none: building walks every cell of the scope,
+  /// which a scope held back for its size must not pay for a lookup.
   @visibleForTesting
   static int buildCount = 0;
 
@@ -57,17 +74,56 @@ class SchematicGraphBuilder {
   /// leaves out are not drawn ([schematicScopeModule]); the layout pipeline
   /// lays out the same module, so each cell and pin has a place.
   SchematicGraph build(NetlistModel model, HierarchyNode node) {
-    buildCount++;
     final resolved = node.resolve(model);
-    if (resolved == null) return SchematicGraph.empty;
-    final module = schematicScopeModule(model, resolved, liberty: liberty);
-    final driven = drivenNetIds(module);
-    final initByNet = initValuesByNetId(module);
+    if (resolved == null) {
+      buildCount++;
+      return SchematicGraph.empty;
+    }
+    return scope(model, resolved).graph;
+  }
 
-    final cells = <SchematicCell>[
-      for (final cell in module.cells.values)
-        _schematicCell(cell, driven, initByNet),
-    ];
+  /// The scope [module] of [model] as the schematic draws it: its graph, as
+  /// [build] gives it, and the module the graph is drawn from and the
+  /// layout lays out ([schematicScopeModule]).
+  ///
+  /// Of [model] only the port lists of its modules are read (to draw a
+  /// cell's unconnected ports), so a model holding nothing else gives the
+  /// same scope.
+  SchematicScope scope(NetlistModel model, Module module) {
+    final result = WorkStepResult<SchematicScope>();
+    drainWorkSteps(scopeSteps(model, module, result));
+    return result.value;
+  }
+
+  /// [scope] as a step generator: the same graph and module, left in
+  /// [result] by the last step. Each step handles about [kWorkStepItems]
+  /// cells, ports or nets, the derivation of the module included
+  /// ([schematicScopeModuleSteps]), so a caller that runs the steps with
+  /// the event loop free between them never blocks it for the whole scope.
+  Iterable<void> scopeSteps(
+    NetlistModel model,
+    Module scope,
+    WorkStepResult<SchematicScope> result,
+  ) sync* {
+    buildCount++;
+    final derived = WorkStepResult<Module>();
+    yield* schematicScopeModuleSteps(model, scope, derived, liberty: liberty);
+    final module = derived.value;
+    yield null;
+    final driven = <int>{};
+    final drivers = module.cells.values.iterator;
+    while (_addDrivenCellNets(drivers, driven)) {
+      yield null;
+    }
+    _addDrivenPortNets(module, driven);
+    final initByNet = initValuesByNetId(module);
+    yield null;
+
+    final cells = <SchematicCell>[];
+    final drawn = module.cells.values.iterator;
+    while (_addCells(drawn, cells, driven, initByNet)) {
+      yield null;
+    }
 
     final boundaryPorts = <SchematicBoundaryPort>[
       for (final entry in module.ports.entries)
@@ -81,16 +137,48 @@ class SchematicGraphBuilder {
 
     // The shared enumeration `buildElkInput` lays out, so every routed
     // edge carries the id the graph gives the same wire.
-    final edges = <SchematicEdge>[
-      for (final group in enumerateNetEdges(module)) ...group.edges,
-    ];
+    final groups = WorkStepResult<List<NetEdges>>();
+    yield* enumerateNetEdgesSteps(module, groups);
+    final edges = <SchematicEdge>[];
+    final wires = groups.value.iterator;
+    while (_addEdges(wires, edges)) {
+      yield null;
+    }
 
-    return SchematicGraph(
-      moduleName: module.name,
-      cells: cells,
-      boundaryPorts: boundaryPorts,
-      edges: edges,
+    result.value = SchematicScope(
+      graph: SchematicGraph(
+        moduleName: module.name,
+        cells: cells,
+        boundaryPorts: boundaryPorts,
+        edges: edges,
+      ),
+      module: module,
     );
+  }
+
+  /// Adds the drawn cell of each of up to [kWorkStepItems] more [cells];
+  /// false once [cells] is exhausted.
+  bool _addCells(
+    Iterator<Cell> cells,
+    List<SchematicCell> into,
+    Set<int> driven,
+    Map<int, String> initByNet,
+  ) {
+    for (var n = 0; n < kWorkStepItems; n++) {
+      if (!cells.moveNext()) return false;
+      into.add(_schematicCell(cells.current, driven, initByNet));
+    }
+    return true;
+  }
+
+  /// Adds the edges of up to [kWorkStepItems] more net [groups]; false once
+  /// [groups] is exhausted.
+  static bool _addEdges(Iterator<NetEdges> groups, List<SchematicEdge> into) {
+    for (var n = 0; n < kWorkStepItems; n++) {
+      if (!groups.moveNext()) return false;
+      into.addAll(groups.current.edges);
+    }
+    return true;
   }
 
   /// The cell [cellId] of [module] described as [build] would draw it, the
@@ -174,25 +262,42 @@ class SchematicGraphBuilder {
   @visibleForTesting
   static Set<int> drivenNetIds(Module module) {
     final driven = <int>{};
-    void addBits(Iterable<BitRef> bits) {
-      for (final bit in bits) {
-        if (bit is NetBit) driven.add(bit.netId);
-      }
-    }
+    final cells = module.cells.values.iterator;
+    while (_addDrivenCellNets(cells, driven)) {}
+    _addDrivenPortNets(module, driven);
+    return driven;
+  }
 
-    for (final cell in module.cells.values) {
+  /// Adds the nets the outputs and inouts of up to [kWorkStepItems] more
+  /// [cells] drive to [driven]; false once [cells] is exhausted.
+  static bool _addDrivenCellNets(Iterator<Cell> cells, Set<int> driven) {
+    for (var n = 0; n < kWorkStepItems; n++) {
+      if (!cells.moveNext()) return false;
+      final cell = cells.current;
       for (final entry in cell.connections.entries) {
         final direction = cell.portDirections[entry.key];
         if (direction == PortDirection.output ||
             direction == PortDirection.inout) {
-          addBits(entry.value);
+          _addNetBits(entry.value, driven);
         }
       }
     }
+    return true;
+  }
+
+  /// Adds the nets [module]'s input and inout ports drive to [driven].
+  static void _addDrivenPortNets(Module module, Set<int> driven) {
     for (final port in module.ports.values) {
-      if (port.direction != PortDirection.output) addBits(port.bits);
+      if (port.direction != PortDirection.output) {
+        _addNetBits(port.bits, driven);
+      }
     }
-    return driven;
+  }
+
+  static void _addNetBits(Iterable<BitRef> bits, Set<int> into) {
+    for (final bit in bits) {
+      if (bit is NetBit) into.add(bit.netId);
+    }
   }
 
   /// The `init` attribute of every net in [module] that carries one, keyed

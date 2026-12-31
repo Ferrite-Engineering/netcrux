@@ -26,9 +26,10 @@ import '../helpers/flattened_scope.dart';
 
 /// The calling-isolate cost of laying out the committed `grid_100k` design
 /// (100,000 cells, one flat scope): each step of the path "Lay out anyway"
-/// starts, timed on its own, and the longest stretch the calling isolate's
-/// event loop was blocked while `ElkLayoutService.layout` ran with an
-/// instant solver. Rows go to `build/perf/layout_pipeline.jsonl`
+/// starts, timed on its own, the longest stretch the calling isolate's
+/// event loop was blocked while each step ran where `ElkLayoutPrep` runs it
+/// (the scope's schematic included), and while `ElkLayoutService.layout`
+/// ran with an instant solver. Rows go to `build/perf/layout_pipeline.jsonl`
 /// (gitignored) and to stdout.
 ///
 /// Gated behind `--dart-define=RUN_BENCHMARKS=true`.
@@ -143,9 +144,14 @@ void main() {
         'workerDecodeBlockedMs': workerAllocBlockedMs,
       });
 
-      // Each step of the off-isolate prep on its own.
+      // Each step of the off-isolate prep on its own: the scope's schematic
+      // (the graph step above, `graphMs`, built where the input is), the
+      // input and the parse.
       for (var run = 0; run < 2; run++) {
         const prep = ElkLayoutPrep.offIsolate();
+        final schematicBlockedMs = await _longestBlock(
+          () => prep.schematicScope(model, module),
+        );
         final prepareBlockedMs = await _longestBlock(
           () => prep.prepare(ElkInputRequest(patched)),
         );
@@ -155,8 +161,23 @@ void main() {
         record(<String, Object?>{
           'path': 'offIsolateSteps',
           'run': run,
+          'schematicBlockedMs': schematicBlockedMs,
           'prepareBlockedMs': prepareBlockedMs,
           'parseBlockedMs': parseBlockedMs,
+        });
+      }
+
+      // The scope's schematic in steps between frames (web).
+      for (var run = 0; run < 2; run++) {
+        final stopwatch = Stopwatch()..start();
+        final schematicBlockedMs = await _longestBlock(
+          () => const ElkLayoutPrep.sliced().schematicScope(model, module),
+        );
+        record(<String, Object?>{
+          'path': 'slicedSteps',
+          'run': run,
+          'schematicWallMs': stopwatch.elapsedMilliseconds,
+          'schematicBlockedMs': schematicBlockedMs,
         });
       }
 

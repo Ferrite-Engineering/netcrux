@@ -39,8 +39,10 @@ part 'current_laid_out_graph_provider.g.dart';
 /// Composition:
 ///   1. `loadedNetlistProvider` → NetlistModel?
 ///   2. `hierarchyTreeProvider.selected` → HierarchyNode?
-///   3. SchematicGraphBuilder → SchematicGraph (skipped, with an empty
-///      result, for a scope above the layout limit: `scopeLayoutGateProvider`)
+///   3. SchematicGraphBuilder → SchematicGraph, through
+///      `ElkLayoutService.schematicScope`, in steps between frames for a
+///      large scope (skipped, with an empty result, for a scope above the
+///      layout limit: `scopeLayoutGateProvider`)
 ///   4. ElkLayoutService → NetlistLayout
 ///   5. Pair (3) + (4) → LaidOutGraph
 ///
@@ -105,7 +107,26 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
     ),
   );
 
-  final graph = SchematicGraphBuilder(liberty: liberty).build(model, node);
+  final service = ref.read(elkLayoutServiceProvider);
+  // Leaving this scope (a new selection rebuilds the provider), entering or
+  // leaving a cone view, or closing the tab abandons a schematic build or a
+  // solve still running for it. The native engine stops at its next check
+  // and its worker stays warm; on web the Web Worker is terminated.
+  // Without this a slow scope kept a core busy after the user had moved on,
+  // and the next layout queued behind it. The progress view's Cancel takes
+  // the same path.
+  ref.onDispose(service.cancelInFlightLayout);
+
+  // The scope's schematic, and the module the layout lays out, built in
+  // steps between frames for a large scope. On a 100,000-cell scope the
+  // build is a few hundred milliseconds, and done in one piece it froze the
+  // window right after Lay out anyway (netcrux#97).
+  final schematic = await service.schematicScope(
+    model,
+    module,
+    liberty: liberty,
+  );
+  final graph = schematic.graph;
   if (graph.isEmpty) return LaidOutGraph.empty;
 
   // A cone view of this scope lays out the cone instead of the scope. The
@@ -122,16 +143,6 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   final transitive = coneHere != null && coneDepth == null
       ? ref.watch(transitiveConeResolverProvider)
       : null;
-
-  final service = ref.read(elkLayoutServiceProvider);
-  // Leaving this scope (a new selection rebuilds the provider), entering or
-  // leaving a cone view, or closing the tab abandons a solve still running
-  // for it. The native engine stops at its next check and its worker stays
-  // warm; on web the Web Worker is terminated.
-  // Without this a slow scope kept a core busy after the user had moved on,
-  // and the next layout queued behind it. The progress view's Cancel takes
-  // the same path.
-  ref.onDispose(service.cancelInFlightLayout);
 
   TraceOverlay? members;
   ConeDrawing? drawing;
@@ -239,7 +250,7 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
     // The same module the graph builder draws from, so every pin it adds
     // for a declared-but-unconnected port has a place, and the cells it
     // hides take no room.
-    final patched = schematicScopeModule(model, module, liberty: liberty);
+    final patched = schematic.module;
     final shown = members == null ? graph : coneSubgraph(graph, members);
     final layout = await service.layout(
       patched,

@@ -6,6 +6,7 @@ import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/netlist/port_direction.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
 
 /// The ports a cell of [type] declares, in declaration order, with their
 /// directions, or `null` when nothing in [model] or the Yosys cell library
@@ -35,8 +36,37 @@ Map<String, PortDirection>? declaredPortsFor(NetlistModel model, String type) {
 /// input of a design without such cells does not change. An added port is
 /// placed in declaration order among the connected ones.
 Module withDeclaredCellPorts(NetlistModel model, Module module) {
-  Map<String, Cell>? patched;
-  for (final entry in module.cells.entries) {
+  final result = WorkStepResult<Module>();
+  drainWorkSteps(withDeclaredCellPortsSteps(model, module, result));
+  return result.value;
+}
+
+/// [withDeclaredCellPorts] as a step generator: the same module, left in
+/// [result] by the last step, each step handling about [kWorkStepItems]
+/// cells ([drainWorkSteps]).
+Iterable<void> withDeclaredCellPortsSteps(
+  NetlistModel model,
+  Module module,
+  WorkStepResult<Module> result,
+) sync* {
+  final patch = CellPatch(module);
+  final cells = module.cells.entries.iterator;
+  while (_addDeclaredPorts(model, cells, patch)) {
+    yield null;
+  }
+  result.value = patch.result;
+}
+
+/// Adds the declared-but-unconnected ports of up to [kWorkStepItems] more
+/// [cells] into [patch]; false once [cells] is exhausted.
+bool _addDeclaredPorts(
+  NetlistModel model,
+  Iterator<MapEntry<String, Cell>> cells,
+  CellPatch patch,
+) {
+  for (var n = 0; n < kWorkStepItems; n++) {
+    if (!cells.moveNext()) return false;
+    final entry = cells.current;
     final cell = entry.value;
     final declared = declaredPortsFor(model, cell.type);
     if (declared == null) continue;
@@ -51,12 +81,12 @@ Module withDeclaredCellPorts(NetlistModel model, Module module) {
         if (!cell.connections.containsKey(name)) name: declared[name]!,
       ...cell.portDirections,
     };
-    (patched ??= Map<String, Cell>.of(module.cells))[entry.key] = cell.copyWith(
-      connections: connections,
-      portDirections: directions,
+    patch.replace(
+      entry.key,
+      cell.copyWith(connections: connections, portDirections: directions),
     );
   }
-  return patched == null ? module : module.copyWith(cells: patched);
+  return true;
 }
 
 const PortDirection _in = PortDirection.input;

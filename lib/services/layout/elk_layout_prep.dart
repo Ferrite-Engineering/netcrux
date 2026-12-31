@@ -10,19 +10,24 @@ import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
-import 'package:netcrux/domain/models/netlist/module.dart';
+import 'package:netcrux/domain/models/netlist/netlist_model.dart';
+import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/layout/selector_bank.dart';
+import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
 
 /// Where [ElkLayoutService.layout] builds a scope's ELK input and reads the
 /// engine's result: the two steps around the solve whose cost grows with
 /// the scope. On a 100,000-cell scope each is seconds of work, and done on
 /// the UI isolate in one piece it froze the window for that long, once when
-/// the layout started and once when it finished.
+/// the layout started and once when it finished. Before either, the scope's
+/// schematic ([schematicScope], [ElkLayoutService.schematicScope]), a few
+/// hundred milliseconds on such a scope, is built in steps between frames.
 ///
-/// Every kind produces the same input text, the same cache key and the same
-/// layout; they differ only in where the work runs.
+/// Every kind produces the same input text, the same cache key, the same
+/// layout and the same schematic; they differ only in where the work runs.
 abstract class ElkLayoutPrep {
   const ElkLayoutPrep._();
 
@@ -44,6 +49,15 @@ abstract class ElkLayoutPrep {
   /// where they cost less than starting an isolate, and so is a cone view's
   /// input ([ElkInputRequest.only]), a small part of a scope that may be too
   /// large to copy.
+  ///
+  /// The scope's schematic ([schematicScope]) of a module of [inlineBelow]
+  /// entries or more is built on the calling isolate in steps of about
+  /// [sliceBudget], with the event loop free between them, not on another
+  /// isolate: the isolates share one heap, and the pauses the other
+  /// isolate's copy of the module and its allocations cause the calling
+  /// isolate are longer than the steps (on a 100,000-cell scope, 137 to 226
+  /// ms against 9 to 15 ms in
+  /// `test/benchmarks/layout_pipeline_bench_test.dart`).
   const factory ElkLayoutPrep.offIsolate({
     int inlineBelow,
     int parseInlineBelow,
@@ -52,9 +66,10 @@ abstract class ElkLayoutPrep {
 
   /// On the calling isolate, in slices of about [budget] with the event
   /// loop free between them, so frames keep coming (web, which has no
-  /// isolates). The input's encoding and hash and the result's reading are
-  /// sliced finely; the input build and the result's JSON decode run as one
-  /// step each.
+  /// isolates). The input's encoding and hash, the result's reading and the
+  /// scope's schematic ([schematicScope], [SchematicGraphBuilder.scopeSteps])
+  /// are sliced finely; the input build and the result's JSON decode run as
+  /// one step each.
   const factory ElkLayoutPrep.sliced({Duration budget}) = _SlicedPrep;
 
   /// Builds, encodes and keys [request]'s input ([prepareElkInput]).
@@ -73,6 +88,21 @@ abstract class ElkLayoutPrep {
     List<FanoutStack> fanouts = const <FanoutStack>[],
     Future<void>? abandon,
   });
+
+  /// The scope [scope] of [model] as the schematic draws it, with the cell
+  /// libraries [liberty] ([SchematicGraphBuilder.scope]): the graph the
+  /// canvas paints and the module the layout lays out. Every kind gives
+  /// the same graph, with the same cell, pin and edge ids, and the same
+  /// module. On a 100,000-cell scope this is a few hundred milliseconds of
+  /// work, done before the layout input is built, and done on the UI
+  /// isolate in one piece it froze the window after "Lay out anyway".
+  /// [abandon] as for [prepare].
+  Future<SchematicScope> schematicScope(
+    NetlistModel model,
+    Module scope, {
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+    Future<void>? abandon,
+  });
 }
 
 class _InlinePrep extends ElkLayoutPrep {
@@ -83,6 +113,14 @@ class _InlinePrep extends ElkLayoutPrep {
     ElkInputRequest request, {
     Future<void>? abandon,
   }) async => prepareElkInput(request);
+
+  @override
+  Future<SchematicScope> schematicScope(
+    NetlistModel model,
+    Module scope, {
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+    Future<void>? abandon,
+  }) async => SchematicGraphBuilder(liberty: liberty).scope(model, scope);
 
   @override
   Future<NetlistLayout> parse(
@@ -125,6 +163,29 @@ class _IsolatePrep extends ElkLayoutPrep {
       return prepareElkInput(request);
     }
     return await _prepareOnWorker(request, sliceBudget, abandon);
+  }
+
+  @override
+  Future<SchematicScope> schematicScope(
+    NetlistModel model,
+    Module scope, {
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+    Future<void>? abandon,
+  }) async {
+    final entries =
+        scope.ports.length +
+        scope.cells.length +
+        scope.nets.length +
+        scope.memories.length;
+    if (entries < inlineBelow) {
+      return SchematicGraphBuilder(liberty: liberty).scope(model, scope);
+    }
+    return await _schematicInSteps(
+      model,
+      scope,
+      liberty,
+      _Slicer(sliceBudget, abandon),
+    );
   }
 
   @override
@@ -499,6 +560,14 @@ class _SlicedPrep extends ElkLayoutPrep {
   }
 
   @override
+  Future<SchematicScope> schematicScope(
+    NetlistModel model,
+    Module scope, {
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+    Future<void>? abandon,
+  }) => _schematicInSteps(model, scope, liberty, _Slicer(budget, abandon));
+
+  @override
   Future<NetlistLayout> parse(
     String resultJson,
     List<SelectorBank> banks, {
@@ -560,6 +629,25 @@ class _Slicer {
     if (_abandoned) throw const LayoutCancelledException();
     _watch.reset();
   }
+}
+
+/// [SchematicGraphBuilder.scope], its steps run with a pause whenever
+/// [slicer]'s budget is used: the same graph and module, built between
+/// frames.
+Future<SchematicScope> _schematicInSteps(
+  NetlistModel model,
+  Module scope,
+  LibertyCellSymbols liberty,
+  _Slicer slicer,
+) async {
+  final result = WorkStepResult<SchematicScope>();
+  final steps = SchematicGraphBuilder(
+    liberty: liberty,
+  ).scopeSteps(model, scope, result).iterator;
+  while (steps.moveNext()) {
+    if (slicer.due) await slicer.pause();
+  }
+  return result.value;
 }
 
 /// `jsonEncode(input)`, produced a list element at a time with a pause
