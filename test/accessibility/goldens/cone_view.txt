@@ -1,4 +1,4 @@
-# Tab walk: 26 stops, cycles
+# Tab walk: 27 stops, cycles
 1. [Details dock grouping] Inspector button
 2. [Panel dock grouping] Diagnostics button
 3. Statistics button collapsed
@@ -23,5 +23,6 @@
 22. top 1 cell button expanded selected
 23. [Cone direction grouping] Fan-in button selected
 24. Cone depth button collapsed 2 levels
-25. Show Whole Scope button
-26. Schematic: 1 cell, 0 nets text
+25. Stay in this scope switch off
+26. Show Whole Scope button
+27. Schematic: 1 cell, 0 nets text

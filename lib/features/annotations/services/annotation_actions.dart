@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/analysis/analysis_panel_kind.dart';
 import 'package:netcrux/domain/models/annotation.dart';
@@ -180,9 +180,15 @@ void openAnnotationForTarget(
 /// Maps a [SelectedElement] union value to a [AnnotationTarget].
 /// Returns null for the [SelectedElementNone] sentinel — there is no
 /// stable target to annotate.
+///
+/// Also null for an element of another module drawn in a cone view (one
+/// with an [SelectedElement.origin]): an annotation is read in the module of
+/// the scope on show, which does not hold it. Cone View on the element moves
+/// to its own scope, where it can be annotated.
 AnnotationTarget? mapSelectionToAnnotationTarget(
   SelectedElement selection,
 ) {
+  if (selection.origin != null) return null;
   return switch (selection) {
     SelectedElementNone() => null,
     SelectedElementCell(:final cellId) => AnnotationTarget(

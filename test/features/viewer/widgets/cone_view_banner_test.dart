@@ -3,7 +3,7 @@
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_license/crux_license.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -21,6 +21,7 @@ import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
@@ -79,6 +80,16 @@ class _Resolver implements TransitiveConeResolver {
     SelectedElement root,
     ConeOfInfluenceMode mode,
   ) async => TraceOverlay.empty;
+
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async => CrossingCone(
+    scope: graphs.scope,
+    scopes: {graphs.scope: const ConeScopeMembers()},
+  );
 }
 
 Future<ProviderContainer> _pump(
@@ -221,14 +232,15 @@ void main() {
   testWidgets('each control is a Tab stop', (tester) async {
     await _pump(tester);
     final focused = <FocusNode?>[];
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       focused.add(FocusManager.instance.primaryFocus);
     }
-    // Direction, depth, Show Whole Scope, then round to the first again.
-    expect(focused.take(3).toSet(), hasLength(3));
-    expect(focused[3], focused[0]);
+    // Direction, depth, Stay in this scope, Show Whole Scope, then round to
+    // the first again.
+    expect(focused.take(4).toSet(), hasLength(4));
+    expect(focused[4], focused[0]);
   });
 
   testWidgets('locale sweep', (tester) async {

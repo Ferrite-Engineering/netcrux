@@ -1,9 +1,9 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
 
 /// One port of a cell whose interface is known without its body: a Liberty
 /// pin, or a port declared in the header of a Verilog cell model.

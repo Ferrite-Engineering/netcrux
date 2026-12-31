@@ -25,6 +25,12 @@
     {"golden": "connections/completed_net_unlinked.json", "tool": "connections", "arguments": {"design": ["counter.json"], "name": "spare"}},
     {"golden": "connections/usage_error.json", "tool": "connections", "door": "mcp", "arguments": {"design": ["counter.json"]}},
     {"golden": "connections/input_error.json", "tool": "connections", "arguments": {"design": ["counter.json"], "name": "top.nope"}},
-    {"golden": "connections/engine_error.json", "tool": "connections", "yosys": "fails", "arguments": {"design": ["top.v", "inc.v"], "name": "top.n"}}
+    {"golden": "connections/engine_error.json", "tool": "connections", "yosys": "fails", "arguments": {"design": ["top.v", "inc.v"], "name": "top.n"}},
+
+    {"golden": "render/usage_error.json", "tool": "render", "arguments": {"design": ["counter.json"], "svg": "out.pdf"}},
+    {"golden": "render/usage_error_outside.json", "tool": "render", "door": "mcp", "arguments": {"design": ["counter.json"], "svg": "../outside.svg"}},
+    {"golden": "render/input_error.json", "tool": "render", "arguments": {"design": ["counter.json"], "cone": ["top.nope"], "svg": "never.svg"}},
+    {"golden": "render/engine_error.json", "tool": "render", "yosys": "fails", "arguments": {"design": ["top.v", "inc.v"], "svg": "never.svg"}},
+    {"golden": "render/engine_error_layout.json", "tool": "render", "elk": "missing", "arguments": {"design": ["counter.json"], "svg": "never.svg"}}
   ]
 }

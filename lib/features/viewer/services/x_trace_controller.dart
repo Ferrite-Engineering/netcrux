@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/interfaces/x_trace_service.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/trace_root_label.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
@@ -64,19 +65,31 @@ class XTraceController {
       inFlight.set(running: false);
     }
     resultNotifier.set(result);
-    overlayNotifier.set(overlayFor(result));
+    // Added beside the traces already on show (a cone, a fan-in), each in its
+    // own colour. A trace from the same root replaces the earlier one.
+    final root = selection.primary;
+    overlayNotifier.add(
+      root: root,
+      rootLabel: traceRootLabel(root, laidOut),
+      source: TraceSource.xTrace,
+      members: overlayFor(result),
+    );
     return result.chain.length;
   }
 
-  /// Clears the chain AND the overlay it painted.
+  /// Clears the chain AND the trace it painted.
   ///
   /// Both halves matter: clearing only the result would leave the schematic
-  /// dimmed around a cone the panel no longer lists. The panel itself stays
-  /// open and falls back to its empty state — closing is the dock tab's `×`,
-  /// which is a different affordance with a different meaning.
+  /// dimmed around a cone the panel no longer lists. Only the X-trace's own
+  /// trace goes; a cone or fan-in trace on show beside it stays. The panel
+  /// itself stays open and falls back to its empty state — closing is the
+  /// dock tab's `×`, which is a different affordance with a different
+  /// meaning.
   void clear() {
     _container.read(xTraceResultProvider.notifier).clear();
-    _container.read(traceOverlayProvider.notifier).clear();
+    _container
+        .read(traceOverlayProvider.notifier)
+        .removeSource(TraceSource.xTrace);
   }
 }
 
@@ -85,13 +98,11 @@ class XTraceController {
 ///
 /// `TraceOverlayMode.fanin` because a back cone *is* a fanin; this deliberately
 /// reuses the cone-of-influence overlay machinery exactly as `XTraceStep`'s own
-/// doc comment prescribes, so X-trace costs no new painting code. The coupling
-/// that follows is accepted: `traceOverlayProvider` is shared with
-/// cone-of-influence, so Escape (`clearOverlay`) and `clearConeOfInfluence`
-/// both un-dim the canvas while the panel still lists the chain. Escape meaning
-/// "un-dim" is consistent across the app, and the chain is not lost — a
-/// dedicated X-trace overlay would instead require the painter to merge two
-/// overlays, which is a canvas change for a cosmetic gain.
+/// doc comment prescribes, so X-trace costs no new painting code. The chain is
+/// one trace among those `traceOverlayProvider` holds: beside a cone it takes
+/// its own colour, Escape (`clearOverlay`) clears it with every other trace
+/// while the panel still lists the chain, and Clear Cone of Influence leaves
+/// it alone.
 TraceOverlay overlayFor(XTraceResult result) {
   if (result.isEmpty) return TraceOverlay.empty;
   return TraceOverlay(

@@ -3,22 +3,35 @@
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings/crux_settings.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/enums/elaboration_time_limit.dart';
 import 'package:netcrux/domain/enums/yosys_path_mode.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/settings/screens/settings_screen.dart';
 import 'package:netcrux/features/settings/widgets/color_theme_section.dart';
+import 'package:netcrux/features/settings/widgets/fanout_summary_tile.dart';
+import 'package:netcrux/features/settings/widgets/layout_cell_limit_tile.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/remote/cxp/netcrux_cxp_binding.dart';
 import 'package:netcrux/services/settings/netcrux_settings_codec.dart';
+import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
 import 'package:netcrux/services/yosys/yosys_executable_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/fake_slang_availability_service.dart';
+
+/// The layout limit's control: the Engines page holds a second int
+/// control, the high fan-out limit's.
+Finder _layoutLimitControl() => find.descendant(
+  of: find.byType(LayoutCellLimitTile),
+  matching: find.byType(CruxSegmentedControl<int>),
+);
 
 /// Drives each Settings category's tiles through the real screen, so the
 /// settings-write path (segmented buttons, switches, text fields →
@@ -43,6 +56,10 @@ Future<ProviderContainer> _pump(
         const CruxCxpSettings(enabled: true, port: 54323),
       ),
       cruxCxpRuntimeProvider.overrideWith((_) async => null),
+      // Engines shows whether Yosys has yosys-slang; no Yosys is spawned.
+      yosysAvailabilityServiceProvider.overrideWithValue(
+        FakeSlangAvailabilityService(),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -205,7 +222,7 @@ void main() {
     await _openCategory(tester, l10n.settingsEnginesSection);
     expect(find.text(l10n.settingsLayoutCellLimitLabel), findsWidgets);
     final control = tester.widget<CruxSegmentedControl<int>>(
-      find.byType(CruxSegmentedControl<int>),
+      _layoutLimitControl(),
     );
     expect(control.segments.map((s) => s.value), [
       20000,
@@ -219,7 +236,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(CruxSegmentedControl<int>),
+        of: _layoutLimitControl(),
         matching: find.text(l10n.settingsLayoutCellLimitNone),
       ),
     );
@@ -268,7 +285,7 @@ void main() {
 
     await _openCategory(tester, l10n.settingsEnginesSection);
     final control = tester.widget<CruxSegmentedControl<int>>(
-      find.byType(CruxSegmentedControl<int>),
+      _layoutLimitControl(),
     );
     expect(control.segments.map((s) => s.value), [
       20000,
@@ -279,6 +296,52 @@ void main() {
       0,
     ]);
     expect(control.selected, 55000);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Engines → the high fan-out limit offers powers of two and Off, '
+      'the grouping three choices, and both are saved', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = await _pump(tester);
+    final l10n = await l10nFor(const Locale('en'));
+
+    await _openCategory(tester, l10n.settingsEnginesSection);
+    expect(find.text(l10n.settingsFanoutSummaryLimitLabel), findsWidgets);
+    final limit = find.descendant(
+      of: find.byType(FanoutSummaryTile),
+      matching: find.byType(CruxSegmentedControl<int>),
+    );
+    final control = tester.widget<CruxSegmentedControl<int>>(limit);
+    expect(control.segments.map((s) => s.value), [16, 32, 64, 128, 0]);
+    expect(control.selected, 32);
+
+    await tester.ensureVisible(limit);
+    await tester.tap(
+      find.descendant(
+        of: limit,
+        matching: find.text(l10n.settingsFanoutSummaryLimitOff),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_settings(container).fanoutSummaryLimit, 0);
+
+    final grouping = find.byType(CruxSegmentedControl<FanoutGroupBy>);
+    expect(
+      tester.widget<CruxSegmentedControl<FanoutGroupBy>>(grouping).selected,
+      FanoutGroupBy.cellType,
+    );
+    await tester.ensureVisible(grouping);
+    await tester.tap(
+      find.descendant(
+        of: grouping,
+        matching: find.text(l10n.settingsFanoutGroupByPinRole),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_settings(container).fanoutGroupBy, FanoutGroupBy.pinRole);
     expect(tester.takeException(), isNull);
   });
 

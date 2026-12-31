@@ -3,9 +3,8 @@
 
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/verilog/native_netlist_reader.dart';
 import 'package:path/path.dart' as p;
 

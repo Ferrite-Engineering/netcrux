@@ -13,7 +13,8 @@
 // the assertions tied to the contract, not to any surface's internals.
 
 import 'package:crux_command_palette/crux_command_palette.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/shortcuts/action_tier_label.dart';
@@ -266,10 +267,13 @@ void main() {
               continue;
             }
             expect(keyFinder, findsOneWidget, reason: '$a button missing');
-            // The shared CruxToolbarButton wraps the IconButton, so reach
+            // The shared CruxToolbarButton wraps the CruxIconButton, so reach
             // through rather than casting the keyed widget itself.
-            final button = tester.widget<IconButton>(
-              find.descendant(of: keyFinder, matching: find.byType(IconButton)),
+            final button = tester.widget<CruxIconButton>(
+              find.descendant(
+                of: keyFinder,
+                matching: find.byType(CruxIconButton),
+              ),
             );
             expect(
               button.onPressed != null,

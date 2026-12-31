@@ -110,6 +110,13 @@ enum NetcruxAction implements CruxAction {
   /// cells RTL that instantiates standard cells is elaborated against.
   editCellLibraries,
 
+  /// Load an overlay file (JSON another tool wrote): cells, pins and nets
+  /// to colour, label and flag on the active tab's schematic.
+  loadOverlayFile,
+
+  /// Remove every overlay file from the active tab.
+  clearOverlayFiles,
+
   /// Split the active pane to the right (creates a second pane and
   /// moves the active tab into it).
   splitPaneRight,
@@ -130,6 +137,12 @@ enum NetcruxAction implements CruxAction {
   /// Send the current schematic selection to another suite product: at once
   /// when one is running, from a menu of them when several are.
   crossProbeSelection,
+
+  /// Show or hide, on the active tab's schematic, what each wire carries at
+  /// the cursor of a WaveCrux window showing the same design's waveform (CXP
+  /// `notify_cursor` and `request_signal_values`). Off by default, per tab.
+  /// Open core: cross-probing is free in every edition.
+  showWaveformValues,
 
   /// Empty the Recent Projects list (the one on the start screen and the
   /// File menu's source of truth).
@@ -300,6 +313,15 @@ enum NetcruxAction implements CruxAction {
   /// available — clearing is never gated.
   clearResetAnalysisSelection,
 
+  /// Show / focus the Power and Ground pane (Pro). Always discoverable; an
+  /// open-core build refuses it with a "requires NetCrux Pro" notice,
+  /// because only the Pro overlay mounts the pane.
+  showPowerGroundAnalysisPane,
+
+  /// Check the design's power and ground connectivity against its cell
+  /// libraries and open the pane with the result. Pro feature.
+  runPowerGroundAnalysis,
+
   /// Open the platform file picker and load a VCD/FST/GHW waveform
   /// into the active [WaveformSourceService]. Pro feature — requires
   /// [LicenseTier.pro].
@@ -451,6 +473,9 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.importFilelist:
       // Cell libraries are files read alongside the design.
       case NetcruxAction.editCellLibraries:
+      // So are overlay files: another tool's findings about it.
+      case NetcruxAction.loadOverlayFile:
+      case NetcruxAction.clearOverlayFiles:
       // Loading and unloading a waveform / comparison netlist is opening and
       // closing a file, so both halves of each pair live in File rather than
       // split between Tools and View.
@@ -499,6 +524,7 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.previousTab:
       case NetcruxAction.showCrossProbePanel:
       case NetcruxAction.crossProbeSelection:
+      case NetcruxAction.showWaveformValues:
       case NetcruxAction.showSourcePane:
       case NetcruxAction.closeSourcePane:
       case NetcruxAction.showDiffPane:
@@ -508,6 +534,7 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.clearCdcAnalysisSelection:
       case NetcruxAction.showResetDomainAnalysisPane:
       case NetcruxAction.clearResetAnalysisSelection:
+      case NetcruxAction.showPowerGroundAnalysisPane:
       case NetcruxAction.showActivityHeatmap:
       case NetcruxAction.clearActivityColoring:
       case NetcruxAction.toggleSlackOverlay:
@@ -549,6 +576,7 @@ enum NetcruxAction implements CruxAction {
       case NetcruxAction.showCdcCrossingForSelectedSignal:
       case NetcruxAction.runResetDomainAnalysis:
       case NetcruxAction.showResetCrossingForSelectedSignal:
+      case NetcruxAction.runPowerGroundAnalysis:
       case NetcruxAction.runActivityAnalysis:
       case NetcruxAction.configureActivityScheme:
       // The diagnostics drawer is NetCrux's per-tab diagnostics surface, so
@@ -639,6 +667,10 @@ extension NetcruxActionLabel on NetcruxAction {
         return l10n.actionImportFilelist;
       case NetcruxAction.editCellLibraries:
         return l10n.actionEditCellLibraries;
+      case NetcruxAction.loadOverlayFile:
+        return l10n.actionLoadOverlayFile;
+      case NetcruxAction.clearOverlayFiles:
+        return l10n.actionClearOverlayFiles;
       case NetcruxAction.splitPaneRight:
         return l10n.actionSplitPaneRight;
       case NetcruxAction.closePane:
@@ -651,6 +683,8 @@ extension NetcruxActionLabel on NetcruxAction {
         return l10n.actionShowCrossProbePanel;
       case NetcruxAction.crossProbeSelection:
         return l10n.actionCrossProbeSelection;
+      case NetcruxAction.showWaveformValues:
+        return l10n.actionShowWaveformValues;
       case NetcruxAction.clearRecentProjects:
         return l10n.actionClearRecentProjects;
       case NetcruxAction.showConeOfInfluenceFanin:
@@ -723,6 +757,10 @@ extension NetcruxActionLabel on NetcruxAction {
         return l10n.actionShowResetCrossingForSelectedSignal;
       case NetcruxAction.clearResetAnalysisSelection:
         return l10n.actionClearResetAnalysisSelection;
+      case NetcruxAction.showPowerGroundAnalysisPane:
+        return l10n.actionShowPowerGroundAnalysisPane;
+      case NetcruxAction.runPowerGroundAnalysis:
+        return l10n.actionRunPowerGroundAnalysis;
       case NetcruxAction.openWaveformFile:
         return l10n.actionOpenWaveformFile;
       case NetcruxAction.closeWaveformFile:
@@ -819,6 +857,8 @@ extension NetcruxActionRequiredTier on NetcruxAction {
       case NetcruxAction.showResetDomainAnalysisPane:
       case NetcruxAction.runResetDomainAnalysis:
       case NetcruxAction.showResetCrossingForSelectedSignal:
+      case NetcruxAction.showPowerGroundAnalysisPane:
+      case NetcruxAction.runPowerGroundAnalysis:
       case NetcruxAction.openWaveformFile:
       case NetcruxAction.closeWaveformFile:
       case NetcruxAction.showActivityHeatmap:
@@ -884,6 +924,8 @@ extension NetcruxActionRequiredTier on NetcruxAction {
       case NetcruxAction.openSession:
       case NetcruxAction.importFilelist:
       case NetcruxAction.editCellLibraries:
+      case NetcruxAction.loadOverlayFile:
+      case NetcruxAction.clearOverlayFiles:
       case NetcruxAction.splitPaneRight:
       case NetcruxAction.closePane:
       case NetcruxAction.focusOtherPane:
@@ -891,6 +933,7 @@ extension NetcruxActionRequiredTier on NetcruxAction {
       case NetcruxAction.showCrossProbePanel:
       // Cross-probing is free in every edition, like receiving.
       case NetcruxAction.crossProbeSelection:
+      case NetcruxAction.showWaveformValues:
       case NetcruxAction.clearRecentProjects:
       case NetcruxAction.clearConeOfInfluence:
       case NetcruxAction.showXTracePanel:
@@ -963,6 +1006,9 @@ extension NetcruxActionGatedFeature on NetcruxAction {
       case NetcruxAction.runResetDomainAnalysis:
       case NetcruxAction.showResetCrossingForSelectedSignal:
         return NetcruxGatedFeature.reset;
+      case NetcruxAction.showPowerGroundAnalysisPane:
+      case NetcruxAction.runPowerGroundAnalysis:
+        return NetcruxGatedFeature.powerGround;
       case NetcruxAction.openWaveformFile:
       case NetcruxAction.closeWaveformFile:
         return NetcruxGatedFeature.waveform;
@@ -1025,12 +1071,15 @@ extension NetcruxActionGatedFeature on NetcruxAction {
       case NetcruxAction.openSession:
       case NetcruxAction.importFilelist:
       case NetcruxAction.editCellLibraries:
+      case NetcruxAction.loadOverlayFile:
+      case NetcruxAction.clearOverlayFiles:
       case NetcruxAction.splitPaneRight:
       case NetcruxAction.closePane:
       case NetcruxAction.focusOtherPane:
       case NetcruxAction.moveTabToOtherPane:
       case NetcruxAction.showCrossProbePanel:
       case NetcruxAction.crossProbeSelection:
+      case NetcruxAction.showWaveformValues:
       case NetcruxAction.clearRecentProjects:
       case NetcruxAction.clearConeOfInfluence:
       case NetcruxAction.showXTracePanel:

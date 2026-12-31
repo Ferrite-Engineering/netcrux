@@ -3,8 +3,8 @@
 
 import 'dart:ui' show Color;
 
+import 'package:crux_material/crux_material.dart' show Brightness;
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart' show Brightness;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/theme/editor_host_theme_synthesizer.dart';
 

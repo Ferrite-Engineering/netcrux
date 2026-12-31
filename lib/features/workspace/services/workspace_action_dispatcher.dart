@@ -7,12 +7,14 @@ import 'package:crux_cxp_ui/crux_cxp_ui.dart' show runCrossProbeSelection;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_issue_reporter/crux_issue_reporter.dart';
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_updates/crux_updates.dart';
+import 'package:crux_window_chrome/crux_window_chrome.dart'
+    show saveWindowGeometryBeforeQuit;
 import 'package:crux_workspace/crux_workspace.dart'
     show CruxRecentKind, CruxRecentListStrings, clearCruxRecentList;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/help_urls.dart';
 import 'package:netcrux/core/netcrux_url_launcher.dart';
@@ -32,6 +34,8 @@ import 'package:netcrux/features/diagnostics/providers/diagnostics_providers.dar
 import 'package:netcrux/features/diagnostics/widgets/app_diagnostics_dialog.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/inspector/providers/inspector_providers.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
+import 'package:netcrux/features/overlay/services/net_overlay_loader.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/services/project_save_controller.dart';
@@ -56,6 +60,7 @@ import 'package:netcrux/features/viewer/services/schematic_export_controller.dar
 import 'package:netcrux/features/viewer/services/trace_overlay_controller.dart';
 import 'package:netcrux/features/viewer/services/x_trace_controller.dart';
 import 'package:netcrux/features/viewer/services/zoom_to_selection_controller.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_toggle.dart';
 import 'package:netcrux/features/workspace/providers/recent_lists.dart';
 import 'package:netcrux/features/workspace/services/active_tab_container.dart';
 import 'package:netcrux/features/workspace/services/pro_action_gate.dart';
@@ -71,6 +76,7 @@ import 'package:netcrux/services/file_open/file_open_service.dart';
 import 'package:netcrux/services/file_open/file_open_service_provider.dart';
 import 'package:netcrux/services/flow/slack_overlay_opener.dart';
 import 'package:netcrux/services/fsm/fsm_pane_openers.dart';
+import 'package:netcrux/services/power_ground/power_ground_pane_openers.dart';
 import 'package:netcrux/services/reset_domain/reset_domain_pane_openers.dart';
 import 'package:netcrux/services/schematic/cone_of_influence_service_provider.dart';
 import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
@@ -220,11 +226,12 @@ class WorkspaceActionDispatcher {
             _dispatchConeOfInfluence(context, ConeOfInfluenceMode.fanout),
           );
         }
+      // The cones go; a fan-in or X-trace on show beside them stays.
       case NetcruxAction.clearConeOfInfluence:
         _ref
             .activeTabContainerOrNull(context)
             ?.read(traceOverlayProvider.notifier)
-            .clear();
+            .removeSource(TraceSource.coneOfInfluence);
       // The cone view lays out the selection's neighbourhood in place of the
       // scope. The depth-limited form is open core; the unlimited form is
       // Pro, gated here and walked by the resolver the Pro overlay binds.
@@ -269,6 +276,10 @@ class WorkspaceActionDispatcher {
         _onToggleCrossProbePanel();
       case NetcruxAction.crossProbeSelection:
         unawaited(_crossProbeSelection(context));
+      case NetcruxAction.showWaveformValues:
+        // The choice is the active tab's, as are the values it draws.
+        final c = _ref.activeTabContainerOrNull(context);
+        if (c != null) toggleWaveformValues(context, c);
       case NetcruxAction.clearRecentProjects:
         clearCruxRecentList(
           context,
@@ -408,6 +419,14 @@ class WorkspaceActionDispatcher {
         // Clearing is never feature-gated — open-core resolves the
         // opener to a no-op so dispatch is always safe.
         _ref.read(clearResetAnalysisSelectionOpenerProvider)(context);
+      case NetcruxAction.showPowerGroundAnalysisPane:
+        if (_proActionAllowed(context, action)) {
+          _ref.read(showPowerGroundAnalysisPaneOpenerProvider)(context);
+        }
+      case NetcruxAction.runPowerGroundAnalysis:
+        if (_proActionAllowed(context, action)) {
+          _ref.read(runPowerGroundAnalysisOpenerProvider)(context, _ref);
+        }
       case NetcruxAction.openWaveformFile:
         if (_proActionAllowed(context, action)) {
           _ref.read(openWaveformFileOpenerProvider)(context, _ref);
@@ -465,7 +484,10 @@ class WorkspaceActionDispatcher {
       case NetcruxAction.closeProject:
         unawaited(_closeActiveTab());
       case NetcruxAction.quit:
-        cruxExit();
+        // The window geometry first (Windows and Linux; at once elsewhere):
+        // `cruxExit` sends no exit request, so the persister's close-time
+        // write would not run.
+        unawaited(saveWindowGeometryBeforeQuit().whenComplete(cruxExit));
       case NetcruxAction.openAbout:
         unawaited(NetcruxAboutDialog.openAdaptive(context, _ref));
       case NetcruxAction.checkForUpdates:
@@ -543,6 +565,10 @@ class WorkspaceActionDispatcher {
         unawaited(_onImportFilelistPressed(context));
       case NetcruxAction.editCellLibraries:
         unawaited(_editCellLibraries(context));
+      case NetcruxAction.loadOverlayFile:
+        unawaited(_loadOverlayFile(context));
+      case NetcruxAction.clearOverlayFiles:
+        unawaited(_clearOverlayFiles(context));
       // ── workspace lifecycle ──────────────────────────────────────────
       case NetcruxAction.newWorkspace:
         unawaited(_newWorkspace(context));
@@ -990,14 +1016,78 @@ class WorkspaceActionDispatcher {
     );
   }
 
+  /// Asks for an overlay file and loads it into the active tab
+  /// ([loadNetOverlayIntoTab]), keeping its path in the tab's payload so a
+  /// restart restores it. Says how many items the design places, and that
+  /// Diagnostics lists the rest; a file that is not an overlay is a toast
+  /// naming the line, and the tab's overlays stay as they were.
+  Future<void> _loadOverlayFile(BuildContext context) async {
+    final container = _ref.activeTabContainerOrNull(context);
+    if (container == null) return;
+    final l10n = L10N.of(context);
+    // Read before the await: `ref` is invalid across an async gap.
+    final workspace = _ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = _ref.read(netcruxWorkspaceProvider).value?.activeTabId;
+    final picked = await _ref
+        .read(fileOpenServiceProvider)
+        .pickOverlayFile(dialogTitle: l10n.overlayLoadDialogTitle);
+    if (picked.isCancelled || tabId == null || !context.mounted) return;
+    final tabs = _ref.read(netcruxWorkspaceProvider).value?.tabs;
+    if (tabs == null || !tabs.any((tab) => tab.id == tabId)) return;
+    final outcome = await loadNetOverlayIntoTab(
+      container,
+      picked.paths.single,
+      persist: (paths) => workspace.updateTabPayload(
+        tabId,
+        (payload) => payload.copyWith(overlayFiles: paths),
+      ),
+    );
+    if (!context.mounted) return;
+    final refused = outcome.refused;
+    final placed = outcome.placed;
+    if (refused != null) {
+      showCruxErrorSnack(context, l10n.overlayLoadFailed(refused));
+    } else if (placed != null && placed < outcome.total) {
+      showCruxInfoSnack(
+        context,
+        l10n.overlayLoadedWithMisses(placed, outcome.total),
+      );
+    } else if (placed != null) {
+      showCruxInfoSnack(context, l10n.overlayLoaded(placed, outcome.total));
+    }
+  }
+
+  /// Removes the active tab's overlay files, and their paths from its
+  /// payload.
+  Future<void> _clearOverlayFiles(BuildContext context) async {
+    final container = _ref.activeTabContainerOrNull(context);
+    if (container == null) return;
+    final workspace = _ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = _ref.read(netcruxWorkspaceProvider).value?.activeTabId;
+    container.read(netOverlayFilesProvider.notifier).clear();
+    if (tabId == null) return;
+    await workspace.updateTabPayload(
+      tabId,
+      (payload) => payload.copyWith(clearOverlayFiles: true),
+    );
+  }
+
   Future<void> _openSession(BuildContext context) async {
     final container = _ref.activeTabContainerOrNull(context);
     if (container == null) return;
     final l10n = L10N.of(context);
+    // Read before the await: `ref` is invalid across an async gap.
+    final workspace = _ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = _ref.read(netcruxWorkspaceProvider).value?.activeTabId;
     final controller = SessionController(
       container: container,
       context: context,
       l10n: l10n,
+      // The session's overlays go into the tab's payload too, so a restart
+      // keeps what the session showed.
+      persistOverlayFiles: tabId == null
+          ? null
+          : (paths) => workspace.setTabOverlayFiles(tabId, paths),
     );
     await controller.openPicker();
   }
@@ -1035,12 +1125,19 @@ class WorkspaceActionDispatcher {
     // Route through the shared controller so this palette / menu-bar path
     // gets the exact same painting, fit-to-cone, and cell-count readout as
     // the schematic context-menu entries.
-    final count = await ConeOfInfluenceController.fromContainer(
-      container,
-    ).run(mode);
+    final controller = ConeOfInfluenceController.fromContainer(container);
+    final count = await controller.run(mode);
     if (!context.mounted || count == null || count == 0) return;
     hideCruxSnack(context);
-    showCruxInfoSnack(context, l10n.coneOfInfluenceCellCount(count));
+    // A trace that leaves the scope says so, and offers Cone View, All
+    // Levels, which draws the modules it passes through.
+    showCruxInfoSnack(
+      context,
+      controller.leavesScope
+          ? l10n.coneOfInfluenceCellCountLeavesScope(count)
+          : l10n.coneOfInfluenceCellCount(count),
+      action: controller.coneViewOffer(l10n),
+    );
   }
 
   /// Lays out the whole cone of the active tab's selection, or re-lays the

@@ -127,6 +127,10 @@ void main() {
         NetcruxAction.runResetDomainAnalysis,
         NetcruxAction.showResetCrossingForSelectedSignal,
         NetcruxAction.clearResetAnalysisSelection,
+        // Power and Ground: View and Tools menus and the palette, no chord,
+        // like the other analyses.
+        NetcruxAction.showPowerGroundAnalysisPane,
+        NetcruxAction.runPowerGroundAnalysis,
         // Switching Activity Heatmap — palette / menu
         // discoverable. Default chord bindings deferred until usage
         // patterns settle.
@@ -163,6 +167,10 @@ void main() {
         // Cell Libraries… is a dialog-driven File-menu command set once per
         // design, so it carries no chord.
         NetcruxAction.editCellLibraries,
+        // Load Overlay… and Clear Overlay Files are File-menu commands run
+        // once per report, like Cell Libraries…, so they carry no chord.
+        NetcruxAction.loadOverlayFile,
+        NetcruxAction.clearOverlayFiles,
         NetcruxAction.resetWorkspace,
         NetcruxAction.toggleTheme,
         // Collaborative sessions: File menu and palette, unbound by default,
@@ -175,6 +183,9 @@ void main() {
         // Clear Recent Projects: File menu and palette, no shortcut (a chord
         // that empties a list does not belong one keystroke away).
         NetcruxAction.clearRecentProjects,
+        // Show Values from WaveCrux: View menu and palette, a per-tab view
+        // choice set once while a waveform is open, so no chord.
+        NetcruxAction.showWaveformValues,
         // openAppDiagnostics and openTabDiagnostics are not in this set:
         // they carry WaveCrux's
         // Cmd/Ctrl+Shift+M and Cmd/Ctrl+Shift+I defaults respectively.
@@ -366,6 +377,8 @@ void main() {
         NetcruxAction.showResetDomainAnalysisPane,
         NetcruxAction.runResetDomainAnalysis,
         NetcruxAction.showResetCrossingForSelectedSignal,
+        NetcruxAction.showPowerGroundAnalysisPane,
+        NetcruxAction.runPowerGroundAnalysis,
         NetcruxAction.openWaveformFile,
         NetcruxAction.closeWaveformFile,
         NetcruxAction.showActivityHeatmap,
@@ -431,6 +444,28 @@ void main() {
       expect(
         NetcruxAction.clearResetAnalysisSelection.requiredTier,
         LicenseTier.openCore,
+      );
+    });
+
+    test('Power and Ground actions are Pro tier and report their feature', () {
+      for (final action in <NetcruxAction>[
+        NetcruxAction.showPowerGroundAnalysisPane,
+        NetcruxAction.runPowerGroundAnalysis,
+      ]) {
+        expect(action.requiredTier, LicenseTier.pro, reason: '$action');
+        expect(
+          action.gatedFeature,
+          NetcruxGatedFeature.powerGround,
+          reason: '$action',
+        );
+      }
+      expect(
+        NetcruxAction.showPowerGroundAnalysisPane.category,
+        ActionCategory.view,
+      );
+      expect(
+        NetcruxAction.runPowerGroundAnalysis.category,
+        ActionCategory.tools,
       );
     });
 

@@ -66,6 +66,41 @@ void main() {
     expect(stubs.warnings.single, contains('"INV"'));
   });
 
+  test('keeps and caches the interfaces only, not the full read', () async {
+    final a = write('a.lib', _libA);
+    final first = await service.librariesFor(<String>[a]);
+    final second = await service.librariesFor(<String>[a]);
+    for (final libraries in <LibertyLibraries>[first, second]) {
+      final cell = libraries.libraries.single.cells.single;
+      expect(cell.pins, isEmpty);
+      expect(cell.pgPinDetails, isEmpty);
+      expect(cell.attributes, isEmpty);
+      expect(cell.line, isNull);
+    }
+    // The cache entry, written by hand from _libA: the ports (power pins
+    // first, as declared) and each pg_pin's type, nothing else.
+    expect(jsonDecode(cacheFile('lib-').readAsStringSync()), <String, Object?>{
+      'path': a,
+      'name': 'a',
+      'cells': <Object?>[
+        <String, Object?>{
+          'name': 'INV',
+          'ports': <Object?>[
+            <String, Object?>{'name': 'VDD', 'dir': 'inout'},
+            <String, Object?>{'name': 'VSS', 'dir': 'inout'},
+            <String, Object?>{'name': 'A', 'dir': 'input'},
+            <String, Object?>{'name': 'Y', 'dir': 'output'},
+          ],
+          'pg': <String, Object?>{
+            'VDD': 'primary_power',
+            'VSS': 'primary_ground',
+          },
+        },
+      ],
+      'warnings': <Object?>[],
+    });
+  });
+
   test('a second call reads the cache instead of the Liberty file', () async {
     final a = write('a.lib', _libA);
     final first = await service.stubsFor(<String>[a]);

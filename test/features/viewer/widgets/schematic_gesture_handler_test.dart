@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,9 +17,11 @@ import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/annotations/services/annotation_openers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
+import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/providers/viewport_transform_notifier.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_gesture_handler.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
@@ -480,6 +482,40 @@ void main() {
       await tester.pump();
 
       expect(container.read(selectedElementProvider).isEmpty, isTrue);
+      await drainDoubleTapTimer(tester);
+    });
+
+    // netcrux#107: selecting a second root is how a second trace is added,
+    // so a click in the same scope keeps the traces on show.
+    testWidgets('a click keeps the traces on show', (tester) async {
+      final container = await pumpCanvas(tester);
+      container
+          .read(traceOverlayProvider.notifier)
+          .add(
+            root: const SelectedElement.cell(cellId: 'u_alu'),
+            rootLabel: 'u_alu',
+            source: TraceSource.fanTrace,
+            members: const TraceOverlay(
+              mode: TraceOverlayMode.fanin,
+              highlightedCellIds: <String>{'u_alu'},
+              highlightedEdgeIds: <String>{},
+              highlightedBoundaryPortIds: <String>{},
+            ),
+          );
+      await tester.tapAt(
+        _globalForDesign(tester, container, const Offset(140, 130)),
+      );
+      await tester.pump();
+      expect(
+        container.read(selectedElementProvider).primary,
+        const SelectedElement.cell(cellId: 'u_alu'),
+      );
+      expect(container.read(traceOverlayProvider).layers, hasLength(1));
+      await tester.tapAt(
+        _globalForDesign(tester, container, const Offset(10, 10)),
+      );
+      await tester.pump();
+      expect(container.read(traceOverlayProvider).layers, hasLength(1));
       await drainDoubleTapTimer(tester);
     });
 

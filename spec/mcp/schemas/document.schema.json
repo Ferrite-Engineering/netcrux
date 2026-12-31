@@ -16,17 +16,17 @@
         "version": {"type": "string"}
       }
     },
-    "command": {"enum": ["info", "search", "connections", null]},
+    "command": {"enum": ["info", "search", "connections", "render", null]},
     "outcome": {"enum": ["completed", "failed_gate", "usage_error", "input_error", "engine_error", "licence_error"]},
     "engines": {
       "type": "array",
-      "description": "Yosys when it elaborated the design; empty for a Yosys JSON netlist read from disk.",
+      "description": "Yosys when it elaborated the design; empty for a Yosys JSON netlist read from disk. render adds elk_ffi, the layout engine, once it has opened it.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["name", "version", "path"],
         "properties": {
-          "name": {"const": "yosys"},
+          "name": {"enum": ["yosys", "elk_ffi"]},
           "version": {"type": "string"},
           "path": {"type": ["string", "null"]}
         }

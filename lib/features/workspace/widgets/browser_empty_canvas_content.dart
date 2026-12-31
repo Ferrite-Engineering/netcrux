@@ -1,8 +1,10 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -42,10 +44,11 @@ class BrowserEmptyCanvasContent extends ConsumerWidget {
         ),
       ),
       primaryActions: <Widget>[
-        FilledButton.icon(
+        CruxButton(
+          variant: CruxButtonVariant.primary,
           onPressed: onOpenNetlistJson,
-          icon: const Icon(Icons.data_object),
-          label: Text(l10n.actionOpenNetlistJson),
+          icon: Icons.data_object,
+          label: l10n.actionOpenNetlistJson,
         ),
       ],
       // The browser build is where this line earns the most: a visitor

@@ -13,7 +13,7 @@
 // hand the painter that graph's edge id — which is absent from the
 // laid-out edges the painter draws, so the accent never appeared. The fix
 // matches wire selections by net id (stable across both id counters).
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/theme/netcrux_colors.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';

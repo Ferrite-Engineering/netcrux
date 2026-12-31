@@ -66,6 +66,9 @@ enum NetcruxGatedFeature {
   /// Reset-domain analysis.
   reset,
 
+  /// Power and ground connectivity against the cell libraries.
+  powerGround,
+
   /// The waveform source behind the switching-activity heatmap.
   waveform,
 

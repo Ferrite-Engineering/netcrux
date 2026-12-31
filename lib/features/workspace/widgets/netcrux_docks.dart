@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:crux_dock/crux_dock.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/analysis/analysis_panel_kind.dart';
 import 'package:netcrux/features/diagnostics/widgets/tab_diagnostics_drawer.dart';
@@ -90,6 +90,7 @@ class NetcruxRightDock extends ConsumerWidget {
     AnalysisPanelKind.diff => Icons.compare_arrows,
     AnalysisPanelKind.source => Icons.code,
     AnalysisPanelKind.slack => Icons.timer_outlined,
+    AnalysisPanelKind.powerGround => Icons.power_outlined,
     AnalysisPanelKind.annotations => Icons.sticky_note_2_outlined,
   };
 
@@ -109,6 +110,7 @@ String analysisPanelLabel(L10N l10n, AnalysisPanelKind kind) => switch (kind) {
   AnalysisPanelKind.diff => l10n.dockTabDiff,
   AnalysisPanelKind.source => l10n.dockTabSource,
   AnalysisPanelKind.slack => l10n.dockTabSlack,
+  AnalysisPanelKind.powerGround => l10n.dockTabPowerGround,
   AnalysisPanelKind.annotations => l10n.dockTabAnnotations,
 };
 
@@ -168,20 +170,15 @@ class NetcruxBottomDock extends ConsumerWidget {
           // old title row (whose only other content duplicated this tab's
           // label) is gone.
           actions: [
-            IconButton(
-              icon: const Icon(Icons.copy, size: kCruxDockIconSize),
+            CruxIconButton(
+              icon: const Icon(Icons.copy),
+              iconSize: kCruxDockIconSize,
               tooltip: l10n.elaborationDiagnosticsCopyReport,
               onPressed: hasDiagnostics
                   ? () => unawaited(
                       TabDiagnosticsDrawer.copyReportToClipboard(context, ref),
                     )
                   : null,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(
-                width: 28,
-                height: 28,
-              ),
             ),
           ],
           builder: (_) => const TabDiagnosticsDrawer(),
@@ -278,8 +275,9 @@ List<CruxDockEntry> _movableEntries(
         label: l10n.xTracePanelTitle,
         movable: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.clear, size: kCruxDockIconSize),
+          CruxIconButton(
+            icon: const Icon(Icons.clear),
+            iconSize: kCruxDockIconSize,
             tooltip: l10n.xTracePanelClearButton,
             // Routes through the shared controller, not an inline clear, so
             // this button and `NetcruxAction.clearXTrace` are one code path —
@@ -290,9 +288,6 @@ List<CruxDockEntry> _movableEntries(
                 : () => XTraceController.fromContainer(
                     ProviderScope.containerOf(context, listen: false),
                   ).clear(),
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
           ),
         ],
         builder: (_) => const XTraceResultPanel(),

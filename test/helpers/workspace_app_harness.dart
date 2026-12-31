@@ -4,10 +4,10 @@
 import 'dart:io';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart' show cruxCxpRuntimeProvider;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings/crux_settings.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:crux_yosys/crux_yosys.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +18,7 @@ import 'package:netcrux/domain/models/app_settings.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
@@ -50,6 +51,7 @@ class RowLayoutService extends ElkLayoutService {
     CellSymbolGeometries symbols = CellSymbolGeometries.none,
     LibertyCellSymbols liberty = LibertyCellSymbols.none,
     ElkSubgraph? only,
+    FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   }) async {
     final names = <String>[
       for (final name in module.cells.keys)
@@ -82,13 +84,16 @@ class RowLayoutService extends ElkLayoutService {
 /// The real `NetcruxApp`, booted the way `bootstrap()` wires it, for tests
 /// that drive a launch path end to end and read what landed in the tab.
 class WorkspaceAppHarness {
-  WorkspaceAppHarness._(this.root, this.tabs);
+  WorkspaceAppHarness._(this.root, this.tabs, this.app);
 
   /// The root container.
   final ProviderContainer root;
 
   /// The per-tab container manager.
   final TabContainerManager tabs;
+
+  /// The root widget, as `bootstrap()` hands it to `runApp`.
+  final Widget app;
 
   /// The active tab's container. Fails the test when no tab is open.
   ProviderContainer get activeTab {
@@ -116,6 +121,38 @@ class WorkspaceAppHarness {
   }) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final harness = await create(
+      intent: intent,
+      overrides: overrides,
+      workspaceDirectory: workspaceDirectory,
+      preferences: preferences,
+      sourcePollInterval: sourcePollInterval,
+    );
+    await tester.pumpWidget(harness.app);
+    await settle(tester);
+    if (workspaceDirectory != null) {
+      // The restore and each restored tab's hydration are asynchronous, and a
+      // fixed number of frames is not enough under a loaded full-suite run:
+      // wait for the state itself.
+      await settleUntil(
+        tester,
+        () => restoredWorkspaceSettled(harness.root, harness.tabs),
+        reason: 'the workspace restored from ${workspaceDirectory.path}',
+      );
+    }
+    return harness;
+  }
+
+  /// Wires the root container and the workspace managers as [boot] does and
+  /// returns them with the root widget, without mounting it: for a test that
+  /// mounts the widget its own way. The parameters are [boot]'s.
+  static Future<WorkspaceAppHarness> create({
+    CliLaunchIntent intent = const CliLaunchIntent.empty(),
+    List<Override> overrides = const <Override>[],
+    Directory? workspaceDirectory,
+    Map<String, Object> preferences = const <String, Object>{},
+    Duration? sourcePollInterval,
+  }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final prefs = await SharedPreferences.getInstance();
     final root = ProviderContainer(
@@ -169,7 +206,9 @@ class WorkspaceAppHarness {
       ..addScopeReconciler(tabs)
       ..addScopeReconciler(panes);
 
-    await tester.pumpWidget(
+    return WorkspaceAppHarness._(
+      root,
+      tabs,
       UncontrolledProviderScope(
         container: root,
         child: WorkspaceManagersScope(
@@ -179,18 +218,6 @@ class WorkspaceAppHarness {
         ),
       ),
     );
-    await settle(tester);
-    if (workspaceDirectory != null) {
-      // The restore and each restored tab's hydration are asynchronous, and a
-      // fixed number of frames is not enough under a loaded full-suite run:
-      // wait for the state itself.
-      await settleUntil(
-        tester,
-        () => restoredWorkspaceSettled(root, tabs),
-        reason: 'the workspace restored from ${workspaceDirectory.path}',
-      );
-    }
-    return WorkspaceAppHarness._(root, tabs);
   }
 
   /// Whether the workspace has loaded and, when it restored tabs, one of them

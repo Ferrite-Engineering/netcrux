@@ -15,7 +15,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:crux_liberty/crux_liberty.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,8 +27,6 @@ import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
 import 'package:netcrux/services/layout/native_elk_solver.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/yosys/streaming_yosys_json_reader.dart';
 
 const String _request = String.fromEnvironment('NETCRUX_RENDER');
@@ -102,7 +101,7 @@ void main() {
     if (fontPath != null && File(fontPath).existsSync()) {
       final bytes = File(fontPath).readAsBytesSync();
       final loader = FontLoader('RenderLabel')
-        ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+        ..addFont(Future<ByteData>.syncValue(ByteData.sublistView(bytes)));
       await tester.runAsync(loader.load);
       labelFamily = 'RenderLabel';
     }

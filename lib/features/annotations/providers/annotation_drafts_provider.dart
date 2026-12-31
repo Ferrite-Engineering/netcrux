@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/features/annotations/providers/annotation_writing_provider.dart';
+import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 
 /// The key of the new-annotation draft on [kind] / [targetId] in a scope of
 /// module [moduleName]. One new draft per element at a time.
@@ -152,7 +153,9 @@ class AnnotationDraftsNotifier extends Notifier<Map<String, AnnotationDraft>> {
           moduleName: moduleName,
           title: '',
           body: '',
-          author: '',
+          // Signed with the name set in Settings, never the system's user
+          // name; empty when none is set.
+          author: ref.read(appSettingsProvider).value?.noteAuthorName ?? '',
         ),
       });
     }

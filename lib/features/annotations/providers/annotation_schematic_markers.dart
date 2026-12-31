@@ -27,6 +27,7 @@ SchematicAnnotationMarkers? annotationSchematicMarkers(Ref ref) {
           kind: annotation.targetKind,
           targetId: annotation.targetId,
           annotationIds: <String>[annotation.id],
+          resolvedCount: annotation.threadResolved ? 1 : 0,
         ),
   ]);
   return markers.isEmpty ? null : markers;

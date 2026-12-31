@@ -3,8 +3,8 @@
 
 import 'package:crux_annotations/crux_annotations_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:netcrux/features/annotations/services/annotation_drift.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/services/annotations/annotation_drift.dart';
 import 'package:netcrux/services/session/annotation_state.dart';
 
 /// Each of the tab's annotations' status against the design and scope on

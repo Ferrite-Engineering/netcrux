@@ -179,7 +179,6 @@ void main() {
         'windows/CMakeLists.txt',
         'windows/flutter/generated_plugins.cmake',
         'macos/Flutter/GeneratedPluginRegistrant.swift',
-        'macos/Podfile.lock',
       ]) {
         final file = File('${root.path}/$path');
         if (!file.existsSync()) continue;

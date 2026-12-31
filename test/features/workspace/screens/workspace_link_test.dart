@@ -4,8 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart' show kTelemetryConsentKey;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
@@ -16,6 +16,7 @@ import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/app_boot_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// The workspace screen is where a `netcrux://` link lands: the one a launch
@@ -56,7 +57,7 @@ void main() {
       'test/fixtures/netlist/design_seed/generated/design_seed.netlist.json',
     ).copySync(design);
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   String link({String? cell, String? net}) => [
     'netcrux://open?file=${Uri.encodeComponent(design)}',

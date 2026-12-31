@@ -1,10 +1,10 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/enums/netcrux_source_language.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
 import 'package:netcrux/services/liberty/liberty_stub_service.dart';
 import 'package:netcrux/services/verilog/native_netlist_reader.dart';
 

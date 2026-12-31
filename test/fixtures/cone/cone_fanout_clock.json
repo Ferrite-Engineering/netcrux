@@ -1,0 +1,120 @@
+{
+  "creator": "Yosys (hand-crafted fixture: cone_fanout_clock, a submodule whose clock reaches four flops)",
+  "modules": {
+    "regs": {
+      "attributes": {},
+      "ports": {
+        "clk": { "direction": "input", "bits": [2] },
+        "d0": { "direction": "input", "bits": [3] },
+        "d1": { "direction": "input", "bits": [4] },
+        "d2": { "direction": "input", "bits": [5] },
+        "d3": { "direction": "input", "bits": [6] },
+        "y": { "direction": "output", "bits": [7] }
+      },
+      "cells": {
+        "q0": {
+          "hide_name": 0,
+          "type": "$dff",
+          "parameters": { "CLK_POLARITY": "1", "WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "CLK": "input", "D": "input", "Q": "output" },
+          "connections": { "CLK": [2], "D": [3], "Q": [8] }
+        },
+        "q1": {
+          "hide_name": 0,
+          "type": "$dff",
+          "parameters": { "CLK_POLARITY": "1", "WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "CLK": "input", "D": "input", "Q": "output" },
+          "connections": { "CLK": [2], "D": [4], "Q": [9] }
+        },
+        "q2": {
+          "hide_name": 0,
+          "type": "$dff",
+          "parameters": { "CLK_POLARITY": "1", "WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "CLK": "input", "D": "input", "Q": "output" },
+          "connections": { "CLK": [2], "D": [5], "Q": [10] }
+        },
+        "q3": {
+          "hide_name": 0,
+          "type": "$dff",
+          "parameters": { "CLK_POLARITY": "1", "WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "CLK": "input", "D": "input", "Q": "output" },
+          "connections": { "CLK": [2], "D": [6], "Q": [11] }
+        },
+        "a01": {
+          "hide_name": 0,
+          "type": "$and",
+          "parameters": { "A_SIGNED": "0", "A_WIDTH": "1", "B_SIGNED": "0", "B_WIDTH": "1", "Y_WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "A": "input", "B": "input", "Y": "output" },
+          "connections": { "A": [8], "B": [9], "Y": [12] }
+        },
+        "a23": {
+          "hide_name": 0,
+          "type": "$and",
+          "parameters": { "A_SIGNED": "0", "A_WIDTH": "1", "B_SIGNED": "0", "B_WIDTH": "1", "Y_WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "A": "input", "B": "input", "Y": "output" },
+          "connections": { "A": [10], "B": [11], "Y": [13] }
+        },
+        "a_all": {
+          "hide_name": 0,
+          "type": "$and",
+          "parameters": { "A_SIGNED": "0", "A_WIDTH": "1", "B_SIGNED": "0", "B_WIDTH": "1", "Y_WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "A": "input", "B": "input", "Y": "output" },
+          "connections": { "A": [12], "B": [13], "Y": [7] }
+        }
+      },
+      "netnames": {
+        "clk": { "hide_name": 0, "bits": [2], "attributes": {} },
+        "d0": { "hide_name": 0, "bits": [3], "attributes": {} },
+        "d1": { "hide_name": 0, "bits": [4], "attributes": {} },
+        "d2": { "hide_name": 0, "bits": [5], "attributes": {} },
+        "d3": { "hide_name": 0, "bits": [6], "attributes": {} },
+        "y": { "hide_name": 0, "bits": [7], "attributes": {} },
+        "r0": { "hide_name": 0, "bits": [8], "attributes": {} },
+        "r1": { "hide_name": 0, "bits": [9], "attributes": {} },
+        "r2": { "hide_name": 0, "bits": [10], "attributes": {} },
+        "r3": { "hide_name": 0, "bits": [11], "attributes": {} },
+        "s01": { "hide_name": 0, "bits": [12], "attributes": {} },
+        "s23": { "hide_name": 0, "bits": [13], "attributes": {} }
+      }
+    },
+    "top": {
+      "attributes": { "top": "1" },
+      "ports": {
+        "clk": { "direction": "input", "bits": [2] },
+        "d": { "direction": "input", "bits": [3, 4, 5, 6] },
+        "z": { "direction": "output", "bits": [7] }
+      },
+      "cells": {
+        "u_regs": {
+          "hide_name": 0,
+          "type": "regs",
+          "parameters": {},
+          "attributes": {},
+          "port_directions": { "clk": "input", "d0": "input", "d1": "input", "d2": "input", "d3": "input", "y": "output" },
+          "connections": { "clk": [2], "d0": [3], "d1": [4], "d2": [5], "d3": [6], "y": [8] }
+        },
+        "g_out": {
+          "hide_name": 0,
+          "type": "$not",
+          "parameters": { "A_SIGNED": "0", "A_WIDTH": "1", "Y_WIDTH": "1" },
+          "attributes": {},
+          "port_directions": { "A": "input", "Y": "output" },
+          "connections": { "A": [8], "Y": [7] }
+        }
+      },
+      "netnames": {
+        "clk": { "hide_name": 0, "bits": [2], "attributes": {} },
+        "d": { "hide_name": 0, "bits": [3, 4, 5, 6], "attributes": {} },
+        "z": { "hide_name": 0, "bits": [7], "attributes": {} },
+        "m": { "hide_name": 0, "bits": [8], "attributes": {} }
+      }
+    }
+  }
+}

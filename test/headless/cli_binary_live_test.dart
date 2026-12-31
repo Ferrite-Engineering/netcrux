@@ -7,8 +7,10 @@
 //
 // `CRUX_MCP_SERVER_BIN` names the binary `tool/build_cli.sh` built
 // (`<out>/bundle/bin/netcrux`); the same variable points `crux_mcp`'s
-// conformance transcripts at it. Unset, which is every CI run of this suite,
-// no test is declared rather than a skipped one: CI holds a ceiling on skips.
+// conformance transcripts at it. Unset, which is every run of the main Test
+// job, no test is declared rather than a skipped one: CI holds a ceiling on
+// skips. The CI job "Test / CLI binary (Linux)" builds the binary and sets
+// the variable, and fails when fewer than one test runs.
 
 @TestOn('vm')
 @Tags(<String>['reference-live'])
@@ -27,7 +29,7 @@ void main() {
   final binary = Platform.environment['CRUX_MCP_SERVER_BIN'];
   if (binary == null || binary.isEmpty) return;
 
-  test('the built binary serves the three tools over stdio', () async {
+  test('the built binary serves its tools over stdio', () async {
     final client = await McpScriptedClient.start(binary, <String>[
       'mcp',
       '--root',
@@ -53,6 +55,9 @@ void main() {
       'info',
       'search',
       'connections',
+      'render',
+      'notes',
+      'add_note',
     ]);
 
     final call = await client.request('tools/call', <String, Object?>{

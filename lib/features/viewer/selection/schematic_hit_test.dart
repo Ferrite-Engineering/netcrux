@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:flutter/widgets.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
+import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/features/viewer/rendering/schematic_painter.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 
@@ -35,11 +38,44 @@ class SchematicHitTester {
   /// directly because they are large enough to hit reliably.
   final double wireSlop;
 
+  /// The summary box of a high-fanout net under [viewportPoint], or `null`.
+  /// A box is no schematic element, so [hitTest] never returns it; a click
+  /// on one lists the sinks it stands for instead of selecting.
+  FanoutSummary? fanoutSummaryAt(Offset viewportPoint) {
+    final summaries = laidOut.layout.fanoutSummaries;
+    if (summaries.isEmpty) return null;
+    final designPoint = _toDesign(viewportPoint);
+    for (final summary in summaries) {
+      final box = laidOut.layout.findNode(summary.id)?.bounds;
+      if (box == null) continue;
+      // The card drawn behind the box, up and to the right, counts too.
+      if (designPoint.dx >= box.x &&
+          designPoint.dx <= box.right + 3 &&
+          designPoint.dy >= box.y - 3 &&
+          designPoint.dy <= box.bottom) {
+        return summary;
+      }
+    }
+    return null;
+  }
+
   /// Returns the [SelectedElement] hit by [viewportPoint], or
   /// [const SelectedElement.none()] when the click lands on empty
-  /// canvas. Hit-test order: ports first (smallest), then cell bodies,
-  /// then wires (with slop), then boundary ports — earlier hits win.
+  /// canvas. Hit-test order: ports first (smallest: the pins of cells, then
+  /// the pins on a cone view's module frames, innermost frame first), then
+  /// cell bodies, then boundary ports, then wires (with slop), then the
+  /// title band of a cone view's module frames, innermost first; earlier
+  /// hits win.
+  ///
+  /// An element of another module in a cone view that crossed module
+  /// boundaries carries its origin ([ConeViewExtent.place]), so it names its
+  /// real hierarchical path wherever it goes.
   SelectedElement hitTest(Offset viewportPoint) {
+    final hit = _hitTest(viewportPoint);
+    return laidOut.cone?.place(hit) ?? hit;
+  }
+
+  SelectedElement _hitTest(Offset viewportPoint) {
     final designPoint = _toDesign(viewportPoint);
     if (laidOut.isEmpty) return const SelectedElement.none();
 
@@ -74,6 +110,33 @@ class SchematicHitTester {
           portId: port.id,
           portName: port.name,
         );
+      }
+    }
+
+    // 1b. A cone view's module frames: a pin on a frame's edge is the
+    //     submodule instance's pin. Tested with the cell pins, before the
+    //     wires: every frame pin has a wire ending on it, which would
+    //     otherwise take every click inside the pin's box.
+    final frames = laidOut.cone?.frames ?? const <ConeFrame>[];
+    for (final frame in frames.reversed) {
+      final node = laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        final rect = Rect.fromLTWH(
+          node.bounds.x + box.x,
+          node.bounds.y + box.y,
+          box.width,
+          box.height,
+        ).inflate(_portSlop);
+        if (rect.contains(designPoint)) {
+          return SelectedElement.port(
+            cellId: frame.id,
+            portId: pin.id,
+            portName: pin.name,
+          );
+        }
       }
     }
 
@@ -135,8 +198,34 @@ class SchematicHitTester {
           // click.
           final netId =
               edge.netId ?? laidOut.graph.findEdge(edge.id)?.netId ?? -1;
+          // A summary box's wire is no wire of the schematic: it selects
+          // the net through the first wire it stands for, which the
+          // inspector, the cross-probe and the session all know.
+          final summary = laidOut.layout.findFanoutSummaryOfWire(edge.id);
+          if (summary != null && summary.edgeIds.isNotEmpty) {
+            return SelectedElement.wire(
+              edgeId: summary.edgeIds.first,
+              netId: summary.netId,
+            );
+          }
           return SelectedElement.wire(edgeId: edge.id, netId: netId);
         }
+      }
+    }
+
+    // 5. A cone view's module frames: the title band is the submodule
+    //    instance itself.
+    for (final frame in frames.reversed) {
+      final node = laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      final title = Rect.fromLTWH(
+        node.bounds.x,
+        node.bounds.y,
+        node.bounds.width,
+        ConeFrameMetrics.padding + ConeFrameMetrics.titleHeight,
+      );
+      if (title.contains(designPoint)) {
+        return SelectedElement.cell(cellId: frame.id);
       }
     }
 

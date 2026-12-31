@@ -15,6 +15,7 @@ import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/app_boot_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// A real directory watch that goes deaf once it has delivered its first
@@ -64,7 +65,7 @@ void main() {
           .resolveSymbolicLinksSync(),
     ),
   );
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   final prompt = find.textContaining('source file changed');
 

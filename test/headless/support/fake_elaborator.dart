@@ -21,6 +21,7 @@ class FakeElaborator implements NetElaborator {
     this.available = true,
     this.executablePath = kFakeYosysPath,
     this._byTop = const <String?, YosysRunResult>{},
+    this.slangResult,
   });
 
   /// A Yosys that elaborates every design into the netlist in [jsonFile].
@@ -88,8 +89,12 @@ class FakeElaborator implements NetElaborator {
         )
       : const YosysAvailability.notFound();
 
+  /// With it, this Yosys has yosys-slang and answers a yosys-slang read with
+  /// it; without it, it has none.
+  final YosysRunResult? slangResult;
+
   @override
-  Future<bool> probeSlang() async => false;
+  Future<bool> probeSlang() async => slangResult != null;
 
   @override
   Future<YosysRunResult> run(
@@ -98,6 +103,8 @@ class FakeElaborator implements NetElaborator {
     Future<void>? cancelSignal,
   }) async {
     requests.add(request);
+    final slang = slangResult;
+    if (slang != null && request.frontend == YosysFrontend.slang) return slang;
     return _byTop[request.topModule] ?? result;
   }
 }

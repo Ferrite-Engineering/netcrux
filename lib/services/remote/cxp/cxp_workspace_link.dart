@@ -29,6 +29,13 @@ const String kCxpSourceArtifactKind = 'source';
 /// modules from other files does not elaborate from it alone.
 const String kCxpProjectArtifactKind = 'project';
 
+/// The artifact kind of an overlay file (CXP §9.10.2): another tool's
+/// findings about the design, as cells, pins and nets to colour, label and
+/// flag. NetCrux consumes it from the message's path alone (no workspace
+/// record names one) and loads it into the active tab, as Load Overlay…
+/// does.
+const String kCxpOverlayArtifactKind = 'overlay';
+
 /// NetCrux's producer short-name stamped into workspace records.
 const String kNetcruxWorkspaceProducer = 'netcrux';
 

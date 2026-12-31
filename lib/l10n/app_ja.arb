@@ -1743,6 +1743,14 @@
   "@actionRunResetDomainAnalysis": {
     "description": "Command palette / menu label that runs full-design reset domain analysis and opens the results panel (Pro)."
   },
+  "actionShowPowerGroundAnalysisPane": "電源とグラウンド",
+  "@actionShowPowerGroundAnalysisPane": {
+    "description": "View menu / command palette label that opens or closes the Power and Ground pane, which lists power and ground connectivity findings against the cell libraries (Pro)."
+  },
+  "actionRunPowerGroundAnalysis": "電源とグラウンドを検査",
+  "@actionRunPowerGroundAnalysis": {
+    "description": "Tools menu / command palette label that checks the design's power and ground pins against the cell libraries' pg_pin declarations and opens the Power and Ground pane with the result (Pro)."
+  },
   "actionShowResetCrossingForSelectedSignal": "この信号のリセットクロッシングを表示",
   "@actionShowResetCrossingForSelectedSignal": {
     "description": "Command palette / menu / schematic context-menu label that scopes the reset domain panel to crossings involving the right-clicked signal (Pro)."
@@ -2245,6 +2253,7 @@
     "description": "Secondary action of the blocking beta-expired modal; terminates the application."
   },
   "coneOfInfluenceCellCount": "{count, plural, =1{影響範囲内に 1 セル} other{影響範囲内に {count} セル}}",
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{このスコープの影響範囲内に 1 セル。印の付いたピンの先へ続きます} other{このスコープの影響範囲内に {count} セル。印の付いたピンの先へ続きます}}",
   "actionCategoryFileMnemonic": "ファイル(&F)",
   "actionCategoryEditMnemonic": "編集(&E)",
   "actionCategoryViewMnemonic": "表示(&V)",
@@ -2361,6 +2370,7 @@
   "dockTabCrossProbe": "クロスプローブ",
   "dockTabCdc": "CDC",
   "dockTabResetDomain": "リセットドメイン",
+  "dockTabPowerGround": "電源とグラウンド",
   "dockTabFsm": "FSM",
   "dockTabFsmResults": "FSM 結果",
   "dockTabActivity": "アクティビティ",
@@ -2423,7 +2433,7 @@
   "diagnosticsColumnNets": "ネット",
   "diagnosticsNoTabs": "開いているタブがありません。",
   "diagnosticsDisabledSnack": "診断画面は無効になっています。設定 > {section}で有効にしてください。",
-  "diagnosticsSettingsLabel": "診断画面を有効にする",
+  "diagnosticsSettingsLabel": "診断を有効にする",
   "diagnosticsSettingsDescription": "タブ診断ドロワー、アプリ診断ダイアログ、ペイン別レンダリング統計を表示します。デバッグビルドでは常に有効です。",
   "paneRenderStatsTitle": "ペインレンダリング統計",
   "paneRenderStatsTooltip": "このペインのレンダリング統計",
@@ -2720,6 +2730,7 @@
   "coneViewDirection": "コーンの方向",
   "coneViewFanIn": "ファンイン",
   "coneViewFanInAndFanOut": "ファンインとファンアウト",
+  "coneViewStayInScope": "このスコープ内にとどまる",
   "coneViewDepth": "コーンの深さ",
   "coneViewDepthLevels": "{count} レベル",
   "@coneViewDepthLevels": {
@@ -2745,6 +2756,13 @@
   "schematicLayoutErrorEngineUnavailable": "レイアウトエンジンを読み込めませんでした。{file} が見つからないか破損しています。設計のエラボレーションは成功していますが、NetCrux を再インストールするか、ブラウザーではページを再読み込みするまで、どのスコープもレイアウトできません。",
   "annotationCalloutsShownAnnouncement": "注釈の吹き出しを表示しました",
   "annotationCalloutsHiddenAnnouncement": "注釈の吹き出しを非表示にしました",
+  "actionShowWaveformValues": "WaveCrux の値を表示",
+  "waveformValuesShownAnnouncement": "WaveCrux の値を表示しました",
+  "waveformValuesHiddenAnnouncement": "WaveCrux の値を非表示にしました",
+  "statusBarWaveformValuesAt": "WaveCrux の値 ({time})",
+  "statusBarWaveformValuesWaiting": "この設計の WaveCrux カーソルを待っています",
+  "waveformValuesTicks": "ティック {ticks}",
+  "exportWaveformValuesCaption": "WaveCrux の信号値 ({time})",
   "annotationCalloutSemantics": "注釈 {number}: {heading}、{kind} {element}",
   "annotationCalloutFoldTooltip": "番号付きの点にたたむ",
   "schematicLayoutDeferredTitle": "このスコープは全体をレイアウトするには大きすぎます",
@@ -2795,6 +2813,50 @@
     }
   },
   "settingsLayoutCellLimitNone": "制限なし",
+  "settingsFanoutSummaryLimitLabel": "高ファンアウトのネット",
+  "settingsFanoutSummaryLimitDescription": "シンクがこの数を超えるネットは、名前順で最初のシンクだけを配線し、残りを集約ボックスにまとめます。オフにすると、そのようなネットは配線せず、グローバルネットとして表示します。",
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "オフ",
+  "settingsFanoutGroupByLabel": "配線しないシンクのまとめ方",
+  "settingsFanoutGroupByDescription": "高ファンアウトのネットの集約ボックスには、セルタイプ、モジュール、ピンの役割（クロック、リセット、イネーブル、データ）のいずれか 1 つが同じシンクが入ります。",
+  "settingsFanoutGroupByCellType": "セルタイプ",
+  "settingsFanoutGroupByModule": "モジュール",
+  "settingsFanoutGroupByPinRole": "ピンの役割",
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "クロック",
+  "schematicFanoutRoleReset": "リセット",
+  "schematicFanoutRoleEnable": "イネーブル",
+  "schematicFanoutRoleData": "データ",
+  "schematicFanoutGroupPorts": "モジュールポート",
+  "schematicFanoutGroupThisScope": "このスコープ",
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{専用の配線がないシンク 1 個} other{専用の配線がないシンク {count} 個}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "設計をエラボレーション中…",
   "schematicNetlistReadInProgress": "ネットリストを読み込み中…",
   "schematicElaborationStopped": "エラボレーションを停止しました。",
@@ -2806,6 +2868,10 @@
   "settingsElaborationTimeLimitNone": "制限なし",
   "settingsNativeReaderLabel": "ネイティブゲートレベルリーダー",
   "settingsNativeReaderDescription": "Yosys を実行せずに、構造化 Verilog ネットリストを直接読み込みます。読み込めないファイルは Yosys が読み込み、理由は診断に表示されます。",
+  "settingsYosysSlangChecking": "この Yosys に yosys-slang フロントエンドがあるか確認しています…",
+  "settingsYosysSlangPresent": "この Yosys には yosys-slang フロントエンドがあるため、組み込みリーダーが受け付けない SystemVerilog も NetCrux で読み込めます。",
+  "settingsYosysSlangAbsent": "この Yosys には yosys-slang フロントエンドがありません。組み込みリーダーが受け付けない SystemVerilog は開けません。OSS CAD Suite の Yosys には含まれています。",
+  "settingsYosysSlangProbeFailed": "yosys-slang の有無を確認できませんでした。この Yosys を実行できませんでした。",
   "statsElaborationReadingNative": "読み込み中（ネイティブ）",
   "statsElaborationIdleNative": "アイドル（ネイティブ）",
   "statsElaborationIdleYosys": "アイドル（Yosys）",
@@ -3109,5 +3175,95 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsNoteAuthorNameLabel": "ノートの署名名",
+  "settingsNoteAuthorNameHelp": "新しいノートと返信にはこの名前で署名します。空欄にすると署名しません。",
+  "hierarchyOpenNotesLabel": "未解決のノート {count} 件",
+  "annotationsPanelStorageTooltip": "ノートの保存先",
+  "annotationsPanelKeepInFolder": "ノートをフォルダーに保存",
+  "annotationsPanelKeepInSession": "ノートをセッションに保存",
+  "annotationsPanelKeptIn": "{folder} に保存",
+  "annotationsPanelFolderRemoved": "ノートのフォルダーが削除されました。ノートはここに残り、セッションに保存されます。",
+  "annotationsPanelNotesCopied": "ノートを {folder} にコピーしました。今後はここに保存されます。{previous} には以前のコピーが残ります。",
+  "annotationsPanelNoteNotSaved": "{problem}。ノートは保存されませんでした。ノートはここに残り、次にノートを変更したときに再び保存されます。",
+  "annotationsPanelUnreadableNote": "{problem}。ファイルを修正するまで、このノートには返信も解決もできません。",
+  "annotationsPanelKeepInSessionBlocked": "読み取れないノートファイルがあります。ノートをセッションに移す前に修正してください。",
+  "annotationsPanelHideResolved": "解決済みを隠す",
+  "annotationsPanelOtherDesign": "別のバージョンの設計に対して書かれました",
+  "annotationThreadResolve": "解決",
+  "annotationThreadReopen": "再開",
+  "annotationThreadResolved": "解決済み",
+  "annotationThreadReplies": "{count, plural, =0{返信なし} =1{返信 1 件} other{返信 {count} 件}}",
+  "annotationThreadReplyHint": "返信",
+  "annotationThreadReplyButton": "返信を追加",
+  "annotationThreadUnsigned": "署名なし",
+  "annotationThreadSetName": "返信に署名するには、設定で名前を指定してください。",
+  "annotationCalloutReplyTooltip": "注釈パネルで返信",
+  "traceLegendTitle": "トレース",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}：{kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "ファンイン",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "ファンアウト",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "影響範囲（ファンイン）",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "影響範囲（ファンアウト）",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X トレース",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "トレース {entry} を削除",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{1 件のトレースを表示中。Esc キーで消去します。} other{{count} 件のトレースを表示中。Esc キーですべて消去します。}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inspectorOverlayHeader": "オーバーレイ",
+  "inspectorOverlayLabel": "ラベル",
+  "inspectorOverlaySource": "出典",
+  "overlaySeverityError": "エラー",
+  "overlaySeverityWarning": "警告",
+  "overlaySeverityInfo": "情報",
+  "overlayFinding": "指摘",
+  "actionLoadOverlayFile": "オーバーレイを読み込む…",
+  "actionClearOverlayFiles": "オーバーレイ ファイルをクリア",
+  "overlayLoadDialogTitle": "オーバーレイを読み込む",
+  "overlayLoadFailed": "オーバーレイを読み込めませんでした：{reason}",
+  "overlayLoaded": "オーバーレイを読み込みました：{total} 項目中 {placed} 項目を配置",
+  "overlayLoadedWithMisses": "オーバーレイを読み込みました：{total} 項目中 {placed} 項目を配置。残りは診断に一覧表示されます。"
 }

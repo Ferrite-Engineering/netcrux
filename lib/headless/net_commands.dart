@@ -1,22 +1,30 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-/// The headless `netcrux` subcommands, `info`, `search` and `connections`:
-/// each writes one document (`crux_mcp`'s envelope) and each is the `netcrux
-/// mcp` tool of the same name.
+/// The headless `netcrux` subcommands, `info`, `search` and `connections`
+/// (and `render`, in `render_command.dart`): each writes one document
+/// (`crux_mcp`'s envelope) and each is the `netcrux mcp` tool of the same
+/// name.
 library;
 
+import 'dart:io';
+
 import 'package:args/args.dart';
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_mcp/crux_mcp.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/netlist/port_direction.dart';
+import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/headless/cli_version.dart';
 import 'package:netcrux/headless/net_design.dart';
+import 'package:netcrux/headless/render_command.dart';
 import 'package:netcrux/services/hierarchy/hierarchy_walk.dart';
 import 'package:netcrux/services/host_bridge/element_source_location.dart';
+import 'package:netcrux/services/liberty/liberty_cell_index.dart';
+import 'package:netcrux/services/liberty/liberty_stub_writer.dart';
 import 'package:netcrux/services/links/netcrux_link.dart';
 import 'package:netcrux/services/links/netcrux_link_placement.dart';
 import 'package:netcrux/services/remote/cxp/cxp_design_names.dart';
@@ -121,11 +129,12 @@ abstract class NetCommand {
   List<String> describe(Map<String, Object?> body);
 }
 
-/// The three open-core commands, in listing order.
+/// The four open-core commands, in listing order.
 List<NetCommand> openCoreNetCommands() => <NetCommand>[
   InfoCommand(),
   SearchCommand(),
   ConnectionsCommand(),
+  RenderCommand(),
 ];
 
 // ── shared helpers ──────────────────────────────────────────────────────────
@@ -202,6 +211,57 @@ Future<(NetDesign?, McpDocument?)> openNetDesignForCommand(
   ArgResults args, {
   int trailing = 0,
 }) async {
+  final (prepared, failed) = await prepareNetDesign(
+    context,
+    command,
+    files: netDesignArguments(args, trailing: trailing),
+    top: _top(args),
+  );
+  return (prepared?.design, failed);
+}
+
+/// A design read, elaborated and given its cell libraries: what
+/// [prepareNetDesign] returns.
+class PreparedNetDesign {
+  /// [design] with its cell [libraries], and how they draw its cells.
+  const PreparedNetDesign({
+    required this.design,
+    required this.libraries,
+    required this.symbols,
+  });
+
+  /// The elaborated design.
+  final NetDesign design;
+
+  /// The cell libraries given with it, in the order given.
+  final List<LibertyLibrary> libraries;
+
+  /// How the libraries' cells are drawn in [design], as the app draws them
+  /// for a project with those libraries.
+  final LibertyCellSymbols symbols;
+}
+
+/// Reads, elaborates and applies cell libraries to the design [files] name
+/// (absolute paths) at [top]: the one way every command reads a design, so a
+/// later command that only prepares a design (a batch read that keeps the
+/// result for the app) shares it.
+///
+/// [liberty] names Liberty files (absolute paths). Each is parsed first; one
+/// that cannot be read is an `input_error` (`liberty.unreadable`) and
+/// nothing is elaborated, so a drawing never silently lacks a library. For
+/// HDL sources their cells reach Yosys as black-box stubs, read before the
+/// sources, as the app elaborates a project with those libraries; for a
+/// netlist they only decide how its cells are drawn.
+///
+/// Returns the prepared design, or the document that says why there is
+/// none.
+Future<(PreparedNetDesign?, McpDocument?)> prepareNetDesign(
+  NetCommandContext context,
+  String command, {
+  required List<String> files,
+  String? top,
+  List<String> liberty = const <String>[],
+}) async {
   McpDocument fail(
     McpOutcome outcome,
     McpDiagnostic diagnostic, {
@@ -214,16 +274,74 @@ Future<(NetDesign?, McpDocument?)> openNetDesignForCommand(
     diagnostics: <McpDiagnostic>[diagnostic],
   );
 
-  final files = netDesignArguments(args, trailing: trailing);
-  final top = _top(args);
+  final libraries = <LibertyLibrary>[];
+  for (final path in liberty) {
+    try {
+      libraries.add(LibertyParser.parseFile(path));
+    } on LibertyParseException catch (e) {
+      return (
+        null,
+        fail(
+          McpOutcome.inputError,
+          McpDiagnostic.error(
+            'liberty.unreadable',
+            '`$path` is not a readable Liberty cell library: ${e.description}',
+          ),
+        ),
+      );
+    } on FileSystemException catch (e) {
+      return (
+        null,
+        fail(
+          McpOutcome.inputError,
+          McpDiagnostic.error(
+            'liberty.unreadable',
+            '`$path` could not be read: ${e.message}',
+          ),
+        ),
+      );
+    }
+  }
+  Directory? stubDir;
   try {
-    final input = await resolveNetDesign(files, top: top);
+    var input = await resolveNetDesign(files, top: top);
+    if (libraries.isNotEmpty) {
+      String? stubPath;
+      if (input.project != null) {
+        stubDir = await Directory.systemTemp.createTemp('netcrux_liberty_');
+        stubPath = p.join(stubDir.path, 'liberty_stubs.v');
+        await File(
+          stubPath,
+        ).writeAsString(writeLibertyStubs(libraries).verilog);
+      }
+      input = input.withCellLibraries(liberty, stubPath: stubPath);
+    }
     final (design, problem, engines) = await context.reader.read(input);
-    if (design != null) return (design, null);
-    final failure = context.mapProblem(problem!);
-    return (null, fail(failure.outcome, failure.diagnostic, engines: engines));
+    if (design == null) {
+      final failure = context.mapProblem(problem!);
+      return (
+        null,
+        fail(failure.outcome, failure.diagnostic, engines: engines),
+      );
+    }
+    return (
+      PreparedNetDesign(
+        design: design,
+        libraries: List<LibertyLibrary>.unmodifiable(libraries),
+        symbols: libraries.isEmpty
+            ? LibertyCellSymbols.none
+            : LibertyCellIndex(libraries).symbolsFor(design.model),
+      ),
+      null,
+    );
   } on NetDesignException catch (e) {
     return (null, fail(e.outcome, e.diagnostic, engines: e.engines));
+  } finally {
+    try {
+      await stubDir?.delete(recursive: true);
+    } on FileSystemException {
+      // Already gone; the system's temporary directory is cleaned anyway.
+    }
   }
 }
 
@@ -241,7 +359,14 @@ McpDocument netAnswer(
   engines: design.engines,
   design: design.fingerprint,
   body: body,
-  diagnostics: <McpDiagnostic>[...design.warnings, ...diagnostics],
+  diagnostics: <McpDiagnostic>[
+    ...design.warnings,
+    // Once per answer: why the design has no links, when it is a design the
+    // caller can change (netcrux#95).
+    if (!design.linked && design.noLinkReason != null)
+      netNoLinkWarning(design.noLinkReason!),
+    ...diagnostics,
+  ],
 );
 
 /// The first place [src] (a Yosys `src` attribute) names, as a source
@@ -728,7 +853,29 @@ class SearchCommand extends NetCommand {
   static String _describeHit(Map<String, Object?> h) {
     final type = h['type'] == null ? '' : '  ${h['type']}';
     final width = h['width'] == null ? '' : '  [${h['width']}]';
-    return '${h['kind']}  ${h['path']}$type$width';
+    return '${h['kind']}  ${h['path']}$type$width${_sourceSuffix(h['location'])}';
+  }
+
+  /// `  <file>:<line>` for a hit declared at a source line, else empty. The
+  /// line comes from an element location's `src`, or from the in-source form
+  /// (`file`, `line`); an element location with no `src` names only the
+  /// design file, so it has none.
+  static String _sourceSuffix(Object? location) {
+    if (location is! Map<String, Object?>) return '';
+    final src = location.containsKey('src') ? location['src'] : location;
+    if (src is! Map<String, Object?>) return '';
+    final file = src['file'];
+    final line = src['line'];
+    if (file is! String || file.isEmpty || line is! int) return '';
+    return '  ${_displayPath(file)}:$line';
+  }
+
+  /// [file] relative to the current directory when it lies under it, else as
+  /// given (absolute, or a path a design already wrote relative).
+  static String _displayPath(String file) {
+    if (!p.isAbsolute(file)) return file;
+    final cwd = p.current;
+    return p.isWithin(cwd, file) ? p.relative(file, from: cwd) : file;
   }
 }
 

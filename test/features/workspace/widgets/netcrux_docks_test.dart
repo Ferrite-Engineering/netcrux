@@ -5,8 +5,8 @@
 // appear for hidden regions and reopen them); renders icons and keys, no
 // localized copy is asserted.
 import 'package:crux_dock/crux_dock.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings/crux_settings.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/app_settings.dart';

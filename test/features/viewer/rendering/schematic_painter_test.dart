@@ -3,7 +3,7 @@
 
 import 'dart:ui' show Paragraph;
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/activity/activity_color_scheme.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';

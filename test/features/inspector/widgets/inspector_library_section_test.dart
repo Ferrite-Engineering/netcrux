@@ -6,7 +6,8 @@
 // design uses and every library that defines it; a selected instance of a
 // module of the design shows the area of the cells inside it.
 
-import 'package:flutter/material.dart';
+import 'package:crux_liberty/crux_liberty.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,10 +28,9 @@ import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
+import '../../../helpers/crux_finders.dart';
 
 String _cells(String corner) =>
     '''
@@ -321,11 +321,7 @@ void main() {
     // NetCrux lets the Inspector shrink to 200 px (`rightMinSize` in the IDE
     // layout). Open-core build: Go to source, a 4 px gap and the Pro badge.
     const narrowest = 200.0;
-    // TextButton.icon builds a private subclass, so match by type test.
-    Finder buttonLabelled(String label) => find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate((w) => w is TextButton),
-    );
+    Finder buttonLabelled(String label) => cruxButton(label);
     Finder goToSource() => buttonLabelled('Go to source');
 
     for (final locale in L10N.supportedLocales) {
@@ -358,16 +354,18 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _show(tester, 'u_nand', width: narrowest);
       final label = tester.renderObject<RenderParagraph>(
-        find.descendant(
-          of: find.text('Go to source'),
-          matching: find.byType(RichText),
-        ),
+        find
+            .descendant(
+              of: cruxButton('Go to source'),
+              matching: find.byType(RichText),
+            )
+            .first,
       );
       expect(label.didExceedMaxLines, isTrue, reason: 'ellipsized at 200 px');
       expect(find.bySemanticsLabel('Go to source'), findsOneWidget);
       final tooltip = tester.widget<Tooltip>(
         find.ancestor(
-          of: find.text('Go to source'),
+          of: cruxButton('Go to source'),
           matching: find.byType(Tooltip),
         ),
       );

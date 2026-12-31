@@ -29,7 +29,7 @@ import 'package:meta/meta.dart';
 /// | [ElementKind.port]     | `top.parent.cellName.portName`          |
 /// | [ElementKind.net]      | `top.parent:net:<edgeId>`               |
 /// | [ElementKind.scope]    | `top.parent.cellName` (module *type* via instance) |
-/// | [ElementKind.source]   | `file:///abs/path.v#L<line>[:C<column>]` |
+/// | [ElementKind.source]   | `file:///abs/path.v#L<line>[:C<column>]`, or `<file>:<line>[-<line>]` |
 /// | [ElementKind.signal]   | `top.parent.netName` (an RTL name)       |
 /// | [ElementKind.cell]     | `top.<flat cell name>`, verbatim          |
 /// | [ElementKind.property] | `<file>:<line>[:<col>]`, verbatim         |

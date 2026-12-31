@@ -1,9 +1,11 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/telemetry/netcrux_telemetry_config.dart';
@@ -250,7 +252,12 @@ void main() {
         // No "advanced", no second confirmation step, no hidden affordance:
         // declining is flip-then-Continue, accepting is Continue.
         expect(_switch, findsOneWidget);
-        expect(find.byType(FilledButton), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is CruxButton && w.variant == CruxButtonVariant.primary,
+          ),
+          findsOneWidget,
+        );
         expect(
           tester.getRect(_switch).overlaps(tester.getRect(_continue)),
           isFalse,

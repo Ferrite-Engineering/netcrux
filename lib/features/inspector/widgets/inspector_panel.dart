@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
+import 'package:crux_liberty/crux_liberty.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/providers/pro_overlay_installed_provider.dart';
 import 'package:netcrux/core/shortcuts/netcrux_action.dart';
@@ -19,7 +22,9 @@ import 'package:netcrux/features/inspector/providers/received_timing_path_provid
 import 'package:netcrux/features/inspector/services/parameter_value_text.dart';
 import 'package:netcrux/features/inspector/services/pin_tie_text.dart';
 import 'package:netcrux/features/inspector/widgets/annotation_inspector_section.dart';
+import 'package:netcrux/features/inspector/widgets/overlay_inspector_section.dart';
 import 'package:netcrux/features/inspector/widgets/timing_path_inspector_section.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/features/viewer/providers/schematic_canvas_key_provider.dart';
@@ -30,7 +35,6 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/custom_cell_symbols/custom_cell_symbol_openers.dart';
 import 'package:netcrux/services/host_bridge/editor_host_providers.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 import 'package:netcrux/services/source_pane/source_pane_openers.dart';
@@ -110,6 +114,7 @@ class InspectorPanel extends ConsumerWidget {
     final overlayInstalled = ref.watch(proOverlayInstalledProvider);
     final editorHosted = ref.watch(isEditorHostedProvider);
     final pro = ref.watch(proInspectorSectionsProvider);
+    final overlayMarks = ref.watch(netOverlayScopeMarksProvider);
 
     bool resolves(SelectedElement element) => switch (element) {
       SelectedElementNone() => false,
@@ -213,6 +218,9 @@ class InspectorPanel extends ConsumerWidget {
         (context, element) => element is SelectedElementWire
             ? _wireSection(l10n, schematic, module, element)
             : null,
+        // What the tab's overlay files say about the element.
+        (context, element) =>
+            overlayInspectorSection(l10n, overlayLookOf(overlayMarks, element)),
         ...pro,
         (context, element) => resolves(element)
             ? AnnotationInspectorSection(element: element)
@@ -253,20 +261,13 @@ Widget _goToSourceButton(L10N l10n, {required VoidCallback onPressed}) =>
       child: Tooltip(
         message: l10n.inspectorGoToSource,
         excludeFromSemantics: true,
-        child: TextButton.icon(
+        child: CruxButton(
           onPressed: onPressed,
-          icon: const Icon(Icons.code, size: 14),
-          label: Text(
-            l10n.inspectorGoToSource,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
-          style: TextButton.styleFrom(
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          ),
+          variant: CruxButtonVariant.tertiary,
+          dense: true,
+          minWidth: 0,
+          icon: Icons.code,
+          label: l10n.inspectorGoToSource,
         ),
       ),
     );
@@ -328,8 +329,12 @@ Widget? _cellSection(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Flexible(
-                child: TextButton(
+                child: CruxButton(
                   key: const ValueKey<String>('inspectorEditSymbol'),
+                  variant: CruxButtonVariant.tertiary,
+                  dense: true,
+                  minWidth: 0,
+                  label: NetcruxAction.editSymbolForCurrentInstance.label(l10n),
                   onPressed: () {
                     if (!allowProAction(
                       context,
@@ -344,9 +349,6 @@ Widget? _cellSection(
                       moduleType: cell.type,
                     );
                   },
-                  child: Text(
-                    NetcruxAction.editSymbolForCurrentInstance.label(l10n),
-                  ),
                 ),
               ),
               const SizedBox(width: 4),

@@ -6,7 +6,7 @@
 // else. The mid/detail LOD symbol body is painted identically regardless of
 // cone membership, so before this fix the cone cells were barely
 // distinguishable from the dimmed rest at normal zoom.
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/theme/netcrux_colors.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';

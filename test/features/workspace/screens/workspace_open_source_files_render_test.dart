@@ -3,11 +3,11 @@
 
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings/crux_settings.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +34,7 @@ import 'package:netcrux/shared/widgets/workspace_managers_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/app_boot_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 
 /// Regression tests for the blank-render bug after "Open Source Files…":
 /// the elaborated netlist reached the per-tab container (the status bar
@@ -79,7 +80,7 @@ Future<_Harness> _bootApp(WidgetTester tester) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
   final dir = Directory.systemTemp.createTempSync('netcrux_render_test_');
-  addTearDown(() => dir.deleteSync(recursive: true));
+  addTearDown(() => deleteTempDir(dir));
   final src = File('${dir.path}/top.v')
     ..writeAsStringSync('module top(); endmodule\n');
 

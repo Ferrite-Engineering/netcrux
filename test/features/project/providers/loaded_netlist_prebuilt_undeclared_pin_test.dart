@@ -12,6 +12,7 @@ import 'package:netcrux/features/project/providers/elaboration_diagnostics_provi
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 
 const String _fixtures = 'test/fixtures/prebuilt/supply_pins';
@@ -33,7 +34,7 @@ void main() {
   late Directory dir;
 
   setUp(() => dir = Directory.systemTemp.createTempSync('netcrux_user_json'));
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   ProviderContainer open(String netlistPath) {
     final container = ProviderContainer(

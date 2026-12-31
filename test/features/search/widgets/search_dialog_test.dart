@@ -3,10 +3,11 @@
 
 import 'dart:io';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/netlist/bit_ref.dart';
@@ -23,6 +24,7 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/workspace/netcrux_tab_overrides.dart';
 import 'package:netcrux/services/yosys/yosys_json_parser.dart';
+
 import '../../../helpers/telemetry_test_overrides.dart';
 
 /// The committed three-level fixture design: `top` instantiates `u_cpu`
@@ -70,9 +72,9 @@ Future<void> _pumpDialog(
         locale: locale,
         localizationsDelegates: const <LocalizationsDelegate<Object?>>[
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: const Scaffold(body: SearchDialog()),
@@ -100,9 +102,9 @@ Future<void> _pumpHostedDialog(
       locale: locale,
       localizationsDelegates: const <LocalizationsDelegate<Object?>>[
         L10N.delegate,
-        GlobalMaterialLocalizations.delegate,
+        cruxMaterialLocalizationsDelegate,
         GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        cruxCupertinoLocalizationsDelegate,
       ],
       supportedLocales: L10N.supportedLocales,
       home: UncontrolledProviderScope(
@@ -235,9 +237,9 @@ void main() {
           child: MaterialApp(
             localizationsDelegates: const <LocalizationsDelegate<Object?>>[
               L10N.delegate,
-              GlobalMaterialLocalizations.delegate,
+              cruxMaterialLocalizationsDelegate,
               GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
             ],
             supportedLocales: L10N.supportedLocales,
             home: UncontrolledProviderScope(
@@ -311,8 +313,11 @@ void main() {
 
       expect(find.text(_l10n(tester).searchNoResults), findsNothing);
       expect(find.text('u_cpu'), findsOneWidget);
-      final row = tester.widget<ListTile>(
-        find.ancestor(of: find.text('u_cpu'), matching: find.byType(ListTile)),
+      final row = tester.widget<CruxListRow>(
+        find.ancestor(
+          of: find.text('u_cpu'),
+          matching: find.byType(CruxListRow),
+        ),
       );
       expect(row.leading, isA<Icon>());
     });
@@ -337,7 +342,7 @@ void main() {
       // `clk`, and `find.text` matches an `EditableText`'s content too.
       expect(
         find.descendant(
-          of: find.byType(ListTile),
+          of: find.byType(CruxListRow),
           matching: find.text('clk'),
         ),
         findsOneWidget,
@@ -398,7 +403,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       final highlighted = tester
-          .widgetList<ListTile>(find.byType(ListTile))
+          .widgetList<CruxListRow>(find.byType(CruxListRow))
           .where((t) => t.selected)
           .toList();
       expect(highlighted, hasLength(1));
@@ -522,7 +527,7 @@ void main() {
 
       await tester.tap(
         find.descendant(
-          of: find.byType(ListTile),
+          of: find.byType(CruxListRow),
           matching: find.text('alu_adder'),
         ),
       );
@@ -551,7 +556,7 @@ void main() {
       expect(find.text(_l10n(tester).searchResultNet), findsWidgets);
       await tester.tap(
         find.descendant(
-          of: find.byType(ListTile),
+          of: find.byType(CruxListRow),
           matching: find.text('sig_net'),
         ),
       );
@@ -583,7 +588,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(ListTile),
+            of: find.byType(CruxListRow),
             matching: find.text('float_net'),
           ),
         );
@@ -610,7 +615,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         // The three mode chips + the query field render in every locale.
-        expect(find.byType(ChoiceChip), findsNWidgets(3));
+        expect(find.byType(CruxChip), findsNWidgets(3));
         expect(find.byType(TextField), findsOneWidget);
       });
 

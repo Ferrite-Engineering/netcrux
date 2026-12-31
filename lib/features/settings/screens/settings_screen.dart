@@ -6,12 +6,12 @@ import 'dart:async';
 import 'package:crux_async/crux_async.dart';
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings/crux_settings.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/help_urls.dart';
 import 'package:netcrux/core/platform_utils.dart';
@@ -21,10 +21,13 @@ import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/settings/providers/extra_settings_categories_provider.dart';
 import 'package:netcrux/features/settings/widgets/color_theme_section.dart';
 import 'package:netcrux/features/settings/widgets/elaboration_time_limit_tile.dart';
+import 'package:netcrux/features/settings/widgets/fanout_summary_tile.dart';
 import 'package:netcrux/features/settings/widgets/layout_cell_limit_tile.dart';
 import 'package:netcrux/features/settings/widgets/native_gate_level_reader_tile.dart';
+import 'package:netcrux/features/settings/widgets/note_author_name_tile.dart';
 import 'package:netcrux/features/settings/widgets/settings_editors_section.dart';
 import 'package:netcrux/features/settings/widgets/shortcuts_settings_section.dart';
+import 'package:netcrux/features/settings/widgets/yosys_slang_status_tile.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/yosys_unavailable_reason_text.dart';
 
@@ -39,7 +42,8 @@ import 'package:netcrux/services/yosys/yosys_unavailable_reason_text.dart';
 ///   - General: AutoReloadMode toggle.
 ///   - Appearance: color-preset picker (brightness follows the preset).
 ///   - Engines → Yosys: auto / bundled / custom selector, plus a
-///     live-validated text field for the custom-path case.
+///     live-validated text field for the custom-path case, and a line
+///     saying whether that Yosys has the yosys-slang front end.
 class SettingsScreen extends ConsumerWidget {
   /// Creates the settings screen.
   const SettingsScreen({super.key});
@@ -133,6 +137,7 @@ class _SettingsContent extends ConsumerWidget {
             _AutoReloadModeTile(currentMode: core.autoReloadMode),
             _RestoreTabsOnLaunchTile(enabled: core.restoreTabsOnLaunch),
             _AutoCheckUpdatesTile(enabled: settings.autoCheckForUpdates),
+            NoteAuthorNameTile(initialName: settings.noteAuthorName),
             // Debug and profile builds force the surfaces on, so the toggle
             // would be inert there.
             if (kReleaseMode)
@@ -186,11 +191,17 @@ class _SettingsContent extends ConsumerWidget {
             _YosysPathModeTile(currentMode: settings.yosysPathMode),
             if (settings.yosysPathMode == YosysPathMode.custom)
               _YosysCustomPathTile(currentPath: settings.yosysCustomPath),
+            // Whether that Yosys has yosys-slang, under the path controls.
+            const YosysSlangStatusTile(),
             ElaborationTimeLimitTile(current: settings.elaborationTimeLimit),
             NativeGateLevelReaderTile(
               enabled: settings.nativeGateLevelReader,
             ),
             LayoutCellLimitTile(currentLimit: settings.layoutCellLimit),
+            FanoutSummaryTile(
+              currentLimit: settings.fanoutSummaryLimit,
+              currentGroupBy: settings.fanoutGroupBy,
+            ),
           ],
         ),
       ),
@@ -445,11 +456,9 @@ class _YosysCustomPathTileState extends ConsumerState<_YosysCustomPathTile> {
         children: <Widget>[
           CruxFormRow(
             label: l10n.settingsYosysCustomPathLabel,
-            child: TextField(
+            child: CruxTextField(
               controller: _controller,
-              decoration: InputDecoration(
-                hintText: l10n.settingsYosysCustomPathHint,
-              ),
+              placeholder: l10n.settingsYosysCustomPathHint,
               onChanged: (value) {
                 unawaited(
                   ref

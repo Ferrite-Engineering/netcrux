@@ -3,8 +3,9 @@
 
 import 'dart:async';
 
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxTextField;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
 import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
@@ -64,14 +65,12 @@ class _SettingsEditorsSectionState
           // use must still say what it is.
           child: CruxFormRow(
             label: l10n.settingsCxpEditorCommandLabel,
-            child: TextField(
+            child: CruxTextField(
               controller: _controller,
-              decoration: const InputDecoration(
-                // The default template, not a translated string: its tokens
-                // are the ones EditorOpenService substitutes, and a hint a
-                // user copies into the field has to work.
-                hintText: AppSettings.defaultCxpEditorCommand,
-              ),
+              // The default template, not a translated string: its tokens
+              // are the ones EditorOpenService substitutes, and a hint a
+              // user copies into the field has to work.
+              placeholder: AppSettings.defaultCxpEditorCommand,
               onChanged: (value) {
                 unawaited(
                   ref

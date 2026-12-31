@@ -4,9 +4,9 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
 import 'package:netcrux/services/verilog/cell_interface.dart';
 import 'package:netcrux/services/verilog/gate_level_model_builder.dart';
 import 'package:netcrux/services/verilog/gate_level_parser.dart';

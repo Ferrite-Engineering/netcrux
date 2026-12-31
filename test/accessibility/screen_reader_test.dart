@@ -12,6 +12,7 @@
 // `flutter test --update-goldens test/accessibility` and read the diff before
 // committing it.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
@@ -30,6 +31,7 @@ import 'package:netcrux/domain/models/app_settings.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
@@ -41,6 +43,7 @@ import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/features/viewer/services/cone_view_controller.dart';
 import 'package:netcrux/features/workspace/screens/workspace_screen.dart';
+import 'package:netcrux/features/workspace/widgets/pane_trailing_actions.dart';
 import 'package:netcrux/services/file_open/file_open_service.dart';
 import 'package:netcrux/services/file_open/file_open_service_provider.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
@@ -58,6 +61,7 @@ import 'package:netcrux/shared/widgets/workspace_managers_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/app_boot_overrides.dart';
+import '../helpers/delete_temp_dir.dart';
 
 // ── harness ─────────────────────────────────────────────────────────────────
 
@@ -92,6 +96,7 @@ class _RowLayoutService extends ElkLayoutService {
     CellSymbolGeometries symbols = CellSymbolGeometries.none,
     LibertyCellSymbols liberty = LibertyCellSymbols.none,
     ElkSubgraph? only,
+    FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   }) async => NetlistLayout(
     nodes: <NodePosition>[
       for (final (i, name) in module.cells.keys.indexed)
@@ -149,7 +154,6 @@ Future<TabContainerManager> _pumpApp(
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
   final workspaceDir = Directory.systemTemp.createTempSync('netcrux_a11y_ws_');
-  addTearDown(() => workspaceDir.deleteSync(recursive: true));
 
   SharedPreferences.setMockInitialValues(preferences);
   final prefs = await SharedPreferences.getInstance();
@@ -175,17 +179,48 @@ Future<TabContainerManager> _pumpApp(
       ...overrides,
     ],
   );
-  addTearDown(root.dispose);
   final tabs = TabContainerManager(
     rootContainer: root,
     overridesFactory: netcruxTabOverridesFactory,
   );
-  addTearDown(tabs.dispose);
   final panes = PaneContainerManager(
     rootContainer: root,
     overridesFactory: netcruxPaneOverridesFactory,
   );
-  addTearDown(panes.dispose);
+  // One teardown, in this order: write the pending workspace save and wait for
+  // one in flight, dispose, then delete the folder, so no handle in it is open
+  // when it goes. The notifier's dispose starts a save it does not wait for,
+  // hence the flush first. The save's steps run in the test's fake-async zone
+  // while its file I/O is real, so the wait alternates real time with a pump
+  // until the flush has finished.
+  addTearDown(() async {
+    final workspace = root.read(netcruxWorkspaceProvider.notifier);
+    for (var round = 0; round < 2; round++) {
+      var flushed = false;
+      unawaited(
+        workspace.flushPendingSave().whenComplete(() => flushed = true),
+      );
+      for (var i = 0; i < 300 && !flushed; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(flushed, isTrue, reason: 'the workspace save did not finish');
+    }
+    // Real reads the test left running (the design's load) finish here, and
+    // their refresh timers are run, before the tree and container go.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    panes.dispose();
+    tabs.dispose();
+    root.dispose();
+    await tester.runAsync(() => deleteTempDir(workspaceDir));
+  });
   // The wiring bootstrap performs: the root-scope action-flags mirror
   // resolves tab containers through the holder, and the managers reconcile
   // against workspace shape transitions.
@@ -430,6 +465,76 @@ void main() {
         <String>['top 1 cell button expanded selected'],
       );
       expectFocusWalkGolden(walk, '$goldens/design_open.txt');
+      handle.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'a second tab adds the Split Pane Right button; the split adds a second '
+    'tab strip and no stop for the divider',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      final dir = Directory.systemTemp.createTempSync('netcrux_a11y_src_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final source = File('${dir.path}/top.v')
+        ..writeAsStringSync('module top(); endmodule\n');
+      final tabs = await _pumpApp(
+        tester,
+        overrides: <Override>[
+          fileOpenServiceProvider.overrideWithValue(
+            _FakePickerService(<String>[source.path]),
+          ),
+          yosysAvailabilityProvider.overrideWith(
+            (ref) async =>
+                const YosysAvailability.notFound(reason: 'test stub'),
+          ),
+          elkLayoutServiceProvider.overrideWithValue(_RowLayoutService()),
+        ],
+      );
+      await _openDesign(tester, tabs, source);
+      final root = ProviderScope.containerOf(
+        tester.element(find.byType(WorkspaceScreen)),
+        listen: false,
+      );
+
+      // One tab: no split button, so the strip is as design_open.txt has it.
+      expect(find.byKey(kTabBarSplitPaneRightButtonKey), findsNothing);
+
+      // Two tabs in the one pane: the button is the stop after the first tab's
+      // close button, and says which action it runs.
+      await tester.runAsync(
+        () => root
+            .read(netcruxWorkspaceProvider.notifier)
+            .openTab(displayName: 'other.v', payload: NetcruxTabPayload.empty),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final two = await walkFocus(tester);
+      expectCleanFocusWalk(two, context: 'two tabs in one pane');
+      expect(
+        two.stops.map((s) => s.line),
+        contains(startsWith('Split Pane Right')),
+      );
+      expectFocusWalkGolden(two, '$goldens/two_tabs.txt');
+
+      // Split: each pane has its own strip, the button is gone, and the
+      // divider (pointer-only) is not a stop.
+      await tester.runAsync(
+        () => root.read(netcruxWorkspaceProvider.notifier).splitPaneRight(),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(kTabBarSplitPaneRightButtonKey), findsNothing);
+      final split = await walkFocus(tester);
+      expectCleanFocusWalk(split, context: 'two panes');
+      expect(
+        split.stops.map((s) => s.line),
+        isNot(contains(startsWith('Split Pane Right'))),
+      );
+      expectFocusWalkGolden(split, '$goldens/split_panes.txt');
       handle.dispose();
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),

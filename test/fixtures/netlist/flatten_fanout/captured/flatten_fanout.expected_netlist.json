@@ -1,0 +1,18 @@
+{
+  "source": "flatten_fanout.v",
+  "topModule": "flatten_fanout",
+  "moduleCount": 1,
+  "modules": [
+    {
+      "name": "flatten_fanout",
+      "cellCount": 18,
+      "portCount": 3,
+      "netCount": 41,
+      "cellTypeHistogram": {
+        "$dff": 11,
+        "$scopeinfo": 7
+      }
+    }
+  ],
+  "fingerprint": "fnv1a:5366c759"
+}

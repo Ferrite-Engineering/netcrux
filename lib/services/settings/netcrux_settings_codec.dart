@@ -5,6 +5,7 @@ import 'package:crux_settings/crux_settings.dart';
 import 'package:netcrux/domain/enums/elaboration_time_limit.dart';
 import 'package:netcrux/domain/enums/yosys_path_mode.dart';
 import 'package:netcrux/domain/models/app_settings.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/panel_layout_state.dart';
 import 'package:netcrux/domain/models/schematic/scope_layout_gate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,9 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
   static const _kLayoutCellLimit = 'netcrux.layoutCellLimit';
   static const _kElaborationTimeLimit = 'netcrux.elaborationTimeLimit';
   static const _kNativeGateLevelReader = 'netcrux.nativeGateLevelReader';
+  static const _kFanoutSummaryLimit = 'netcrux.fanoutSummaryLimit';
+  static const _kFanoutGroupBy = 'netcrux.fanoutGroupBy';
+  static const _kNoteAuthorName = 'netcrux.noteAuthorName';
   static const _kPanelHierarchyVisible =
       'netcrux.panelLayout.hierarchyTreeVisible';
   static const _kPanelInspectorVisible = 'netcrux.panelLayout.inspectorVisible';
@@ -68,6 +72,11 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
     final layoutCellLimit = storedLimit == null || storedLimit < 0
         ? kDefaultLayoutCellLimit
         : storedLimit;
+    // The same for the high-fanout limit: 0 is the deliberate "off".
+    final storedFanout = prefs.getInt(_kFanoutSummaryLimit);
+    final fanoutSummaryLimit = storedFanout == null || storedFanout < 0
+        ? kDefaultFanoutSummaryLimit
+        : storedFanout;
     return AppSettings(
       core: core,
       recentProjectPaths: List.unmodifiable(
@@ -89,6 +98,9 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
         prefs.getString(_kElaborationTimeLimit),
       ),
       nativeGateLevelReader: prefs.getBool(_kNativeGateLevelReader) ?? true,
+      fanoutSummaryLimit: fanoutSummaryLimit,
+      fanoutGroupBy: _decodeGroupBy(prefs.getString(_kFanoutGroupBy)),
+      noteAuthorName: prefs.getString(_kNoteAuthorName) ?? '',
     );
   }
 
@@ -118,6 +130,9 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
         settings.elaborationTimeLimit.name,
       ),
       prefs.setBool(_kNativeGateLevelReader, settings.nativeGateLevelReader),
+      prefs.setInt(_kFanoutSummaryLimit, settings.fanoutSummaryLimit),
+      prefs.setString(_kFanoutGroupBy, settings.fanoutGroupBy.name),
+      prefs.setString(_kNoteAuthorName, settings.noteAuthorName),
     ]);
     await _writePanelLayout(prefs, settings.panelLayout);
   }
@@ -181,6 +196,15 @@ class NetcruxSettingsCodec implements SettingsCodec<AppSettings> {
       if (limit.name == name) return limit;
     }
     return ElaborationTimeLimit.automatic;
+  }
+
+  /// An unknown name (a later build's choice) reads as grouping by cell
+  /// type, the default.
+  FanoutGroupBy _decodeGroupBy(String? name) {
+    for (final groupBy in FanoutGroupBy.values) {
+      if (groupBy.name == name) return groupBy;
+    }
+    return FanoutGroupBy.cellType;
   }
 
   YosysPathMode _decodeYosysMode(String? name) {

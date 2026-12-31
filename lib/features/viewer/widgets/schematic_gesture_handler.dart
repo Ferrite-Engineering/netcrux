@@ -5,8 +5,8 @@ import 'dart:async';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart' show cruxCxpPeersProvider;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
@@ -30,6 +30,7 @@ import 'package:netcrux/features/viewer/selection/schematic_hit_test.dart';
 import 'package:netcrux/features/viewer/selection/schematic_keyboard_navigator.dart';
 import 'package:netcrux/features/viewer/services/clear_schematic_paint.dart';
 import 'package:netcrux/features/viewer/services/trace_overlay_controller.dart';
+import 'package:netcrux/features/viewer/widgets/fanout_summary_menu.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_context_menu_controller.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/schematic/annotation_callout_seams.dart';
@@ -377,6 +378,7 @@ class _SchematicGestureHandlerState
   /// bookkeeping above), never from a tap recognizer.
   void _selectAt(Offset localPosition) {
     if (_openAnnotationBadgeAt(localPosition)) return;
+    if (_openFanoutSummaryAt(localPosition)) return;
     final hit = _hitTestAt(localPosition);
     final notifier = ref.read(selectedElementProvider.notifier);
     final keys = HardwareKeyboard.instance.logicalKeysPressed;
@@ -399,9 +401,12 @@ class _SchematicGestureHandlerState
     } else {
       notifier.select(hit);
     }
-    // Selection changes invalidate the trace overlay — drop any existing
-    // overlay so the canvas doesn't dim against a stale anchor.
-    ref.read(traceOverlayProvider.notifier).clear();
+    // The traces on show stay: each remembers the element it started from
+    // (the trace legend names it), so a new selection does not make one
+    // stale, and selecting a second root is how a second trace is added
+    // beside the first. Escape, Clear Selection / Overlay and the legend's
+    // remove buttons take traces away; a scope change still drops them, as
+    // their ids belong to the scope they were traced in.
   }
 
   void _onDoubleTapDown(TapDownDetails details) {
@@ -419,7 +424,7 @@ class _SchematicGestureHandlerState
     final hit = _hitTestAt(position);
     final hierarchy = ref.read(hierarchyTreeProvider.notifier);
     if (hit is SelectedElementCell) {
-      hierarchy.pushInto(hit.cellId);
+      _pushInto(hit);
     } else if (hit is SelectedElementNone) {
       hierarchy.popOut();
     }
@@ -427,6 +432,20 @@ class _SchematicGestureHandlerState
     // stale ids into the new scope's id namespace.
     ref.read(selectedElementProvider.notifier).clear();
     ref.read(traceOverlayProvider.notifier).clear();
+  }
+
+  /// Pushes into the instance [cell] names (the double-click and Enter). A
+  /// frame of another module in a cone view that crossed module boundaries
+  /// carries its origin, so its instance is looked up in its own scope: its
+  /// drawn id (`top.u_mid.u_leaf`) names no instance of the scope on show.
+  void _pushInto(SelectedElementCell cell) {
+    final hierarchy = ref.read(hierarchyTreeProvider.notifier);
+    final origin = cell.origin;
+    if (origin == null) {
+      hierarchy.pushInto(cell.cellId);
+    } else {
+      hierarchy.pushIntoInstance(origin.scope, origin.localId);
+    }
   }
 
   /// Handles a click on an annotation badge: selects the annotated element
@@ -454,14 +473,42 @@ class _SchematicGestureHandlerState
     if (badge == null) return false;
     final marker = badge.marker;
     final element = _elementOfMarker(laidOut, marker);
+    // A selection in the same scope: the traces on show stay (see _selectAt).
     if (element != null) {
       ref.read(selectedElementProvider.notifier).select(element);
-      ref.read(traceOverlayProvider.notifier).clear();
     }
     ref.read(showAnnotationForTargetOpenerProvider)(
       context,
       ref,
       AnnotationTarget(kind: marker.kind, targetId: marker.targetId),
+    );
+    return true;
+  }
+
+  /// Handles a click on a high-fanout net's summary box: lists the sinks it
+  /// stands for, each of which can be chosen to go to it
+  /// ([showFanoutSummaryMenu]). Returns false, doing nothing, when no box is
+  /// under [localPosition], so the click selects as usual.
+  bool _openFanoutSummaryAt(Offset localPosition) {
+    final laidOut = ref.read(currentLaidOutGraphProvider).value;
+    if (laidOut == null || laidOut.layout.fanoutSummaries.isEmpty) {
+      return false;
+    }
+    final summary = SchematicHitTester(
+      laidOut: laidOut,
+      transform: ref.read(viewportTransformProvider),
+    ).fanoutSummaryAt(localPosition);
+    if (summary == null) return false;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    unawaited(
+      showFanoutSummaryMenu(
+        context: context,
+        ref: ref,
+        globalPosition: box.localToGlobal(localPosition),
+        summary: summary,
+        laidOut: laidOut,
+      ),
     );
     return true;
   }
@@ -757,7 +804,7 @@ class _SchematicGestureHandlerState
         !_hasModifier) {
       final primary = ref.read(selectedElementProvider).primary;
       if (primary is! SelectedElementCell) return KeyEventResult.ignored;
-      ref.read(hierarchyTreeProvider.notifier).pushInto(primary.cellId);
+      _pushInto(primary);
       ref.read(selectedElementProvider.notifier).clear();
       ref.read(traceOverlayProvider.notifier).clear();
       return KeyEventResult.handled;
@@ -834,10 +881,12 @@ class _SchematicGestureHandlerState
         key == LogicalKeyboardKey.arrowLeft;
     if (!byElement && !byConnection) return false;
     final l10n = L10N.of(context);
-    final navigator = SchematicKeyboardNavigator(
-      ref.read(currentLaidOutGraphProvider).value ?? LaidOutGraph.empty,
-    );
-    final current = ref.read(selectedElementProvider).primary;
+    final laidOut =
+        ref.read(currentLaidOutGraphProvider).value ?? LaidOutGraph.empty;
+    final navigator = SchematicKeyboardNavigator(laidOut);
+    // The walk compares by drawn id; the element it lands on gets its origin
+    // back below, as a click's does.
+    final current = ref.read(selectedElementProvider).primary.dropOrigin;
     final SelectedElement next;
     if (byElement) {
       next = navigator.stepElement(
@@ -879,13 +928,15 @@ class _SchematicGestureHandlerState
       }
       _walkAnchor = anchor;
     }
+    final placed = laidOut.cone?.place(next) ?? next;
     final selection = ref.read(selectedElementProvider.notifier);
     if (HardwareKeyboard.instance.isShiftPressed) {
-      selection.addToSelection(next);
+      selection.addToSelection(placed);
     } else {
-      selection.select(next);
+      selection.select(placed);
     }
-    ref.read(traceOverlayProvider.notifier).clear();
+    // The traces on show stay, as for a click (see _selectAt): walking to the
+    // next root is how a keyboard user adds a second trace.
     final bounds = navigator.boundsOf(next);
     if (bounds != null) _ensureVisible(bounds);
     announceCrux(context, _describe(next, navigator));

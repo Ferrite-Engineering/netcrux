@@ -1,9 +1,10 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_a11y/crux_a11y.dart' show CruxSwitch;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_license/crux_license.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/shortcuts/action_tier_label.dart';
 import 'package:netcrux/core/shortcuts/netcrux_action.dart';
@@ -66,6 +67,7 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
       });
     }
     final controller = ConeViewController(ref.read);
+    final oneScopeOnly = extent.crossingFellBack;
     return Material(
       color: theme.colorScheme.secondaryContainer,
       child: Padding(
@@ -121,9 +123,34 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
                 ),
               ],
             ),
-            TextButton(
+            // Stay in this scope: on, the cone stops at the scope's ports, as
+            // before netcrux#104, at every depth including All levels. A cone
+            // that could not be drawn across modules is drawn in one scope,
+            // so the switch then shows on and is fixed: the bar never claims
+            // a crossing it does not draw.
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Text(
+                    l10n.coneViewStayInScope,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                CruxSwitch(
+                  value: request.stayInScope || oneScopeOnly,
+                  semanticLabel: l10n.coneViewStayInScope,
+                  onChanged: oneScopeOnly ? null : controller.setStayInScope,
+                ),
+              ],
+            ),
+            CruxButton(
+              variant: CruxButtonVariant.tertiary,
               onPressed: controller.exit,
-              child: Text(l10n.actionExitConeView),
+              label: l10n.actionExitConeView,
             ),
           ],
         ),

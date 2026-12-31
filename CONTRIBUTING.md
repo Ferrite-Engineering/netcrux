@@ -115,6 +115,10 @@ Without it the browser build has no layout engine, and every layout fails
 with an error naming the missing file; there is no other engine to fall back
 to. See [`NOTICES`](NOTICES) for the engine's license.
 
+CI builds the Rust crates with one exact Rust version, named by the
+`toolchain:` input of each Rust step in `.github/workflows/ci.yml`. A newer
+stable Rust builds them too, but its Clippy may report findings CI does not.
+
 ## Coding conventions
 
 The complete style and architecture guide lives in two places:

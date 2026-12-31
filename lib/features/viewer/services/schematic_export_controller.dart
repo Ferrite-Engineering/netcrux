@@ -9,21 +9,32 @@ import 'dart:ui' as ui;
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/license/netcrux_edu_export_mark.dart';
 import 'package:netcrux/domain/enums/netcrux_export_kind.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
+import 'package:netcrux/domain/models/trace/trace_overlay.dart';
+import 'package:netcrux/domain/models/trace/trace_palette.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
+import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.dart';
 import 'package:netcrux/features/viewer/symbols/cell_symbol_svg_source_provider.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_providers.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_session.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_toggle.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/export/raster_edu_mark.dart';
+import 'package:netcrux/services/export/scope_render.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
+import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 
 /// Resolves the destination path for an export whose suggested file name
 /// is [defaultName]. Returns `null` when the user cancels.
@@ -129,6 +140,7 @@ class SchematicExportController {
     // Read the theme before the picker's await, as [exportPng] captures its
     // render object.
     final palette = svgExportPaletteFromTheme(Theme.of(context));
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final path = await _pickSavePath('schematic.svg');
     if (path == null) return;
     try {
@@ -137,11 +149,37 @@ class SchematicExportController {
         _fail('no graph to export');
         return;
       }
+      // The design names every group carries, as `netcrux render` writes
+      // them, so a tool reads either export back the same way.
+      final model = container.read(loadedNetlistProvider).value;
+      final node = container.read(hierarchyTreeProvider).selected;
+      // The values from WaveCrux the canvas shows, with the time they are
+      // for, so the picture says what instant it is of.
+      final values = container.read(waveformValuesProvider);
+      final shown = values.status == WaveformValuesStatus.shown;
       final svg = const SvgExporter().toSvg(
         laidOut,
         customSymbols: container.read(cellSymbolSvgSourceProvider),
         palette: palette,
         eduMark: _eduMark(),
+        names: model == null || node == null
+            ? SvgExportNames.none
+            : svgExportNamesFor(model, node),
+        fanoutLabel: (summary) => fanoutSummaryLabel(summary, l10n),
+        traces: svgExportTracesOf(
+          container.read(traceOverlayProvider),
+          dark: dark,
+        ),
+        valueLabels: shown ? values.labels : const <SchematicValueLabel>[],
+        valueCaption: shown
+            ? l10n.exportWaveformValuesCaption(
+                waveformTimeText(l10n, values.time!),
+              )
+            : null,
+        // The overlay files' marks on this scope, as the canvas draws them.
+        overlay:
+            container.read(netOverlayScopeMarksProvider) ??
+            NetOverlayScopeMarks.empty,
       );
       await File(path).writeAsString(svg);
       _success(NetcruxExportKind.svg, path);
@@ -178,6 +216,26 @@ class SchematicExportController {
     } on Object catch (e) {
       _fail(e.toString());
     }
+  }
+
+  /// The traces of [overlay] an SVG export draws in their colours: each
+  /// trace, in its palette slot's colour on a [dark] or light canvas, when
+  /// several are on show; none for one trace or none, which the export has
+  /// always drawn plain.
+  @visibleForTesting
+  static List<SvgExportTrace> svgExportTracesOf(
+    TraceOverlay overlay, {
+    required bool dark,
+  }) {
+    if (!overlay.hasSeveralTraces) return const <SvgExportTrace>[];
+    return <SvgExportTrace>[
+      for (final layer in overlay.layers)
+        SvgExportTrace(
+          color: traceCssColor(layer.colorSlot, dark: dark),
+          cellIds: layer.members.highlightedCellIds,
+          edgeIds: layer.members.highlightedEdgeIds,
+        ),
+    ];
   }
 
   /// The educational-licence mark for a picture export, or `null` for every

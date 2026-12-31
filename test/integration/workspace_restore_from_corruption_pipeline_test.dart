@@ -12,6 +12,7 @@ import 'package:netcrux/services/workspace/netcrux_workspace_codec.dart';
 import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:netcrux/services/workspace/workspace_recovery_provider.dart';
 import 'package:path/path.dart' as p;
+import '../helpers/delete_temp_dir.dart';
 import '../helpers/telemetry_test_overrides.dart';
 
 /// End-to-end: a corrupt `workspace.json` on the launch path must yield a
@@ -24,9 +25,6 @@ void main() {
       final tempDir = Directory.systemTemp.createTempSync(
         'netcrux-wsrecover-pipeline-',
       );
-      addTearDown(() {
-        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-      });
 
       // 1. A user's workspace.json got truncated by a crash mid-write.
       File(
@@ -49,7 +47,15 @@ void main() {
           ),
         ],
       );
-      addTearDown(container.dispose);
+      // Registered after the container exists so it runs first: write the
+      // pending save and wait for one in flight, dispose, then delete.
+      addTearDown(() async {
+        await container
+            .read(netcruxWorkspaceProvider.notifier)
+            .flushPendingSave();
+        container.dispose();
+        if (tempDir.existsSync()) await deleteTempDir(tempDir);
+      });
 
       final workspace = await container.read(netcruxWorkspaceProvider.future);
 

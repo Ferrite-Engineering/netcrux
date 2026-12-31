@@ -8,8 +8,8 @@
 // `MaterialApp.themeMode` so the whole chrome repaints light/dark. Drives the
 // real `appSettingsProvider` → `cruxColorThemeProvider` bridge end-to-end.
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:netcrux/features/settings/providers/app_settings_provider.dart';

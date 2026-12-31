@@ -17,6 +17,10 @@ class LibertyCellSymbol {
   const LibertyCellSymbol({
     required this.kind,
     this.clockPins = const <String>{},
+    this.roleClockPins = const <String>{},
+    this.resetPins = const <String>{},
+    this.enablePins = const <String>{},
+    this.hasStorageGroup = false,
     this.powerPins = const <String>{},
     this.groundPins = const <String>{},
     this.otherSupplyPins = const <String>{},
@@ -26,8 +30,29 @@ class LibertyCellSymbol {
   /// a cell that keeps its box.
   final CellKind kind;
 
-  /// The pins drawn with a clock wedge.
+  /// The pins drawn with a clock wedge: a flip-flop's clock inputs only.
   final Set<String> clockPins;
+
+  /// The inputs a high-fanout summary groups as clocks, whatever the cell is
+  /// drawn as: those marked `clock : true` and those the storage group's
+  /// `clocked_on` reads, less a latch's enable pins (which group as
+  /// enables). An integrated clock gate, drawn as a box, has its `CLK` here.
+  /// [clockPins] count as clocks too.
+  final Set<String> roleClockPins;
+
+  /// The inputs the storage group's `clear` and `preset` expressions read:
+  /// the pins a high-fanout summary groups as resets.
+  final Set<String> resetPins;
+
+  /// The inputs that enable the storage: a latch's `enable` expression, or a
+  /// flip-flop input with an enable name (`EN`, `DE`, `CE`, ...) that its
+  /// `next_state` reads. The pins a high-fanout summary groups as enables.
+  final Set<String> enablePins;
+
+  /// Whether the cell's Liberty description has a single `ff` or `latch`
+  /// group, which then names every pin its storage reads: a pin the role
+  /// sets above leave out groups as data, never by its name.
+  final bool hasStorageGroup;
 
   /// The power pins, drawn on the top face.
   final Set<String> powerPins;
@@ -62,6 +87,10 @@ class LibertyCellSymbol {
       (other is LibertyCellSymbol &&
           other.kind == kind &&
           _setEquals(other.clockPins, clockPins) &&
+          _setEquals(other.roleClockPins, roleClockPins) &&
+          _setEquals(other.resetPins, resetPins) &&
+          _setEquals(other.enablePins, enablePins) &&
+          other.hasStorageGroup == hasStorageGroup &&
           _setEquals(other.powerPins, powerPins) &&
           _setEquals(other.groundPins, groundPins) &&
           _setEquals(other.otherSupplyPins, otherSupplyPins));
@@ -70,6 +99,10 @@ class LibertyCellSymbol {
   int get hashCode => Object.hash(
     kind,
     Object.hashAllUnordered(clockPins),
+    Object.hashAllUnordered(roleClockPins),
+    Object.hashAllUnordered(resetPins),
+    Object.hashAllUnordered(enablePins),
+    hasStorageGroup,
     Object.hashAllUnordered(powerPins),
     Object.hashAllUnordered(groundPins),
     Object.hashAllUnordered(otherSupplyPins),

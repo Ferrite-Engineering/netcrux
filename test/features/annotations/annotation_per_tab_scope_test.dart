@@ -13,8 +13,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +32,7 @@ import 'package:netcrux/services/session/session_controller.dart';
 import 'package:netcrux/services/workspace/netcrux_tab_overrides.dart';
 import 'package:netcrux/services/yosys/yosys_json_parser.dart';
 
+import '../../helpers/delete_temp_dir.dart';
 import '../../helpers/telemetry_test_overrides.dart';
 
 const Annotation _fsmNote = Annotation(
@@ -197,7 +198,7 @@ void main() {
     setUp(
       () => tempDir = Directory.systemTemp.createTempSync('netcrux_notes_'),
     );
-    tearDown(() => tempDir.deleteSync(recursive: true));
+    tearDown(() => deleteTempDir(tempDir));
 
     Future<SessionController> controllerFor(
       WidgetTester tester,

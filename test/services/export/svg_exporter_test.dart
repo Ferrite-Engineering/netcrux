@@ -1,7 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/theme/netcrux_theme.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
@@ -14,6 +14,7 @@ import 'package:netcrux/domain/models/schematic/exported_cell_symbol.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
 import 'package:netcrux/features/viewer/services/svg_export_palette_from_theme.dart';
 import 'package:netcrux/services/export/svg_exporter.dart';
@@ -167,7 +168,8 @@ void main() {
       expect(
         svg,
         contains(
-          '<g class="cell" data-kind="andGate" '
+          '<g class="cell" data-kind="andGate" data-path="u_and" '
+          r'data-driver="" data-model="$and" '
           'transform="translate(20.00,30.00)">',
         ),
       );
@@ -183,6 +185,149 @@ void main() {
       expect(svg, contains('>y</text>'));
       // Edge polyline with both points.
       expect(svg, contains('<polyline points="100.00,60.00 160.00,38.00"'));
+    });
+
+    test('names every frame, cell, port and net by its design path', () {
+      // The graph's module is `top`, drawn as the scope `top.u_core`; bit 4
+      // belongs to the scope's net `out`, which u_and's Y drives into the
+      // output port y.
+      final svg = exporter.toSvg(
+        _graph(),
+        names: const SvgExportNames(
+          scope: 'top.u_core',
+          nets: <int, String>{4: 'out'},
+        ),
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="frame" data-path="top.u_core" data-driver="" '
+          'data-model="top">',
+        ),
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="cell" data-kind="andGate" data-path="top.u_core.u_and" '
+          r'data-driver="" data-model="$and" ',
+        ),
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="port" data-path="top.u_core.y" '
+          'data-driver="top.u_core.u_and.Y" data-model="top">',
+        ),
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="net" data-path="top.u_core.out" '
+          'data-driver="top.u_core.u_and.Y" data-model="top">\n'
+          '  <polyline points="100.00,60.00 160.00,38.00"',
+        ),
+      );
+    });
+
+    test('a bus driven by two cells names both drivers, in bit order', () {
+      // `wire [1:0] q`, an output port: q[0] (bit 7) from a.Q, q[1] (bit 8)
+      // from b.Q. The layout lists q[1]'s wire first, so the order written
+      // is the net's bit order, not the order of the wires. Expected values
+      // by hand.
+      SchematicCell flop(String id) => SchematicCell(
+        id: id,
+        kind: CellKind.flipFlop,
+        type: r'$dff',
+        ports: <SchematicPort>[
+          SchematicPort(
+            id: '$id:Q',
+            name: 'Q',
+            direction: PortDirection.output,
+            side: SchematicPortSide.east,
+          ),
+        ],
+      );
+      final graph = LaidOutGraph(
+        graph: SchematicGraph(
+          moduleName: 'top',
+          cells: <SchematicCell>[flop('a'), flop('b')],
+          boundaryPorts: const <SchematicBoundaryPort>[
+            SchematicBoundaryPort(
+              id: 'port:q',
+              name: 'q',
+              direction: PortDirection.output,
+              width: 2,
+            ),
+          ],
+          edges: const <SchematicEdge>[
+            SchematicEdge(
+              id: 'eb',
+              sourcePortId: 'b:Q',
+              targetPortId: 'port:q',
+              netId: 8,
+            ),
+            SchematicEdge(
+              id: 'ea',
+              sourcePortId: 'a:Q',
+              targetPortId: 'port:q',
+              netId: 7,
+            ),
+          ],
+        ),
+        layout: const NetlistLayout(
+          nodes: <NodePosition>[
+            NodePosition(
+              id: 'a',
+              bounds: BoundingBox(x: 0, y: 0, width: 40, height: 40),
+            ),
+            NodePosition(
+              id: 'b',
+              bounds: BoundingBox(x: 0, y: 60, width: 40, height: 40),
+            ),
+            NodePosition(
+              id: 'port:q',
+              bounds: BoundingBox(x: 120, y: 40, width: 16, height: 16),
+            ),
+          ],
+          edges: <EdgeRoute>[
+            EdgeRoute(
+              id: 'eb',
+              points: <LayoutPoint>[LayoutPoint(40, 80), LayoutPoint(120, 48)],
+            ),
+            EdgeRoute(
+              id: 'ea',
+              points: <LayoutPoint>[LayoutPoint(40, 20), LayoutPoint(120, 48)],
+            ),
+          ],
+          bounds: BoundingBox(x: 0, y: 0, width: 160, height: 100),
+        ),
+      );
+      final svg = exporter.toSvg(
+        graph,
+        names: const SvgExportNames(
+          scope: 'top',
+          nets: <int, String>{7: 'q', 8: 'q'},
+        ),
+      );
+      expect(
+        RegExp('<g class="net" ').allMatches(svg),
+        hasLength(1),
+        reason: 'both bits are one net group',
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="net" data-path="top.q" '
+          'data-driver="top.a.Q top.b.Q" data-model="top">',
+        ),
+      );
+      expect(
+        svg,
+        contains(
+          '<g class="port" data-path="top.q" '
+          'data-driver="top.a.Q top.b.Q" data-model="top">',
+        ),
+      );
     });
 
     test('escapes XML-special characters in cell labels', () {
@@ -254,6 +399,65 @@ void main() {
       expect(plain, isNot(contains('edu-mark')));
       expect(
         marked.split('\n').where((l) => !l.contains('edu-mark')).join('\n'),
+        plain,
+      );
+    });
+  });
+
+  // View > Show Values from WaveCrux: the export carries the values the
+  // canvas shows and says what time they are for.
+  group('values from WaveCrux', () {
+    const labels = <SchematicValueLabel>[
+      SchematicValueLabel(x: 130, y: 49, text: "'h0f"),
+    ];
+    const caption = 'Signal values from WaveCrux at 41250 ps';
+
+    test('each value beside its wire, and the time in the top-left '
+        'caption', () {
+      final svg = exporter.toSvg(
+        _graph(),
+        valueLabels: labels,
+        valueCaption: caption,
+      );
+      expect(
+        svg,
+        contains(
+          '<text class="value-label" x="132.00" y="47.00" '
+          'font-family="sans-serif" font-size="11.00" ',
+        ),
+      );
+      expect(svg, contains(">'h0f</text>"));
+      expect(
+        svg,
+        contains(
+          '<text class="value-caption" x="6.00" y="6.00" '
+          'font-family="sans-serif" font-size="11.00" ',
+        ),
+      );
+      expect(svg, contains('>$caption</text>'));
+    });
+
+    test('the caption follows a frame into its top-left corner', () {
+      final svg = exporter.toSvg(
+        _graph(),
+        frame: const BoundingBox(x: -24, y: 10, width: 120, height: 60),
+        valueLabels: labels,
+        valueCaption: caption,
+      );
+      expect(svg, contains('class="value-caption" x="-18.00" y="16.00"'));
+    });
+
+    test('absent without them (the headless render has no peer), and the '
+        'document otherwise unchanged', () {
+      final plain = exporter.toSvg(_graph());
+      final valued = exporter.toSvg(
+        _graph(),
+        valueLabels: labels,
+        valueCaption: caption,
+      );
+      expect(plain, isNot(contains('value-')));
+      expect(
+        valued.split('\n').where((l) => !l.contains('value-')).join('\n'),
         plain,
       );
     });
@@ -535,10 +739,13 @@ void main() {
         _single(symbolCell, symbolNode),
         customSymbols: source,
       );
+      // The cell's named group holds the artwork.
       expect(
         svg,
         contains(
-          '<svg class="cell custom-symbol" data-type="alu" '
+          '<g class="cell" data-kind="${symbolCell.kind.name}" '
+          'data-path="${symbolCell.id}" data-driver="" data-model="alu">\n'
+          '  <svg class="custom-symbol" data-type="alu" '
           'x="100.00" y="100.00" width="60.00" height="40.00" '
           'viewBox="0 0 30.00 20.00" preserveAspectRatio="xMidYMid meet"',
         ),
@@ -546,7 +753,8 @@ void main() {
       expect(svg, contains('<path d="M0 0 L30 10 L0 20 Z"/>'));
       // One prolog, the document's own.
       expect(RegExp(r'<\?xml').allMatches(svg), hasLength(1));
-      expect(svg, isNot(contains('class="cell" data-kind=')));
+      // No built-in symbol is drawn for it as well.
+      expect(svg, isNot(contains('transform="translate(100.00,100.00)"')));
     });
 
     test('artwork sized in other units than its viewBox fills the cell, not '

@@ -4,8 +4,8 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_yosys/crux_yosys.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
@@ -33,12 +33,12 @@ class TabDiagnosticsDrawer extends ConsumerWidget {
   const TabDiagnosticsDrawer({super.key});
 
   /// The height of every row in the list: room for a message and the
-  /// `file:line` under it, in a dense list tile.
+  /// `file:line` under it, in a two-line [CruxListRow].
   ///
   /// The list gives all its rows this one height so that it can place any
   /// row without laying out the ones before it. A message that does not fit
   /// is cut off at the end of its line; the copy buttons give all of it.
-  static const double kDiagnosticRowExtent = 64;
+  static const double kDiagnosticRowExtent = 40;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -246,8 +246,8 @@ class _SeverityChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return FilterChip(
-      label: Text(label),
+    return CruxChip.selectable(
+      label: label,
       selected: active,
       onSelected: (_) {
         ref.read(elaborationDiagnosticFilterProvider.notifier).toggle(severity);
@@ -270,16 +270,19 @@ class _DiagnosticRow extends ConsumerWidget {
         ? '${diagnostic.filePath}'
               '${diagnostic.line != null ? ':${diagnostic.line}' : ''}'
         : null;
-    return ListTile(
-      dense: true,
+    return CruxListRow(
       leading: _severityIcon(theme, diagnostic.severity),
       // The row has one fixed height (see
-      // [TabDiagnosticsDrawer.kDiagnosticRowExtent]): a message gets two
-      // lines when there is no location under it, one when there is.
-      title: Text(
-        diagnostic.message,
-        maxLines: subtitle == null ? 2 : 1,
-        overflow: TextOverflow.ellipsis,
+      // [TabDiagnosticsDrawer.kDiagnosticRowExtent]) and one line of
+      // message; the full text is the hover tooltip and the copy button's.
+      title: Tooltip(
+        message: diagnostic.message,
+        excludeFromSemantics: true,
+        child: Text(
+          diagnostic.message,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       subtitle: subtitle == null
           ? null
@@ -291,9 +294,11 @@ class _DiagnosticRow extends ConsumerWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-      trailing: IconButton(
+      trailing: CruxIconButton(
         tooltip: l10n.elaborationDiagnosticsCopyEntry,
-        icon: const Icon(Icons.copy, size: 16),
+        icon: const Icon(Icons.copy),
+        iconSize: 16,
+        size: 24,
         onPressed: () {
           unawaited(
             Clipboard.setData(

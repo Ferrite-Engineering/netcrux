@@ -35,9 +35,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 import 'package:netcrux/services/verilog/native_netlist_reader.dart';
 import 'package:netcrux/services/yosys/isolate_netlist_parser.dart';

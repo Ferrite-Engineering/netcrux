@@ -3,7 +3,6 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/web/web_launch_params.dart';
@@ -17,6 +16,7 @@ import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:netcrux/services/yosys/prebuilt_netlist_loader.dart';
 import 'package:netcrux/services/yosys/prebuilt_netlist_loader_provider.dart';
 
+import '../../../helpers/crux_finders.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// The browser build's front door, driven through the real `NetcruxApp`
@@ -105,15 +105,8 @@ void main() {
       tester,
       overrides: _browser(read: _seed),
     );
-    final start = find.byType(FilledButton);
-    expect(
-      find.descendant(of: start, matching: find.text('Open Netlist JSON…')),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(OutlinedButton, 'Open Source Files…'),
-      findsNothing,
-    );
+    expect(cruxButton('Open Netlist JSON…'), findsOneWidget);
+    expect(cruxButton('Open Source Files…'), findsNothing);
     expect(find.textContaining('Yosys write_json'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await WorkspaceAppHarness.unmount(tester);

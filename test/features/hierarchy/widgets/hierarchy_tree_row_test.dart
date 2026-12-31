@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -94,8 +95,8 @@ void main() {
           ),
         ),
       );
-      // No expand IconButton is rendered when there are no children.
-      expect(find.byType(IconButton), findsNothing);
+      // No expand CruxIconButton is rendered when there are no children.
+      expect(find.byType(CruxIconButton), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -120,7 +121,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byType(IconButton));
+      await tester.tap(find.byType(CruxIconButton));
       await tester.pump();
       expect(toggled, 1);
     });
@@ -164,7 +165,7 @@ void main() {
       expect(toggled, 0, reason: 'the chevron never takes the keyboard');
 
       // The pointer still has the chevron.
-      await tester.tap(find.byType(IconButton));
+      await tester.tap(find.byType(CruxIconButton));
       await tester.pump();
       expect(toggled, 1);
 

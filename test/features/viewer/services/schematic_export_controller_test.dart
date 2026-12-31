@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:crux_license/crux_license.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -202,7 +202,7 @@ void main() {
       expect(file.existsSync(), isTrue);
       final svg = file.readAsStringSync();
       expect(svg, contains('<g class="cell" data-kind="andGate"'));
-      expect(svg, contains('<svg class="cell custom-symbol" data-type="alu"'));
+      expect(svg, contains('<svg class="custom-symbol" data-type="alu"'));
       // The artwork's ids are made unique to this symbol in the export.
       expect(svg, contains('id="cs0-alu-art"'));
       // The MaterialApp's default (light) theme, not the dark fallback.

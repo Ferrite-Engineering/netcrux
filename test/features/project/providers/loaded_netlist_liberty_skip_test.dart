@@ -18,6 +18,7 @@ import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
 import 'package:netcrux/services/yosys/yosys_runner_provider.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 
 // A Liberty file NetCrux cannot read is skipped with a warning, through a
@@ -49,7 +50,7 @@ void main() {
     File(top).writeAsStringSync(_design);
     File(bad).writeAsStringSync('library (x) {\n  cell (INV) {\n');
   });
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
 
   ProviderContainer open({required bool blackBoxes}) {
     final container = ProviderContainer(

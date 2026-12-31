@@ -4,8 +4,8 @@
 @TestOn('vm')
 library;
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_yosys/crux_yosys.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/shared/widgets/yosys_process_reaper.dart';
 

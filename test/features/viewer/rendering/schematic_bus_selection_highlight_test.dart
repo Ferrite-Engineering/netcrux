@@ -12,7 +12,7 @@
 // wire Selection (one wire per drawn bit) via buildWholeNetWireSelection,
 // so the painter lights all strands. This test drives the builder + the
 // real painter with a synthetic 3-strand bus and a 1-bit net.
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/theme/netcrux_colors.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';

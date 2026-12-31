@@ -100,7 +100,7 @@
   "@settingsShortcutExportSuccess": {
     "description": "Snackbar after a successful keymap export"
   },
-  "settingsShortcutExportFailure": "Couldn’t export shortcuts: {error}",
+  "settingsShortcutExportFailure": "Could not export shortcuts: {error}",
   "@settingsShortcutExportFailure": {
     "description": "Snackbar when keymap export fails",
     "placeholders": {
@@ -122,7 +122,7 @@
       }
     }
   },
-  "settingsShortcutImportFailure": "Couldn’t import shortcuts: {error}",
+  "settingsShortcutImportFailure": "Could not import shortcuts: {error}",
   "@settingsShortcutImportFailure": {
     "description": "Snackbar when keymap import fails",
     "placeholders": {
@@ -1379,6 +1379,15 @@
       }
     }
   },
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{1 cell in this scope's cone; it continues through the marked pins} other{{count} cells in this scope's cone; it continues through the marked pins}}",
+  "@coneOfInfluenceCellCountLeavesScope": {
+    "description": "Readout shown after a cone-of-influence trace on the whole scope that follows the signal across module boundaries: how many cells of the current scope the cone holds, and that it carries on into a submodule or the parent module through the pins marked on the schematic. Shown with a button that opens Cone View, All Levels.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "actionShowXTrace": "Show X-Trace",
   "@actionShowXTrace": {
     "description": "Command palette / menu label for the Pro X-trace causal chain that walks backward from the selected net at the current simulation time."
@@ -1815,6 +1824,14 @@
   "@actionRunResetDomainAnalysis": {
     "description": "Command palette / menu label that runs full-design reset domain analysis and opens the results panel (Pro)."
   },
+  "actionShowPowerGroundAnalysisPane": "Power and Ground",
+  "@actionShowPowerGroundAnalysisPane": {
+    "description": "View menu / command palette label that opens or closes the Power and Ground pane, which lists power and ground connectivity findings against the cell libraries (Pro)."
+  },
+  "actionRunPowerGroundAnalysis": "Check Power and Ground",
+  "@actionRunPowerGroundAnalysis": {
+    "description": "Tools menu / command palette label that checks the design's power and ground pins against the cell libraries' pg_pin declarations and opens the Power and Ground pane with the result (Pro)."
+  },
   "actionShowResetCrossingForSelectedSignal": "Show Reset Crossings for This Signal",
   "@actionShowResetCrossingForSelectedSignal": {
     "description": "Command palette / menu / schematic context-menu label that scopes the reset domain panel to crossings involving the right-clicked signal (Pro)."
@@ -2208,7 +2225,7 @@
       }
     }
   },
-  "updateCheckFailed": "Couldn't check for updates.",
+  "updateCheckFailed": "Could not check for updates.",
   "@updateCheckFailed": {
     "description": "Snackbar shown when a manual update check could not reach the version manifest."
   },
@@ -2615,6 +2632,10 @@
   "@dockTabResetDomain": {
     "description": "Right-dock tab label for the reset-domain analysis panel."
   },
+  "dockTabPowerGround": "Power and Ground",
+  "@dockTabPowerGround": {
+    "description": "Right-dock tab label for the Power and Ground panel (power and ground connectivity against the cell libraries)."
+  },
   "dockTabFsm": "FSM",
   "@dockTabFsm": {
     "description": "Right-dock tab label for the FSM analysis panel."
@@ -2868,7 +2889,7 @@
       }
     }
   },
-  "diagnosticsSettingsLabel": "Enable diagnostics surfaces",
+  "diagnosticsSettingsLabel": "Enable diagnostics",
   "@diagnosticsSettingsLabel": {
     "description": "Settings toggle label for the release-build diagnostics gate."
   },
@@ -3481,6 +3502,10 @@
   "@coneViewFanInAndFanOut": {
     "description": "Cone-view bar segment: the cone holds what drives the root and what the root drives."
   },
+  "coneViewStayInScope": "Stay in this scope",
+  "@coneViewStayInScope": {
+    "description": "Label of the switch in the cone-view bar. On, the cone stops at the ports of the scope on show; off, it follows the signal into submodules and out into the parent module, drawn as frames."
+  },
   "coneViewDepth": "Cone depth",
   "@coneViewDepth": {
     "description": "Accessible name of the pop-up button in the cone-view bar that chooses how many levels the cone walks."
@@ -3563,6 +3588,52 @@
   "annotationCalloutsHiddenAnnouncement": "Annotation callouts hidden",
   "@annotationCalloutsHiddenAnnouncement": {
     "description": "Spoken when View > Show Annotation Callouts turns the callouts off. The annotations themselves are kept and still listed in the Annotations panel."
+  },
+  "actionShowWaveformValues": "Show Values from WaveCrux",
+  "@actionShowWaveformValues": {
+    "description": "View menu / command palette label. Shows or hides, on the schematic of the active tab, the value each wire carries at the time cursor of a WaveCrux window showing the same design's waveform. WaveCrux is a product name and stays in Latin script."
+  },
+  "waveformValuesShownAnnouncement": "Values from WaveCrux shown",
+  "@waveformValuesShownAnnouncement": {
+    "description": "Spoken when View > Show Values from WaveCrux turns the values on for the active tab."
+  },
+  "waveformValuesHiddenAnnouncement": "Values from WaveCrux hidden",
+  "@waveformValuesHiddenAnnouncement": {
+    "description": "Spoken when View > Show Values from WaveCrux turns the values off for the active tab."
+  },
+  "statusBarWaveformValuesAt": "Values from WaveCrux at {time}",
+  "@statusBarWaveformValuesAt": {
+    "description": "Status bar segment while the schematic shows the values of its wires read from WaveCrux. {time} is the simulation time they are for, such as '41250 ps' or 'tick 120'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "41250 ps"
+      }
+    }
+  },
+  "statusBarWaveformValuesWaiting": "Waiting for a WaveCrux cursor on this design",
+  "@statusBarWaveformValuesWaiting": {
+    "description": "Status bar segment while View > Show Values from WaveCrux is on and no values are shown: no WaveCrux window has a time cursor on a waveform of this design, or it has not answered yet."
+  },
+  "waveformValuesTicks": "tick {ticks}",
+  "@waveformValuesTicks": {
+    "description": "A simulation time given as a tick count of the waveform, used when the waveform declares no time unit. {ticks} is the count.",
+    "placeholders": {
+      "ticks": {
+        "type": "String",
+        "example": "120"
+      }
+    }
+  },
+  "exportWaveformValuesCaption": "Signal values from WaveCrux at {time}",
+  "@exportWaveformValuesCaption": {
+    "description": "Caption in the top-left corner of an SVG export of a schematic that shows the values of its wires read from WaveCrux. {time} is the simulation time they are for, such as '41250 ps'.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "41250 ps"
+      }
+    }
   },
   "annotationCalloutSemantics": "Annotation {number}: {heading}, on {kind} {element}",
   "@annotationCalloutSemantics": {
@@ -3659,6 +3730,95 @@
   "@settingsLayoutCellLimitNone": {
     "description": "The segment of the layout limit control in Settings > Engines that lays every scope out when it is opened, whatever its size."
   },
+  "settingsFanoutSummaryLimitLabel": "High fan-out nets",
+  "@settingsFanoutSummaryLimitLabel": {
+    "description": "Settings > Engines row label for the high-fanout limit: the number of sinks above which a net draws only its first sinks and gathers the rest into summary boxes."
+  },
+  "settingsFanoutSummaryLimitDescription": "A net with more sinks than this draws its first sinks in name order and gathers the rest into summary boxes. Off leaves such a net unrouted, drawn as a global net.",
+  "@settingsFanoutSummaryLimitDescription": {
+    "description": "Help text under the high-fanout limit row in Settings > Engines."
+  },
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "description": "A segment of the high-fanout limit control in Settings > Engines: a number of sinks, shown with digit grouping.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "Off",
+  "@settingsFanoutSummaryLimitOff": {
+    "description": "The segment of the high-fanout limit control in Settings > Engines that turns summary boxes off: a net with many sinks is left unrouted."
+  },
+  "settingsFanoutGroupByLabel": "Group hidden sinks by",
+  "@settingsFanoutGroupByLabel": {
+    "description": "Settings > Engines row label for how the summary boxes of a high-fanout net gather the sinks that are not drawn with their own wire."
+  },
+  "settingsFanoutGroupByDescription": "Each summary box of a high fan-out net holds the sinks of one cell type, one module or one pin role (clock, reset, enable, data).",
+  "@settingsFanoutGroupByDescription": {
+    "description": "Help text under the summary-box grouping row in Settings > Engines."
+  },
+  "settingsFanoutGroupByCellType": "Cell type",
+  "@settingsFanoutGroupByCellType": {
+    "description": "Segment of the summary-box grouping control in Settings > Engines: one box per sink cell type."
+  },
+  "settingsFanoutGroupByModule": "Module",
+  "@settingsFanoutGroupByModule": {
+    "description": "Segment of the summary-box grouping control in Settings > Engines: one box per submodule the sinks sit in."
+  },
+  "settingsFanoutGroupByPinRole": "Pin role",
+  "@settingsFanoutGroupByPinRole": {
+    "description": "Segment of the summary-box grouping control in Settings > Engines: one box per pin role (clock, reset, enable, data)."
+  },
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "description": "Label of a summary box on the schematic: the group the box holds (a cell type such as DFF, a module path or a pin role) and how many sinks of a high-fanout net it stands for.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "Clock",
+  "@schematicFanoutRoleClock": {
+    "description": "Group name in a summary box grouped by pin role: clock inputs."
+  },
+  "schematicFanoutRoleReset": "Reset",
+  "@schematicFanoutRoleReset": {
+    "description": "Group name in a summary box grouped by pin role: reset, set and clear inputs."
+  },
+  "schematicFanoutRoleEnable": "Enable",
+  "@schematicFanoutRoleEnable": {
+    "description": "Group name in a summary box grouped by pin role: enable inputs."
+  },
+  "schematicFanoutRoleData": "Data",
+  "@schematicFanoutRoleData": {
+    "description": "Group name in a summary box grouped by pin role: every other input."
+  },
+  "schematicFanoutGroupPorts": "Module ports",
+  "@schematicFanoutGroupPorts": {
+    "description": "Group name in a summary box that holds module ports of the scope rather than cell pins."
+  },
+  "schematicFanoutGroupThisScope": "This scope",
+  "@schematicFanoutGroupThisScope": {
+    "description": "Group name in a summary box grouped by module, for sinks that sit in the scope itself rather than in a submodule."
+  },
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{1 sink without its own wire} other{{count} sinks without their own wire}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "description": "Header of the list that opens on clicking a summary box: how many sinks of the net the box stands for. Each sink below it can be clicked to go to it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "Elaborating the design…",
   "@schematicElaborationInProgress": {
     "description": "Progress message on the schematic canvas while Yosys elaborates the design's HDL sources, above the Cancel button."
@@ -3702,6 +3862,22 @@
   "settingsNativeReaderDescription": "Reads a structural Verilog netlist directly, without running Yosys. A file the reader cannot handle faithfully is read by Yosys instead, and Diagnostics says why.",
   "@settingsNativeReaderDescription": {
     "description": "Help text under the native gate-level reader switch in Settings > Engines. Says what it does, that a file it cannot read faithfully is read by Yosys instead, and where the reason is shown."
+  },
+  "settingsYosysSlangChecking": "Checking this Yosys for the yosys-slang front end…",
+  "@settingsYosysSlangChecking": {
+    "description": "Settings > Engines status line under the Yosys path while NetCrux asks the configured Yosys whether it has the yosys-slang front end. yosys-slang is a product name."
+  },
+  "settingsYosysSlangPresent": "This Yosys has the yosys-slang front end, so NetCrux can read SystemVerilog that the built-in reader refuses.",
+  "@settingsYosysSlangPresent": {
+    "description": "Settings > Engines status line when the configured Yosys has the yosys-slang front end (read_slang). The built-in reader is Yosys's own read_verilog. yosys-slang is a product name."
+  },
+  "settingsYosysSlangAbsent": "This Yosys has no yosys-slang front end. SystemVerilog that the built-in reader refuses will not open. The OSS CAD Suite build of Yosys includes it.",
+  "@settingsYosysSlangAbsent": {
+    "description": "Settings > Engines status line when the configured Yosys ran but has no yosys-slang front end (Homebrew's Yosys, for example), and where to get one. yosys-slang and OSS CAD Suite are product names."
+  },
+  "settingsYosysSlangProbeFailed": "Could not check for yosys-slang: this Yosys did not run.",
+  "@settingsYosysSlangProbeFailed": {
+    "description": "Settings > Engines status line when the configured Yosys could not be run at all (not found, timed out or failed), so NetCrux cannot tell whether it has yosys-slang."
   },
   "statsElaborationReadingNative": "Reading (native)",
   "@statsElaborationReadingNative": {
@@ -4019,7 +4195,7 @@
   "@appearanceConfirmUninstallConfirmLabel": {
     "description": "Destructive confirm action on the uninstall confirmation dialog"
   },
-  "appearanceImportFailedMessage": "Failed to import theme pack: {reason}",
+  "appearanceImportFailedMessage": "Could not import theme pack: {reason}",
   "@appearanceImportFailedMessage": {
     "description": "Snackbar shown when importing a theme pack fails",
     "placeholders": {
@@ -4046,7 +4222,7 @@
       }
     }
   },
-  "appearanceExportFailedMessage": "Failed to export theme: {reason}",
+  "appearanceExportFailedMessage": "Could not export theme: {reason}",
   "@appearanceExportFailedMessage": {
     "description": "Snackbar shown when exporting the active theme fails",
     "placeholders": {
@@ -4136,6 +4312,258 @@
       },
       "net": {
         "type": "String"
+      }
+    }
+  },
+  "settingsNoteAuthorNameLabel": "Your name on notes",
+  "@settingsNoteAuthorNameLabel": {
+    "description": "Settings, General: label of the field holding the name new review notes and replies are signed with."
+  },
+  "settingsNoteAuthorNameHelp": "New notes and replies are signed with this name. Leave it empty to leave them unsigned.",
+  "@settingsNoteAuthorNameHelp": {
+    "description": "Help under Your name on notes."
+  },
+  "hierarchyOpenNotesLabel": "{count, plural, =1{1 open note} other{{count} open notes}}",
+  "@hierarchyOpenNotesLabel": {
+    "description": "Spoken with a hierarchy row: how many review notes on elements of the scope's module are not resolved. The row shows the number beside a note icon.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "annotationsPanelStorageTooltip": "Where notes are kept",
+  "@annotationsPanelStorageTooltip": {
+    "description": "Tooltip on the Annotations panel menu that moves the design's notes between the session and a folder beside the design."
+  },
+  "annotationsPanelKeepInFolder": "Keep Notes in a Folder",
+  "@annotationsPanelKeepInFolder": {
+    "description": "Annotations panel menu item: write every note into a folder beside the design (for version control) and keep them there."
+  },
+  "annotationsPanelKeepInSession": "Keep Notes in the Session",
+  "@annotationsPanelKeepInSession": {
+    "description": "Annotations panel menu item: move the notes from the folder beside the design back into the session and remove the note files."
+  },
+  "annotationsPanelKeptIn": "Kept in {folder}",
+  "@annotationsPanelKeptIn": {
+    "description": "Annotations panel caption while the design keeps its notes in a folder beside it. {folder} is the folder's name.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelFolderRemoved": "The notes folder was removed. The notes stay here and are kept in the session.",
+  "@annotationsPanelFolderRemoved": {
+    "description": "Annotations panel notice when the folder the notes were kept in was deleted while the design was open."
+  },
+  "annotationsPanelNotesCopied": "The notes were copied to {folder}, which they are kept in from now on. {previous} keeps the earlier copy.",
+  "@annotationsPanelNotesCopied": {
+    "description": "Annotations panel notice after the design was saved under a new file name (Save Project As) while its notes were kept in a folder: the notes were copied to the folder the new name names. {folder} and {previous} are folder paths.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      },
+      "previous": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelNoteNotSaved": "{problem}. The note was not saved. It stays here and is saved again with the next change to the notes.",
+  "@annotationsPanelNoteNotSaved": {
+    "description": "Annotations panel notice for a note file that could not be written (for example a read-only folder). {problem} is the file and the reason.",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelUnreadableNote": "{problem}. Its note cannot be replied to or resolved until the file is fixed.",
+  "@annotationsPanelUnreadableNote": {
+    "description": "Annotations panel notice for a note file that could not be read (for example git conflict markers). {problem} is the file, line and reason.",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsPanelKeepInSessionBlocked": "A note file cannot be read. Fix it before moving the notes into the session.",
+  "@annotationsPanelKeepInSessionBlocked": {
+    "description": "Snack when Keep Notes in the Session is refused because a note file does not read."
+  },
+  "annotationsPanelHideResolved": "Hide Resolved",
+  "@annotationsPanelHideResolved": {
+    "description": "Annotations panel toggle that hides notes whose thread is resolved."
+  },
+  "annotationsPanelOtherDesign": "Written against another version of the design",
+  "@annotationsPanelOtherDesign": {
+    "description": "Annotations panel row note: the design's files changed since the note was written. Information, not an error."
+  },
+  "annotationThreadResolve": "Resolve",
+  "@annotationThreadResolve": {
+    "description": "Button that marks a note's thread resolved."
+  },
+  "annotationThreadReopen": "Reopen",
+  "@annotationThreadReopen": {
+    "description": "Button that reopens a resolved note's thread."
+  },
+  "annotationThreadResolved": "Resolved",
+  "@annotationThreadResolved": {
+    "description": "Chip on a note whose thread is resolved."
+  },
+  "annotationThreadReplies": "{count, plural, =0{No replies} =1{1 reply} other{{count} replies}}",
+  "@annotationThreadReplies": {
+    "description": "Button on an Annotations panel row that shows or hides the note's thread. {count} is the number of replies.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "annotationThreadReplyHint": "Reply",
+  "@annotationThreadReplyHint": {
+    "description": "Placeholder of the reply field under a note's thread. Enter adds the reply."
+  },
+  "annotationThreadReplyButton": "Add Reply",
+  "@annotationThreadReplyButton": {
+    "description": "Button that adds the reply typed under a note's thread."
+  },
+  "annotationThreadUnsigned": "Unsigned",
+  "@annotationThreadUnsigned": {
+    "description": "Shown in place of an author for a reply written with no name set."
+  },
+  "annotationThreadSetName": "Set your name in Settings to sign replies.",
+  "@annotationThreadSetName": {
+    "description": "Hint under the reply field while no name is set in Settings, General."
+  },
+  "annotationCalloutReplyTooltip": "Reply in the Annotations panel",
+  "@annotationCalloutReplyTooltip": {
+    "description": "Tooltip on a callout's reply button, which opens the note's thread in the Annotations panel."
+  },
+  "traceLegendTitle": "Traces",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}: {kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "fan-in",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "fan-out",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "cone of influence, fan-in",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "cone of influence, fan-out",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X-Trace",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "Remove trace {entry}",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{1 trace on show. Escape clears it.} other{{count} traces on show. Escape clears them all.}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inspectorOverlayHeader": "Overlay",
+  "@inspectorOverlayHeader": {
+    "description": "Inspector section header listing what the loaded overlay files say about the selected element."
+  },
+  "inspectorOverlayLabel": "Label",
+  "@inspectorOverlayLabel": {
+    "description": "Inspector field label for the tag an overlay file draws beside the selected element."
+  },
+  "inspectorOverlaySource": "From",
+  "@inspectorOverlaySource": {
+    "description": "Inspector field label naming the tool or run that wrote an overlay finding (the file's source field)."
+  },
+  "overlaySeverityError": "Error",
+  "@overlaySeverityError": {
+    "description": "Severity of one overlay finding, shown as the row label in the Inspector's Overlay section."
+  },
+  "overlaySeverityWarning": "Warning",
+  "@overlaySeverityWarning": {
+    "description": "Severity of one overlay finding, shown as the row label in the Inspector's Overlay section."
+  },
+  "overlaySeverityInfo": "Info",
+  "@overlaySeverityInfo": {
+    "description": "Severity of one overlay finding, shown as the row label in the Inspector's Overlay section."
+  },
+  "overlayFinding": "Finding",
+  "@overlayFinding": {
+    "description": "Row label in the Inspector's Overlay section for a finding that has a message and no severity."
+  },
+  "actionLoadOverlayFile": "Load Overlay…",
+  "@actionLoadOverlayFile": {
+    "description": "File menu and command palette entry that loads an overlay file (JSON from another tool) onto the schematic."
+  },
+  "actionClearOverlayFiles": "Clear Overlay Files",
+  "@actionClearOverlayFiles": {
+    "description": "File menu and command palette entry that removes every loaded overlay file from the active tab."
+  },
+  "overlayLoadDialogTitle": "Load Overlay",
+  "@overlayLoadDialogTitle": {
+    "description": "Title of the file picker for an overlay file."
+  },
+  "overlayLoadFailed": "The overlay was not loaded: {reason}",
+  "@overlayLoadFailed": {
+    "description": "Error toast when an overlay file cannot be read or does not follow the format; the reason names the line.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "overlayLoaded": "Overlay loaded: {placed} of {total} items placed",
+  "@overlayLoaded": {
+    "description": "Info toast after an overlay file loads and every item was placed on the design.",
+    "placeholders": {
+      "placed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "overlayLoadedWithMisses": "Overlay loaded: {placed} of {total} items placed. Diagnostics lists the rest.",
+  "@overlayLoadedWithMisses": {
+    "description": "Warning toast after an overlay file loads and some items name nothing in the design; those are listed in the Diagnostics drawer.",
+    "placeholders": {
+      "placed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
       }
     }
   }

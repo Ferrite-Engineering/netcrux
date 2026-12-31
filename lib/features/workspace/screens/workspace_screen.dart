@@ -5,11 +5,11 @@ import 'dart:async';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart' show cruxCxpRuntimeProvider;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart'
     show windowChromeLeftResizeEdge;
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/cli/cli_arg_parser.dart';
 import 'package:netcrux/core/cli/cli_launch_intent.dart';
@@ -22,7 +22,6 @@ import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/domain/models/session/netcrux_session.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
-import 'package:netcrux/features/diagnostics/widgets/pane_render_stats_popover.dart';
 import 'package:netcrux/features/links/services/netcrux_link_handler.dart';
 import 'package:netcrux/features/links/widgets/open_link_confirm_dialog.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
@@ -41,6 +40,7 @@ import 'package:netcrux/features/workspace/services/workspace_action_dispatcher.
 import 'package:netcrux/features/workspace/widgets/browser_empty_canvas_content.dart';
 import 'package:netcrux/features/workspace/widgets/empty_canvas_content.dart';
 import 'package:netcrux/features/workspace/widgets/netcrux_viewer_tab_bar_strings.dart';
+import 'package:netcrux/features/workspace/widgets/pane_trailing_actions.dart';
 import 'package:netcrux/features/workspace/widgets/project_tab_content.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/file_open/crux_project_resolution.dart';
@@ -523,11 +523,12 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         tabFilePath: (tab) => tab.payload.projectFilePath,
         onRevealTab: revealTabFile,
         tabContentBuilder: (ctx, tab) => const ProjectTabContent(),
-        // Per-pane render-stats affordance. The builder runs inside
-        // the pane's own provider scope, so the button resolves that pane's
-        // stats without being told which pane it belongs to. It hides itself
-        // when diagnostics are off.
-        paneTrailingActionsBuilder: (_, _) => const PaneRenderStatsButton(),
+        // Per-pane trailing affordances: the render-stats button and the split
+        // button. The builder runs inside the pane's own provider scope, so
+        // the stats button resolves that pane's stats without being told which
+        // pane it belongs to. It hides itself when diagnostics are off, and the
+        // split button when the workspace cannot split.
+        paneTrailingActionsBuilder: (_, _) => const PaneTrailingActions(),
         // The start screen is the primary region: where lost focus goes back
         // to while no tab is open. It is not inside a `CruxIdeLayout` (that
         // mounts per tab), so it needs its own region. `EmptyCanvasState`
@@ -1022,15 +1023,17 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       return;
     }
     if (!mounted) return;
-    await ref
-        .read(netcruxWorkspaceProvider.notifier)
-        .openTab(
-          displayName: p.basenameWithoutExtension(path),
-          payload: NetcruxTabPayload(
-            sourceFiles: session.sourceFilePaths,
-            topModule: session.topModule,
-          ),
-        );
+    final workspace = ref.read(netcruxWorkspaceProvider.notifier);
+    final tabId = await workspace.openTab(
+      displayName: p.basenameWithoutExtension(path),
+      payload: NetcruxTabPayload(
+        sourceFiles: session.sourceFilePaths,
+        topModule: session.topModule,
+        overlayFiles: session.overlayFiles.isEmpty
+            ? null
+            : session.overlayFiles,
+      ),
+    );
     if (!mounted) return;
     // The session read and its tab is open: now it is a recent project.
     ref.read(recentProjects.provider.notifier).markOpened(path);
@@ -1040,6 +1043,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       container: container,
       context: context,
       l10n: l10n,
+      // openTab may have focused a tab already open on these sources, which
+      // keeps its payload: the session's overlays are written to it here.
+      persistOverlayFiles: (paths) =>
+          workspace.setTabOverlayFiles(tabId, paths),
     ).apply(session);
   }
 

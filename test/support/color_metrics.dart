@@ -8,8 +8,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:crux_material/crux_material.dart'
+    show ThemeData, ThemeExtension;
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart' show ThemeData, ThemeExtension;
 import 'package:netcrux/core/theme/netcrux_theme.dart';
 
 /// WCAG 2.1 relative luminance (SC 1.4.3 definitions).

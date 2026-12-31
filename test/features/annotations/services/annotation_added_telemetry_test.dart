@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
@@ -118,7 +120,9 @@ void main() {
   final body = find.byKey(ValueKey<String>('annotationBodyField-$key'));
   final apply = find.descendant(
     of: find.byType(CruxInspectorApplyBar),
-    matching: find.byType(FilledButton),
+    matching: find.byWidgetPredicate(
+      (w) => w is CruxButton && w.variant == CruxButtonVariant.primary,
+    ),
   );
 
   group('annotation.added', () {

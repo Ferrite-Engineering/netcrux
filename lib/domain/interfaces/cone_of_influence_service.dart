@@ -4,6 +4,7 @@
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 
 /// Direction of a cone-of-influence traversal.
@@ -32,10 +33,27 @@ class ConeOfInfluenceRequest {
     required this.selection,
     required this.mode,
     required this.depth,
+    this.crossing,
   });
 
   /// The graph (cells, ports, edges) the cone is traced inside.
+  ///
+  /// When it is a cone view drawn across module boundaries
+  /// (`laidOut.cone.frames` not empty), a frame pin (`<frame>:<port>`) is
+  /// where the wire outside the frame and the wire inside it meet, and no
+  /// cell owns it: the trace passes through it, so it covers the whole cone
+  /// on show. The frames themselves are not lit.
   final LaidOutGraph laidOut;
+
+  /// When set, the trace follows the signal across module boundaries, into
+  /// submodule instances and out through the scope's ports into the parent:
+  /// the graphs of the scopes it may enter, [laidOut]'s whole scope first.
+  /// The overlay then lights the cells of [laidOut]'s scope the signal
+  /// really reaches and names the pins where it leaves the scope
+  /// ([TraceOverlay.leavingPinIds]). Null (Stay in this scope, a cone view
+  /// on show, or a scope that cannot be left) traces inside [laidOut] alone,
+  /// stepping through a submodule instance as one cell.
+  final ConeScopeGraphs? crossing;
 
   /// Element the trace radiates from. Must be a non-empty selection.
   /// [SelectedElement.none] yields an empty overlay.

@@ -12,17 +12,22 @@
 import 'dart:math' as math;
 
 import 'package:crux_collections/crux_collections.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:netcrux/core/theme/netcrux_colors.dart';
 import 'package:netcrux/domain/models/activity/activity_color_scheme.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
+import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
+import 'package:netcrux/domain/models/overlay/net_overlay.dart';
 import 'package:netcrux/domain/models/schematic/boundary_port_label.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
+import 'package:netcrux/domain/models/schematic/cone_frame_metrics.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/pin_tie.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/schematic/schematic_value_label.dart';
 import 'package:netcrux/domain/models/schematic/symbol_shapes.dart'
     as shapes
     show symbolPinFace;
@@ -34,11 +39,15 @@ import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/collaboration/collab_presence_overlay_provider.dart';
 import 'package:netcrux/features/viewer/providers/pane_render_stats.dart';
 import 'package:netcrux/features/viewer/rendering/annotation_badge_layout.dart';
+import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/rendering/lod_band.dart';
 import 'package:netcrux/features/viewer/rendering/overview_batch.dart';
+import 'package:netcrux/features/viewer/rendering/trace_paint.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 import 'package:netcrux/features/viewer/symbols/cell_body_painter_factory.dart';
 import 'package:netcrux/features/viewer/symbols/symbol_painters.dart';
+import 'package:netcrux/l10n/generated/app_localizations.dart';
+import 'package:netcrux/services/overlay/net_overlay_resolver.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
 import 'package:netcrux/services/schematic/schematic_crossing_overlay_provider.dart';
 import 'package:netcrux/shared/widgets/start_ellipsis_text.dart';
@@ -102,7 +111,9 @@ class SchematicCanvas extends LeafRenderObjectWidget {
     this.cellColorOverride,
     this.crossingOverlay,
     this.annotationMarkers,
+    this.overlayMarks,
     this.presenceOverlay,
+    this.valueLabels,
     this.filterViewMode = false,
     this.theme,
     this.cullingEnabled = true,
@@ -164,12 +175,25 @@ class SchematicCanvas extends LeafRenderObjectWidget {
   /// `schematicAnnotationMarkersProvider`.
   final SchematicAnnotationMarkers? annotationMarkers;
 
+  /// The overlay files' marks on the scope on the canvas: outlines, tints,
+  /// wire colours, labels and severity badges, drawn after the design and
+  /// before the crossing overlay. `null` or empty skips the pass. See
+  /// `netOverlayScopeMarksProvider`.
+  final NetOverlayScopeMarks? overlayMarks;
+
   /// Remote participants' cursors and selections in a collaborative
   /// session, already filtered to the scope on screen. `null` outside a
   /// session — including for the whole life of an open-core build, whose
   /// no-op collaboration service never opens one. See
   /// `collabPresenceOverlayProvider`.
   final CollabPresenceOverlay? presenceOverlay;
+
+  /// What each wire carries at the WaveCrux cursor, one label per net, drawn
+  /// beside the wire over everything but the collaboration presence, on the
+  /// backing the outside cell labels use. `null` or empty (the toggle off,
+  /// no cursor, a build without a peer) skips the pass. See
+  /// `waveformValuesProvider`.
+  final List<SchematicValueLabel>? valueLabels;
 
   /// When `true` *and* a [overlay] is active, the painter skips
   /// non-highlighted cells / edges / boundary ports entirely rather
@@ -190,9 +214,17 @@ class SchematicCanvas extends LeafRenderObjectWidget {
   /// no-cull baseline.
   final bool cullingEnabled;
 
+  /// The labels of the summary boxes, in the locale of [context] when it
+  /// has NetCrux's localizations, the English fallback otherwise.
+  static String Function(FanoutSummary) _fanoutLabeler(BuildContext context) {
+    final l10n = Localizations.of<L10N>(context, L10N);
+    return (summary) => fanoutSummaryLabel(summary, l10n);
+  }
+
   @override
   SchematicCanvasRenderObject createRenderObject(BuildContext context) {
     return SchematicCanvasRenderObject(
+      fanoutLabel: _fanoutLabeler(context),
       laidOut: laidOut,
       transform: transform,
       statsSink: statsSink,
@@ -203,7 +235,9 @@ class SchematicCanvas extends LeafRenderObjectWidget {
       cellColorOverride: cellColorOverride,
       crossingOverlay: crossingOverlay,
       annotationMarkers: annotationMarkers,
+      overlayMarks: overlayMarks,
       presenceOverlay: presenceOverlay,
+      valueLabels: valueLabels,
       filterViewMode: filterViewMode,
       theme: theme ?? Theme.of(context),
       cullingEnabled: cullingEnabled,
@@ -216,6 +250,7 @@ class SchematicCanvas extends LeafRenderObjectWidget {
     SchematicCanvasRenderObject renderObject,
   ) {
     renderObject
+      ..fanoutLabel = _fanoutLabeler(context)
       ..laidOut = laidOut
       ..transform = transform
       ..statsSink = statsSink
@@ -226,7 +261,9 @@ class SchematicCanvas extends LeafRenderObjectWidget {
       ..cellColorOverride = cellColorOverride
       ..crossingOverlay = crossingOverlay
       ..annotationMarkers = annotationMarkers
+      ..overlayMarks = overlayMarks
       ..presenceOverlay = presenceOverlay
+      ..valueLabels = valueLabels
       ..filterViewMode = filterViewMode
       ..theme = theme ?? Theme.of(context)
       ..cullingEnabled = cullingEnabled;
@@ -249,10 +286,14 @@ class SchematicCanvasRenderObject extends RenderBox {
     Map<String, Color>? cellColorOverride,
     SchematicCrossingOverlay? crossingOverlay,
     SchematicAnnotationMarkers? annotationMarkers,
+    NetOverlayScopeMarks? overlayMarks,
     CollabPresenceOverlay? presenceOverlay,
+    List<SchematicValueLabel>? valueLabels,
     bool filterViewMode = false,
     bool cullingEnabled = true,
-  }) : _laidOut = laidOut,
+    String Function(FanoutSummary) fanoutLabel = fanoutSummaryFallbackLabel,
+  }) : _fanoutLabel = fanoutLabel,
+       _laidOut = laidOut,
        _transform = transform,
        _statsSink = statsSink,
        _theme = theme,
@@ -263,9 +304,21 @@ class SchematicCanvasRenderObject extends RenderBox {
        _cellColorOverride = cellColorOverride,
        _crossingOverlay = crossingOverlay,
        _annotationMarkers = annotationMarkers,
+       _overlayMarks = overlayMarks,
        _presenceOverlay = presenceOverlay,
+       _valueLabels = valueLabels,
        _filterViewMode = filterViewMode,
        _cullingEnabled = cullingEnabled;
+
+  String Function(FanoutSummary) _fanoutLabel;
+
+  /// The label of each summary box (`DFF ×812`), in the canvas's locale.
+  String Function(FanoutSummary) get fanoutLabel => _fanoutLabel;
+  set fanoutLabel(String Function(FanoutSummary) value) {
+    if (identical(value, _fanoutLabel)) return;
+    _fanoutLabel = value;
+    if (_laidOut.layout.fanoutSummaries.isNotEmpty) markNeedsPaint();
+  }
 
   LaidOutGraph _laidOut;
 
@@ -454,17 +507,30 @@ class SchematicCanvasRenderObject extends RenderBox {
   /// matches; the net match is what lights the rest of the net, and what
   /// keeps a wire restored from a saved session, whose edge id may no
   /// longer exist, lit. Negative sentinel net ids (an unresolved hit) are
-  /// dropped so they can never match a real edge.
+  /// dropped so they can never match a real edge, except on a wire of
+  /// another module in a cone view that crossed module boundaries (one with
+  /// an origin): its negative id is the one the drawing gave that module's
+  /// net, and matches the drawn edges of that net ([_drawnNetIdOf]).
   Set<int> _selectedWireNetIds() {
     if (_selection.isEmpty) return const <int>{};
     final ids = <int>{};
     for (final element in _selection.elements) {
-      if (element is SelectedElementWire && element.netId >= 0) {
+      if (element is SelectedElementWire &&
+          (element.netId >= 0 || element.origin != null)) {
         ids.add(element.netId);
       }
     }
     return ids;
   }
+
+  /// The net id [edge] is drawn with: [EdgeRoute.netId], read from the id,
+  /// or, for a wire of another module in a crossing cone view (`@<path>/...`,
+  /// which carries no net in its id), the negative id the drawing gave it.
+  int? _drawnNetIdOf(EdgeRoute edge) =>
+      edge.netId ??
+      (edge.id.startsWith('@')
+          ? _laidOut.graph.findEdge(edge.id)?.netId
+          : null);
 
   /// Boundary-port ids in the current selection.
   Set<String> _selectedBoundaryPortIds() {
@@ -559,6 +625,18 @@ class SchematicCanvasRenderObject extends RenderBox {
     markNeedsPaint();
   }
 
+  NetOverlayScopeMarks? _overlayMarks;
+
+  /// The overlay files' marks on the scope on the canvas, drawn after the
+  /// design and before the crossing overlay. `null` or empty skips the
+  /// pass. See `netOverlayScopeMarksProvider`.
+  NetOverlayScopeMarks? get overlayMarks => _overlayMarks;
+  set overlayMarks(NetOverlayScopeMarks? value) {
+    if (identical(value, _overlayMarks)) return;
+    _overlayMarks = value;
+    markNeedsPaint();
+  }
+
   CollabPresenceOverlay? _presenceOverlay;
 
   /// Remote participants' cursors and selections, drawn as the last pass
@@ -570,6 +648,17 @@ class SchematicCanvasRenderObject extends RenderBox {
   set presenceOverlay(CollabPresenceOverlay? value) {
     if (value == _presenceOverlay) return;
     _presenceOverlay = value;
+    markNeedsPaint();
+  }
+
+  List<SchematicValueLabel>? _valueLabels;
+
+  /// The values at the WaveCrux cursor, drawn after the annotation badges
+  /// and before the presence overlay. `null` or empty skips the pass.
+  List<SchematicValueLabel>? get valueLabels => _valueLabels;
+  set valueLabels(List<SchematicValueLabel>? value) {
+    if (identical(value, _valueLabels)) return;
+    _valueLabels = value;
     markNeedsPaint();
   }
 
@@ -628,8 +717,11 @@ class SchematicCanvasRenderObject extends RenderBox {
     var paintedCells = 0;
     var paintedEdges = 0;
     if (!_laidOut.isEmpty) {
+      // A cone view's module frames sit under everything they hold.
+      _paintConeFrames(canvas, _lastLodBand, visibleRect);
       paintedCells = _paintCells(canvas, _lastLodBand, visibleRect);
       paintedEdges = _paintEdges(canvas, _lastLodBand, visibleRect);
+      _paintFanoutSummaries(canvas, _lastLodBand, visibleRect);
       _paintBoundaryPorts(canvas, _lastLodBand, visibleRect);
       // Labels of cells drawn with a custom symbol sit outside the drawing,
       // where wires may pass, so they paint over the wires on a backing.
@@ -637,6 +729,12 @@ class SchematicCanvasRenderObject extends RenderBox {
       final cellColors = _cellColorOverride;
       if (cellColors != null && cellColors.isNotEmpty) {
         _paintCellColors(canvas, cellColors, visibleRect);
+      }
+      // The overlay files' marks: over the design, under the crossing
+      // overlay, the annotation badges and presence.
+      final marks = _overlayMarks;
+      if (marks != null && !marks.isEmpty) {
+        _paintOverlayMarks(canvas, marks, _lastLodBand, visibleRect);
       }
       // Crossing overlay paints last, on top of everything the passes
       // above drew — including the per-cell selection accent, which
@@ -656,6 +754,15 @@ class SchematicCanvasRenderObject extends RenderBox {
           !markers.isEmpty &&
           AnnotationBadgeLayout.drawnIn(_lastLodBand)) {
         _paintAnnotationBadges(canvas, markers, visibleRect);
+      }
+      // Values from WaveCrux sit over the design so a value is never hidden
+      // under a crossing outline or a badge; the overview band is too small
+      // to read them.
+      final values = _valueLabels;
+      if (values != null &&
+          values.isNotEmpty &&
+          _lastLodBand != LodBand.overview) {
+        _paintValueLabels(canvas, values, visibleRect);
       }
     }
 
@@ -806,9 +913,14 @@ class SchematicCanvasRenderObject extends RenderBox {
         }
       }
       // Accent the cone cell in ALL bands (drawn under any selection
-      // overlay so a selected cone cell still reads as selected).
+      // overlay so a selected cone cell still reads as selected). With
+      // several traces on show, in the colours of the traces that reach it.
       if (isConeCell) {
-        _paintCellConeAccent(canvas, rect.size);
+        if (_overlay.hasSeveralTraces) {
+          _paintCellTraceAccent(canvas, rect.size, cell.id);
+        } else {
+          _paintCellConeAccent(canvas, rect.size);
+        }
       }
       if (isSelected) {
         _paintCellSelectionOverlay(canvas, rect.size);
@@ -890,7 +1002,11 @@ class SchematicCanvasRenderObject extends RenderBox {
         ..save()
         ..translate(rect.left, rect.top);
       if (!_overlay.isEmpty && _overlay.highlightsCell(cell.id)) {
-        _paintCellConeAccent(canvas, rect.size);
+        if (_overlay.hasSeveralTraces) {
+          _paintCellTraceAccent(canvas, rect.size, cell.id);
+        } else {
+          _paintCellConeAccent(canvas, rect.size);
+        }
       }
       if (selectedCellIds.contains(cell.id)) {
         _paintCellSelectionOverlay(canvas, rect.size);
@@ -981,6 +1097,41 @@ class SchematicCanvasRenderObject extends RenderBox {
       if (!label.isHighlighted) _paintDimVeil(canvas, rect.inflate(1));
     }
     _pendingOutsideLabels.clear();
+  }
+
+  /// Paints each value at the WaveCrux cursor just above and to the right of
+  /// its anchor on the wire, on the surface-coloured backing the outside
+  /// cell labels use, in the primary colour so a value reads apart from a
+  /// name. A label whose anchor is off screen is skipped.
+  void _paintValueLabels(
+    Canvas canvas,
+    List<SchematicValueLabel> labels,
+    Rect visibleRect,
+  ) {
+    final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
+      color: _theme.colorScheme.primary,
+    );
+    final backing = Paint()
+      ..color = _theme.colorScheme.surface.withValues(alpha: 0.85)
+      ..style = PaintingStyle.fill;
+    for (final label in labels) {
+      final anchor = Offset(label.x, label.y);
+      if (!visibleRect.contains(anchor)) continue;
+      final painter = _labelLayout(
+        'v:${label.text}',
+        label.text,
+        style,
+        SchematicValueLabel.maxWidth,
+      );
+      final rect = Rect.fromLTWH(
+        anchor.dx + SchematicValueLabel.gap,
+        anchor.dy - SchematicValueLabel.gap - painter.height,
+        painter.width,
+        painter.height,
+      );
+      canvas.drawRect(rect.inflate(1), backing);
+      painter.paint(canvas, rect.topLeft);
+    }
   }
 
   /// Whether [rect] overlaps no cell other than [selfId] and no module port.
@@ -1131,6 +1282,75 @@ class SchematicCanvasRenderObject extends RenderBox {
       ..drawRect(rect, stroke);
   }
 
+  /// The cone accent of a cell while several traces are on show: reached by
+  /// one trace, that trace's colour as the tint and the outline, as
+  /// [_paintCellConeAccent] draws the one cone; reached by several, a neutral
+  /// tint and a striped outline just outside the cell, one stripe per trace
+  /// colour in turn, so a shared cell reads as shared at a glance.
+  void _paintCellTraceAccent(Canvas canvas, Size size, String cellId) {
+    final colors = <Color>[
+      for (final layer in _overlay.layersOfCell(cellId))
+        traceLayerColor(_overlay, layer, _theme.brightness),
+    ];
+    if (colors.isEmpty) {
+      _paintCellConeAccent(canvas, size);
+      return;
+    }
+    final rect = Offset.zero & size;
+    if (colors.length == 1) {
+      canvas
+        ..drawRect(
+          rect,
+          Paint()
+            ..color = colors.single.withValues(alpha: 0.2)
+            ..style = PaintingStyle.fill,
+        )
+        ..drawRect(
+          rect,
+          Paint()
+            ..color = colors.single
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+      return;
+    }
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..color = _theme.colorScheme.onSurface.withValues(alpha: 0.12)
+        ..style = PaintingStyle.fill,
+    );
+    strokeStriped(
+      canvas,
+      Path()..addRect(rect.inflate(kTraceOutlineGap)),
+      colors,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = kTraceOutlineWidth,
+    );
+  }
+
+  /// The colours of the traces that light wire [edgeId], oldest first. The
+  /// wire into a summary box is in no trace itself ([_isLitSummaryWire]); it
+  /// takes the colours of the traces that light the box.
+  List<Color> _traceColorsOfEdge(String edgeId) {
+    var layers = _overlay.layersOfEdge(edgeId);
+    if (layers.isEmpty) {
+      final summary = _laidOut.layout.findFanoutSummaryOfWire(edgeId);
+      if (summary != null) {
+        layers = <TraceLayer>[
+          for (final layer in _overlay.layers)
+            if (summary.edgeIds.any(layer.members.highlightsEdge)) layer,
+        ];
+      }
+    }
+    if (layers.isEmpty) return const <Color>[NetcruxColors.coneAccent];
+    return <Color>[
+      for (final layer in layers)
+        traceLayerColor(_overlay, layer, _theme.brightness),
+    ];
+  }
+
   void _paintCellSelectionOverlay(Canvas canvas, Size size) {
     final tint = Paint()
       ..color = NetcruxColors.selectionFillTint
@@ -1198,8 +1418,24 @@ class SchematicCanvasRenderObject extends RenderBox {
             : SchematicDetailMarks.pinDotRadius,
         dotPaint,
       );
+      // A trace that follows the signal across module boundaries rings the
+      // pin of a submodule instance it enters, wherever pins are drawn.
+      if (_overlay.leavesAt(port.id)) {
+        canvas.drawCircle(
+          Offset(cx, cy),
+          SchematicDetailMarks.leavingPinRingRadius,
+          _leavingMarkPaint(),
+        );
+      }
     }
   }
+
+  /// The stroke of the mark on a pin or module port where a trace leaves
+  /// the scope: the cone accent, so it reads as part of the trace.
+  Paint _leavingMarkPaint() => Paint()
+    ..color = NetcruxColors.coneAccent
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = SchematicDetailMarks.leavingPinRingWidth;
 
   /// Design-space length of the stub drawn out of a constant-tied or
   /// undriven pin; see [SchematicDetailMarks.tieStubLength].
@@ -1324,8 +1560,39 @@ class SchematicCanvasRenderObject extends RenderBox {
       ..style = PaintingStyle.stroke
       ..strokeWidth = _strokeWidth(band, overview: 1, other: 2)
       ..strokeCap = StrokeCap.round;
+    // With several traces on show, a wire one trace lights is stroked in that
+    // trace's colour at the cone width; a wire several light is striped in
+    // their colours, with butt ends so the stripes do not run into each
+    // other.
+    final traceSolidPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = conePaint.strokeWidth
+      ..strokeCap = StrokeCap.round;
+    final traceStripePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = conePaint.strokeWidth
+      ..strokeCap = StrokeCap.butt;
+    final zoom = _transform.zoom;
+    // Stripes never shorter than four device pixels, so they still read as
+    // stripes in the overview band.
+    final stripeLength = zoom > 0
+        ? math.max(kTraceStripeLength, 4 / zoom)
+        : kTraceStripeLength;
+    void strokeTrace(Path path, List<Color> colors) => strokeStriped(
+      canvas,
+      path,
+      colors,
+      colors.length > 1 ? traceStripePaint : traceSolidPaint,
+      stripeLength: stripeLength,
+    );
+    final traceWires = <(Path, List<Color>)>[];
     final selectedEdgeIds = _selectedEdgeIds();
     final selectedWireNetIds = _selectedWireNetIds();
+    final dashedNets = _laidOut.layout.dashedNetIds;
+    // By the net the wire is drawn with: a wire of another module in a
+    // crossing cone carries its drawn net in the graph, not in its id.
+    bool isDashed(EdgeRoute edge) =>
+        dashedNets.isNotEmpty && dashedNets.contains(_drawnNetIdOf(edge));
     final activityOverride = _netActivityColorOverride;
     // While activity coloring is shown, a wire it has no color for recedes,
     // so it cannot be taken for a colored one.
@@ -1360,11 +1627,13 @@ class SchematicCanvasRenderObject extends RenderBox {
       // outside the visible design rect.
       if (!visibleRect.overlaps(scene.wireBounds(i))) continue;
       final isHighlighted =
-          _overlay.isEmpty || _overlay.highlightsEdge(edge.id);
+          _overlay.isEmpty ||
+          _overlay.highlightsEdge(edge.id) ||
+          _isLitSummaryWire(edge.id);
       // A wire selection matches on net id (stable across the layout /
       // graph id-counter divergence) as well as the raw edge id (which a
       // direct canvas hit-test supplies). See [_selectedWireNetIds].
-      final edgeNetId = selectedWireNetIds.isEmpty ? null : edge.netId;
+      final edgeNetId = selectedWireNetIds.isEmpty ? null : _drawnNetIdOf(edge);
       final isSelected =
           selectedEdgeIds.contains(edge.id) ||
           (edgeNetId != null && selectedWireNetIds.contains(edgeNetId));
@@ -1394,6 +1663,15 @@ class SchematicCanvasRenderObject extends RenderBox {
             activityColor,
             OverviewLineBatch.new,
           );
+        } else if (_overlay.hasSeveralTraces) {
+          // Few wires, each in its own colours: stroked one by one after
+          // the batches, under the selection.
+          traceWires.add((
+            _polylinePath(edge.points),
+            _traceColorsOfEdge(edge.id),
+          ));
+          count++;
+          continue;
         } else if (!_overlay.isEmpty) {
           batch = overview.cone;
         } else {
@@ -1403,10 +1681,7 @@ class SchematicCanvasRenderObject extends RenderBox {
         count++;
         continue;
       }
-      final path = Path()..moveTo(edge.points.first.x, edge.points.first.y);
-      for (var i = 1; i < edge.points.length; i++) {
-        path.lineTo(edge.points[i].x, edge.points[i].y);
-      }
+      final path = _polylinePath(edge.points);
       // Selected wires: glow underlay + bright core, drawn on top of
       // everything else so the selection reads at a glance. Every drawn
       // edge of a selected net matches (see [_selectedWireNetIds]), so a
@@ -1434,6 +1709,16 @@ class SchematicCanvasRenderObject extends RenderBox {
             ..style = PaintingStyle.stroke
             ..strokeWidth = _strokeWidth(band, overview: 1, other: 2)
             ..strokeCap = StrokeCap.round;
+        } else if (_overlay.hasSeveralTraces) {
+          // Several traces on show: the wire in the colours of the traces
+          // that light it, striped where they share it.
+          final colors = _traceColorsOfEdge(edge.id);
+          strokeTrace(
+            colors.length == 1 && isDashed(edge) ? dashedPath(path) : path,
+            colors,
+          );
+          count++;
+          continue;
         } else if (!_overlay.isEmpty) {
           // Highlighted wire under an active cone/trace overlay: paint it
           // in the cone accent so the cone's wiring pops.
@@ -1442,7 +1727,10 @@ class SchematicCanvasRenderObject extends RenderBox {
           paint = uncoloredPaint;
         }
       }
-      canvas.drawPath(path, paint);
+      // A net with a summary box is drawn dashed: some of its sinks have no
+      // wire of their own. A selected wire stays solid, so the selection
+      // reads at a glance.
+      canvas.drawPath(isDashed(edge) ? dashedPath(path) : path, paint);
       count++;
     }
     if (overview != null) {
@@ -1455,9 +1743,23 @@ class SchematicCanvasRenderObject extends RenderBox {
         activityWidth: _strokeWidth(band, overview: 1, other: 2),
         selectedGlow: selectedGlowPaint,
         selectedCore: selectedCorePaint,
+        beforeSelected: () {
+          for (final (path, colors) in traceWires) {
+            strokeTrace(path, colors);
+          }
+        },
       );
     }
     return count;
+  }
+
+  /// [points] as one open path.
+  static Path _polylinePath(List<LayoutPoint> points) {
+    final path = Path()..moveTo(points.first.x, points.first.y);
+    for (var i = 1; i < points.length; i++) {
+      path.lineTo(points[i].x, points[i].y);
+    }
+    return path;
   }
 
   /// Strokes the overview band's wire [batches]: one `drawRawPoints` call
@@ -1473,6 +1775,7 @@ class SchematicCanvasRenderObject extends RenderBox {
     required double activityWidth,
     required Paint selectedGlow,
     required Paint selectedCore,
+    VoidCallback? beforeSelected,
   }) {
     batches.base.paint(canvas, base);
     batches.dim.paint(canvas, dim);
@@ -1490,12 +1793,184 @@ class SchematicCanvasRenderObject extends RenderBox {
         );
       }
     }
+    beforeSelected?.call();
     batches.selected
       ..paint(canvas, selectedGlow)
       ..paint(canvas, selectedCore);
   }
 
+  // ── Summary boxes of high-fanout nets ───────────────────────────
+
+  /// Whether [summary] is lit by the trace overlay: some wire of a sink it
+  /// stands for is in the overlay. Its box and its own wire share this test.
+  bool _isLitSummary(FanoutSummary summary) =>
+      summary.edgeIds.any(_overlay.highlightsEdge);
+
+  /// Whether [edgeId] is the wire into a summary box the trace overlay
+  /// lights ([_isLitSummary]): that wire is never in the overlay itself, so
+  /// without this it would be dimmed, or hidden in filter view, while its
+  /// box is lit.
+  bool _isLitSummaryWire(String edgeId) {
+    final summary = _laidOut.layout.findFanoutSummaryOfWire(edgeId);
+    return summary != null && _isLitSummary(summary);
+  }
+
+  /// Draws each summary box of a high-fanout net
+  /// ([NetlistLayout.fanoutSummaries]) as a small stack of cards, the front
+  /// one labelled with its group and count (`DFF ×812`) outside the
+  /// overview band. A box is dimmed under a trace overlay that lights none
+  /// of its sinks' wires, and skipped in filter view.
+  void _paintFanoutSummaries(Canvas canvas, LodBand band, Rect visibleRect) {
+    final summaries = _laidOut.layout.fanoutSummaries;
+    if (summaries.isEmpty) return;
+    final fill = Paint()
+      ..color = _theme.colorScheme.surfaceContainerHigh
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = _theme.colorScheme.onSurfaceVariant
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth(band, overview: 0.6, other: 1);
+    final labelStyle = (_theme.textTheme.labelSmall ?? const TextStyle())
+        .copyWith(color: _theme.colorScheme.onSurface);
+    for (final summary in summaries) {
+      final node = _laidOut.layout.findNode(summary.id);
+      if (node == null) continue;
+      final rect = _nodeRect(node);
+      if (!visibleRect.overlaps(rect)) continue;
+      final isHighlighted = _overlay.isEmpty || _isLitSummary(summary);
+      if (_filterViewMode && !_overlay.isEmpty && !isHighlighted) continue;
+      // The card behind says the box stands for more than one sink.
+      final back = RRect.fromRectAndRadius(
+        rect.shift(const Offset(3, -3)),
+        const Radius.circular(3),
+      );
+      final front = RRect.fromRectAndRadius(rect, const Radius.circular(3));
+      canvas
+        ..drawRRect(back, fill)
+        ..drawRRect(back, outline)
+        ..drawRRect(front, fill)
+        ..drawRRect(front, outline);
+      if (band != LodBand.overview) {
+        final label = _fanoutLabel(summary);
+        final painter = _labelLayout(
+          'fanout:${summary.id}:$label',
+          label,
+          labelStyle,
+          math.max(1, rect.width - 8),
+        );
+        painter.paint(
+          canvas,
+          Offset(
+            rect.left + (rect.width - painter.width) / 2,
+            rect.top + (rect.height - painter.height) / 2,
+          ),
+        );
+      }
+      if (!isHighlighted) _paintDimVeil(canvas, rect);
+    }
+  }
+
   // ── Boundary port painting ──────────────────────────────────────
+
+  /// Draws the frames of the modules a cone view crossed into, outer frames
+  /// first so an inner frame lies on top: an outline on a faint fill, the
+  /// title `<instance> (<module>)` in the top-left corner and, in the detail
+  /// band, each pin on the frame's edge with its name just inside. A frame
+  /// selected (its instance, or one of its pins) takes the selection accent.
+  /// Nothing to do for any other layout.
+  void _paintConeFrames(Canvas canvas, LodBand band, Rect visibleRect) {
+    final frames = _laidOut.cone?.frames;
+    if (frames == null || frames.isEmpty) return;
+    final colors = _theme.colorScheme;
+    final fill = Paint()
+      ..color = colors.onSurface.withValues(alpha: 0.03)
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = colors.outlineVariant
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final selectedOutline = Paint()
+      ..color = NetcruxColors.selectionAccent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final pinPaint = Paint()
+      ..color = colors.tertiary
+      ..style = PaintingStyle.fill;
+    final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final selectedPinPaint = Paint()
+      ..color = NetcruxColors.selectionAccent
+      ..style = PaintingStyle.fill;
+    final selected = _selectedCellIds();
+    final selectedPins = _selectedPortIds();
+    // A port of the cone's own scope selected in it (`port:clk`, no origin;
+    // the cone's root, often) is the pin on that scope's frame when the
+    // cone climbed above it: the outer scope's ports are drawn under other
+    // ids (`coneDrawing`), so the pin is the only place it is drawn.
+    final ownScope = _laidOut.cone?.request.scope;
+    final selectedOwnPorts = _selectedBoundaryPortIds();
+    for (final frame in frames) {
+      final node = _laidOut.layout.findNode(frame.id);
+      if (node == null) continue;
+      final b = node.bounds;
+      final rect = Rect.fromLTWH(b.x, b.y, b.width, b.height);
+      if (!visibleRect.overlaps(rect)) continue;
+      canvas
+        ..drawRect(rect, fill)
+        ..drawRect(
+          rect,
+          selected.contains(frame.id) ? selectedOutline : outline,
+        );
+      final own = frame.scope == ownScope;
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        final lit =
+            selectedPins.contains(pin.id) ||
+            (own && selectedOwnPorts.contains('port:${pin.name}'));
+        canvas.drawRect(
+          Rect.fromLTWH(b.x + box.x, b.y + box.y, box.width, box.height),
+          lit ? selectedPinPaint : pinPaint,
+        );
+      }
+      if (band == LodBand.overview) continue;
+      _labelLayout(
+        'frame:${frame.id}:${band.name}',
+        frame.title,
+        style,
+        math.max(0, math.min(ConeFrameMetrics.titleMaxWidth, b.width - 8)),
+      ).paint(
+        canvas,
+        Offset(
+          b.x + ConeFrameMetrics.padding / 2,
+          b.y + ConeFrameMetrics.padding / 2,
+        ),
+      );
+      if (band != LodBand.detail) continue;
+      for (final pin in frame.pins) {
+        final box = node.ports[pin.id];
+        if (box == null) continue;
+        final name = _labelLayout(
+          'framepin:${pin.id}:${band.name}',
+          pin.name,
+          style,
+          BoundaryPortLabel.maxWidth,
+        );
+        final cy = b.y + box.y + box.height / 2 - name.height / 2;
+        final west = pin.side != SchematicPortSide.east;
+        name.paint(
+          canvas,
+          Offset(
+            west
+                ? b.x + ConeFrameMetrics.pinLabelGap
+                : b.right - ConeFrameMetrics.pinLabelGap - name.width,
+            cy,
+          ),
+        );
+      }
+    }
+  }
 
   void _paintBoundaryPorts(Canvas canvas, LodBand band, Rect visibleRect) {
     final basePaint = Paint()
@@ -1543,6 +2018,13 @@ class SchematicCanvasRenderObject extends RenderBox {
           ? basePaint
           : dimPaint;
       canvas.drawRect(rect, paint);
+      // A trace that climbs into the parent module through this port.
+      if (_overlay.leavesAt(port.id)) {
+        canvas.drawRect(
+          rect.inflate(SchematicDetailMarks.leavingPortOutset),
+          _leavingMarkPaint(),
+        );
+      }
       if (band == LodBand.detail && isHighlighted) {
         _paintBoundaryLabel(canvas, rect, port, band);
       }
@@ -1577,6 +2059,202 @@ class SchematicCanvasRenderObject extends RenderBox {
       canvas
         ..drawRect(rect, fill..color = entry.value.withValues(alpha: 0.35))
         ..drawRect(rect.inflate(1.5), outline..color = entry.value);
+    }
+  }
+
+  // ── Overlay files ───────────────────────────────────────────────
+
+  /// The colour of a severity badge, and of a mark with a severity and no
+  /// colour of its own: the colours an SVG export writes
+  /// (`SvgExporter.overlaySeverityColor`), so the canvas and the file agree.
+  static Color overlaySeverityColor(NetOverlaySeverity severity) =>
+      switch (severity) {
+        NetOverlaySeverity.error => const Color(0xffd62728),
+        NetOverlaySeverity.warning => const Color(0xffff7f0e),
+        NetOverlaySeverity.info => const Color(0xff1f77b4),
+      };
+
+  /// The stroke colour of [look], or null when it asks for no outline.
+  static Color? _overlayStroke(NetOverlayLook look) {
+    final color = look.color;
+    if (color != null) return Color(color);
+    final severity = look.severity;
+    if (severity != null) return overlaySeverityColor(severity);
+    return look.width != null ? const Color(0xff1f77b4) : null;
+  }
+
+  /// Draws the overlay files' [marks]: each marked wire in its colour and
+  /// width (a selected wire keeps its selection paint), each marked cell and
+  /// module port outlined 4 units outside its body (beyond the selection
+  /// accent) and tinted by its fill, each marked pin as a dot; then, in the
+  /// mid and detail bands, labels and severity badges. While a trace dims
+  /// the rest, a mark on a dimmed element is drawn at 35% opacity.
+  ///
+  /// O(marks) for cells, pins and ports (each id resolved through the
+  /// layout's index); the wire pass walks only the wires in view, and is
+  /// skipped when no net is marked.
+  void _paintOverlayMarks(
+    Canvas canvas,
+    NetOverlayScopeMarks marks,
+    LodBand band,
+    Rect visibleRect,
+  ) {
+    final dimming = !_overlay.isEmpty;
+    Color faded(Color c, {required bool lit}) =>
+        dimming && !lit ? c.withValues(alpha: c.a * 0.35) : c;
+    final decorations = <(Rect, NetOverlayLook, bool)>[];
+    if (marks.nets.isNotEmpty) {
+      final selected = _selectedEdgeIds();
+      final scene = SchematicSceneIndex.of(_laidOut);
+      final wires = scene.wires;
+      final candidates = scene.wiresIn(visibleRect);
+      final candidateCount = candidates?.length ?? wires.length;
+      // One label and badge per net, keyed on the net and not on its look:
+      // a report flags many nets with one message, and each gets its badge
+      // (the SVG export badges every marked net the same way).
+      final labelled = <Object?>{};
+      for (var k = 0; k < candidateCount; k++) {
+        final i = candidates == null ? k : candidates[k];
+        final edge = wires[i];
+        // A wire of another module in a crossing cone is marked by the net
+        // the drawing gave it (`crossingConeOverlayMarks`).
+        final netId = _drawnNetIdOf(edge);
+        final look = netId == null ? null : marks.nets[netId];
+        if (look == null || edge.points.length < 2) continue;
+        if (selected.contains(edge.id)) continue;
+        if (!visibleRect.overlaps(scene.wireBounds(i))) continue;
+        final lit = _overlay.highlightedEdgeIds.contains(edge.id);
+        final color = _overlayStroke(look) ?? const Color(0xff1f77b4);
+        final paint = Paint()
+          ..color = faded(color, lit: lit)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _strokeWidth(
+            band,
+            overview: 1.8,
+            other: look.width ?? 2.5,
+          )
+          ..strokeCap = StrokeCap.round;
+        final path = Path()..moveTo(edge.points.first.x, edge.points.first.y);
+        for (var p = 1; p < edge.points.length; p++) {
+          path.lineTo(edge.points[p].x, edge.points[p].y);
+        }
+        canvas.drawPath(path, paint);
+        if (labelled.add(netId)) {
+          final a = edge.points[0];
+          final b = edge.points[1];
+          final mid = Offset((a.x + b.x) / 2, (a.y + b.y) / 2);
+          decorations.add((
+            Rect.fromCenter(center: mid, width: 0, height: 0),
+            look,
+            lit,
+          ));
+        }
+      }
+    }
+    void outline(String id, NetOverlayLook look, {required bool lit}) {
+      final position = _laidOut.layout.findNode(id);
+      if (position == null) return;
+      final body = Rect.fromLTWH(
+        position.bounds.x,
+        position.bounds.y,
+        position.bounds.width,
+        position.bounds.height,
+      ).inflate(4);
+      if (!visibleRect.overlaps(body)) return;
+      final fill = look.fill;
+      if (fill != null) {
+        canvas.drawRect(body, Paint()..color = faded(Color(fill), lit: lit));
+      }
+      final stroke = _overlayStroke(look);
+      if (stroke != null) {
+        canvas.drawRect(
+          body,
+          Paint()
+            ..color = faded(stroke, lit: lit)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = look.width ?? 2.5,
+        );
+      }
+      decorations.add((body, look, lit));
+    }
+
+    for (final MapEntry(key: id, value: look) in marks.cells.entries) {
+      outline(id, look, lit: _overlay.highlightedCellIds.contains(id));
+    }
+    for (final MapEntry(key: id, value: look) in marks.ports.entries) {
+      outline(id, look, lit: _overlay.highlightedBoundaryPortIds.contains(id));
+    }
+    for (final MapEntry(key: id, value: look) in marks.pins.entries) {
+      final separator = id.lastIndexOf(':');
+      if (separator <= 0) continue;
+      final cellId = id.substring(0, separator);
+      final owner = _laidOut.layout.findNode(cellId);
+      final box = owner?.ports[id];
+      if (owner == null || box == null) continue;
+      final center = Offset(
+        owner.bounds.x + box.x + box.width / 2,
+        owner.bounds.y + box.y + box.height / 2,
+      );
+      if (!visibleRect.contains(center)) continue;
+      final lit = _overlay.highlightedCellIds.contains(cellId);
+      final color = _overlayStroke(look) ?? const Color(0xff1f77b4);
+      final radius = look.width ?? 3.5;
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..color = faded(color, lit: lit),
+      );
+      decorations.add((
+        Rect.fromCircle(center: center, radius: radius),
+        look,
+        lit,
+      ));
+    }
+    if (!AnnotationBadgeLayout.drawnIn(band)) return;
+    final style = (_theme.textTheme.labelSmall ?? const TextStyle()).copyWith(
+      color: _theme.colorScheme.onSurface,
+    );
+    final backing = Paint()
+      ..color = _theme.colorScheme.surface.withValues(alpha: 0.85);
+    for (final (rect, look, lit) in decorations) {
+      final label = look.label;
+      if (label != null) {
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(maxWidth: 240);
+        final origin = Offset(
+          rect.right - painter.width,
+          rect.top - painter.height - 2,
+        );
+        canvas.drawRect(
+          (origin & painter.size).inflate(1.5),
+          backing,
+        );
+        painter
+          ..paint(canvas, origin)
+          ..dispose();
+      }
+      final severity = look.severity;
+      if (severity != null) {
+        final c = rect.topRight;
+        canvas
+          ..drawCircle(
+            c,
+            5,
+            Paint()..color = faded(overlaySeverityColor(severity), lit: lit),
+          )
+          ..drawCircle(
+            c,
+            5,
+            Paint()
+              ..color = _theme.colorScheme.surface
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5,
+          );
+      }
     }
   }
 
@@ -1719,6 +2397,10 @@ class SchematicCanvasRenderObject extends RenderBox {
     for (final badge in AnnotationBadgeLayout.place(_laidOut, markers)) {
       final c = badge.center;
       if (!visibleRect.contains(c)) continue;
+      // Every note on the element resolved (netcrux#112): the same badge,
+      // faded, so open threads are the ones that stand out.
+      final faded = badge.marker.allResolved;
+      if (faded) canvas.saveLayer(null, Paint()..color = _fadedBadge);
       canvas
         ..drawCircle(c, radius, fill)
         ..drawCircle(c, radius, ring);
@@ -1732,8 +2414,12 @@ class SchematicCanvasRenderObject extends RenderBox {
           c.translate(half * 0.3, step),
           glyph,
         );
+      if (faded) canvas.restore();
     }
   }
+
+  /// The layer paint of a badge whose notes are all resolved: 60 % opacity.
+  static const Color _fadedBadge = Color(0x99000000);
 
   // ── Collaboration presence ──────────────────────────────────────
 
@@ -2047,6 +2733,23 @@ class SchematicCanvasRenderObject extends RenderBox {
 
 /// The overview band's wire batches, one per paint: filled while the wires
 /// are walked, each stroked once after the walk.
+/// [path] as dashes of [kFanoutWireDash] separated by gaps of
+/// [kFanoutWireGap], in layout units, along its whole length: the dashes
+/// the SVG export draws (`stroke-dasharray`).
+@visibleForTesting
+Path dashedPath(Path path) {
+  final dashed = Path();
+  for (final metric in path.computeMetrics()) {
+    var distance = 0.0;
+    while (distance < metric.length) {
+      final end = math.min(distance + kFanoutWireDash, metric.length);
+      dashed.addPath(metric.extractPath(distance, end), Offset.zero);
+      distance = end + kFanoutWireGap;
+    }
+  }
+  return dashed;
+}
+
 class _OverviewWireBatches {
   _OverviewWireBatches({required int capacity, required bool withActivity})
     : base = OverviewLineBatch(capacity),

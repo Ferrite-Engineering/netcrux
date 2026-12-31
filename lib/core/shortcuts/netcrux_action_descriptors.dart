@@ -201,6 +201,14 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
     isVisible: _desktopOnly,
   ),
 
+  // ── Show Values from WaveCrux — menu + palette, needs a tab ──────────
+  // Per-tab state, and read over CXP, which a browser does not have.
+  NetcruxAction.showWaveformValues => const NetcruxActionDescriptor(
+    surfaces: _menuPalette,
+    isVisible: _desktopOnly,
+    isEnabled: _requiresTab,
+  ),
+
   // ── Clear Recent Projects — menu + palette, always enabled ───────────
   // The start screen keeps a Clear Recent button per list; this is the menu
   // and palette route to the projects list. A browser keeps no recents.
@@ -238,6 +246,7 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
   NetcruxAction.showFsmBubbleDiagram ||
   NetcruxAction.showCdcAnalysisPane ||
   NetcruxAction.showResetDomainAnalysisPane ||
+  NetcruxAction.showPowerGroundAnalysisPane ||
   NetcruxAction.showActivityHeatmap ||
   NetcruxAction.toggleSlackOverlay ||
   NetcruxAction.toggleAnnotationCallouts ||
@@ -300,6 +309,18 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
     isEnabled: _requiresTab,
   ),
 
+  // ── Overlay files — browsable, need a tab ───────────────────────────
+  // A local file another tool wrote, so the browser build does not offer
+  // them. An overlay can be loaded before the design finishes elaborating
+  // (it is placed when the netlist lands). Clearing an empty list changes
+  // nothing, so Clear needs only the tab.
+  NetcruxAction.loadOverlayFile ||
+  NetcruxAction.clearOverlayFiles => const NetcruxActionDescriptor(
+    surfaces: _menuPalette,
+    isVisible: _desktopOnly,
+    isEnabled: _requiresTab,
+  ),
+
   // ── Trace overlays — toolbar (as one split button) + menu + palette ──
   // Fan-in / fan-out / clear share a single grouped toolbar slot rather
   // than three near-identical buttons; see NetcruxToolbar.
@@ -350,6 +371,7 @@ NetcruxActionDescriptor descriptorFor(NetcruxAction action) => switch (action) {
   // need an elaborated base design to analyze against.
   NetcruxAction.runCdcAnalysis ||
   NetcruxAction.runResetDomainAnalysis ||
+  NetcruxAction.runPowerGroundAnalysis ||
   NetcruxAction.runFsmDetectionAcrossDesign ||
   NetcruxAction.loadComparisonNetlist ||
   NetcruxAction.openWaveformFile => const NetcruxActionDescriptor(

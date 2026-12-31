@@ -3,8 +3,8 @@
 
 import 'dart:io';
 
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/cli/cli_launch_intent.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
@@ -12,6 +12,7 @@ import 'package:netcrux/features/project/providers/current_project_provider.dart
 import 'package:netcrux/services/workspace/netcrux_workspace_codec.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// A tab restored from the saved workspace always comes back with its design:
@@ -27,7 +28,7 @@ void main() {
           .resolveSymbolicLinksSync(),
     ),
   );
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() => deleteTempDir(dir));
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
   /// Saves a workspace of two tabs in one pane, the JSON tab active, the shape

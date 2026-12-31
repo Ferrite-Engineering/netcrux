@@ -87,7 +87,7 @@ jobs:
           # once, including repos with no commits that day. Bumping this is a
           # deliberate, reviewable commit; keep every workflow in the suite on the
           # same version, and bump the dev machines to match.
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
 
       - name: Cache pub dependencies
@@ -180,8 +180,10 @@ jobs:
           # submodule needs none.
           token: ${{ secrets.SUBMODULE_PAT || github.token }}
 
-      - name: Install Rust (stable)
+      - name: Install Rust (pinned)
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable branch head, 2026-09-03
+        with:
+          toolchain: 1.101.0
 
       - name: Cache Rust build artifacts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -206,7 +208,7 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
 
       - name: Cache pub dependencies
@@ -303,14 +305,21 @@ jobs:
       #
       # Re-measured 2026-10-27 on this runner (run 40528830486, commit
       # 627ece2a4990b51dcbbbdd617cdf2828db9c9a2e): 3515 ran, 8 skipped.
+      #
+      # 12 skipped after the layout-pipeline (two tests) and fan-out summary
+      # benchmarks landed. Every one is gated: eleven behind
+      # --dart-define=RUN_BENCHMARKS=true (test/benchmarks and test/perf), which
+      # the Performance workflow sets, and test/tools/render_schematic_test.dart
+      # behind its render request. The ceiling is the measured 12, so a missing
+      # engine or service shows up as the thirteenth skip.
       - name: Test count did not shrink
         if: runner.os == 'Linux'
         env:
           TEST_REPORT: build/test-results.json
           # The floor is 0.5% under a Linux CI count, the ceiling the
-          # measured skips plus 2.
+          # measured skips.
           MIN_TESTS: '4771'
-          MAX_SKIPPED: '11'
+          MAX_SKIPPED: '12'
         run: |
           python3 - "$TEST_REPORT" <<'PY'
           import json, os, sys
@@ -350,6 +359,169 @@ jobs:
           PY
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # The built command line, spoken to over stdio. The `reference-live` test
+  # declares no test unless CRUX_MCP_SERVER_BIN names a binary, so the Test job
+  # never exercises the compiled `netcrux`; this job builds it and sets the
+  # variable. Linux only: the frequent push trigger runs the Linux slice, and
+  # the macOS and Windows binaries stay unverified until they have a job.
+  # No Yosys: the test reads the JSON fixture netlist, so nothing elaborates HDL.
+  # ─────────────────────────────────────────────────────────────────────────────
+  cli-binary:
+    name: Test / CLI binary (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_PAT || github.token }}
+
+      - name: Install Flutter (pinned)
+        id: flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      - name: Cache pub dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # `.dart_tool/build` is deliberately NOT cached; see the analyze job.
+          path: |
+            ${{ steps.flutter.outputs.pub-cache-path }}
+            .dart_tool/
+            !.dart_tool/build
+          key: pub-ubuntu-latest-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-ubuntu-latest-
+
+      # See the analyze job: the restored cache carries the asset graph.
+      - name: Drop the restored build_runner asset graph
+        shell: bash
+        run: rm -rf .dart_tool/build
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Riverpod codegen
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate l10n
+        run: flutter gen-l10n
+
+      # `dart build cli` plus its own smoke test (--version, --help, info on
+      # the fixture netlist).
+      - name: Build the command line
+        run: bash tool/build_cli.sh build/cli
+
+      - name: MCP binary tests against the built binary
+        env:
+          CRUX_MCP_SERVER_BIN: ${{ github.workspace }}/build/cli/bundle/bin/netcrux
+        run: flutter test test/headless/cli_binary_live_test.dart --file-reporter json:build/cli-live.json
+
+      # crux_mcp's golden protocol transcripts (initialize, ping, protocol
+      # errors, line limit, tools) are server-agnostic and share the variable.
+      # They run in the package directory: the transcript path is relative.
+      - name: MCP protocol transcripts against the built binary
+        working-directory: crux-shared/packages/crux_mcp
+        env:
+          CRUX_MCP_SERVER_BIN: ${{ github.workspace }}/build/cli/bundle/bin/netcrux
+        run: |
+          dart pub get
+          dart test --tags reference-live --file-reporter json:${{ github.workspace }}/build/cli-transcripts.json
+
+      # With the variable unset the test file declares nothing and the run is
+      # green with zero tests, which is how this gate went unnoticed before.
+      # Same parser as 'Test count did not shrink': the JSON report, never the
+      # console. One test must run and none may skip.
+      - name: CLI binary tests ran
+        env:
+          TEST_REPORT: build/cli-live.json
+          MIN_TESTS: '1'
+          MAX_SKIPPED: '0'
+        run: |
+          python3 - "$TEST_REPORT" <<'PY'
+          import json, os, sys
+          floor, ceiling = int(os.environ["MIN_TESTS"]), int(os.environ["MAX_SKIPPED"])
+          names, reasons, skipped, ran, done = {}, {}, [], 0, None
+          try:
+              lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          except OSError as err:
+              sys.exit(f"::error::no JSON test report at {sys.argv[1]} ({err})")
+          for line in lines:
+              if not line.startswith("{"):
+                  continue
+              e = json.loads(line)
+              kind = e.get("type")
+              if kind == "testStart":
+                  t = e["test"]
+                  names[t["id"]] = t["name"]
+                  reasons[t["id"]] = t.get("metadata", {}).get("skipReason") or ""
+              elif kind == "print" and e.get("messageType") == "skip":
+                  reasons[e["testID"]] = e["message"]
+              elif kind == "testDone" and not e["hidden"]:
+                  if e["skipped"]:
+                      skipped.append(e["testID"])
+                  else:
+                      ran += 1
+              elif kind == "done":
+                  done = e
+          print(f"{ran} tests ran (floor {floor}), {len(skipped)} skipped (ceiling {ceiling})")
+          for tid in skipped:
+              print(f"  skipped: {names.get(tid, tid)} -- {reasons.get(tid, '')}")
+          if done is None:
+              sys.exit("::error::the JSON report has no 'done' event; the run did not finish")
+          if ran < floor:
+              sys.exit(f"::error::{ran} tests ran, below the floor of {floor}. Either CRUX_MCP_SERVER_BIN was not set, or the test file no longer declares a test.")
+          if len(skipped) > ceiling:
+              sys.exit(f"::error::{len(skipped)} tests skipped, above the ceiling of {ceiling}.")
+          PY
+
+      # Five transcripts, none skipped; zero would mean the variable was lost.
+      - name: MCP transcripts ran
+        env:
+          TEST_REPORT: build/cli-transcripts.json
+          MIN_TESTS: '5'
+          MAX_SKIPPED: '0'
+        run: |
+          python3 - "$TEST_REPORT" <<'PY'
+          import json, os, sys
+          floor, ceiling = int(os.environ["MIN_TESTS"]), int(os.environ["MAX_SKIPPED"])
+          names, reasons, skipped, ran, done = {}, {}, [], 0, None
+          try:
+              lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          except OSError as err:
+              sys.exit(f"::error::no JSON test report at {sys.argv[1]} ({err})")
+          for line in lines:
+              if not line.startswith("{"):
+                  continue
+              e = json.loads(line)
+              kind = e.get("type")
+              if kind == "testStart":
+                  t = e["test"]
+                  names[t["id"]] = t["name"]
+                  reasons[t["id"]] = t.get("metadata", {}).get("skipReason") or ""
+              elif kind == "print" and e.get("messageType") == "skip":
+                  reasons[e["testID"]] = e["message"]
+              elif kind == "testDone" and not e["hidden"]:
+                  if e["skipped"]:
+                      skipped.append(e["testID"])
+                  else:
+                      ran += 1
+              elif kind == "done":
+                  done = e
+          print(f"{ran} tests ran (floor {floor}), {len(skipped)} skipped (ceiling {ceiling})")
+          for tid in skipped:
+              print(f"  skipped: {names.get(tid, tid)} -- {reasons.get(tid, '')}")
+          if done is None:
+              sys.exit("::error::the JSON report has no 'done' event; the run did not finish")
+          if ran < floor:
+              sys.exit(f"::error::{ran} tests ran, below the floor of {floor}. Either CRUX_MCP_SERVER_BIN was not set, or the test file no longer declares a test.")
+          if len(skipped) > ceiling:
+              sys.exit(f"::error::{len(skipped)} tests skipped, above the ceiling of {ceiling}.")
+          PY
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Release builds — informational; surfaces build breakage early.
   # Artifacts retained for 7 days for manual smoke-testing.
   # ─────────────────────────────────────────────────────────────────────────────
@@ -385,8 +557,10 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y ninja-build libgtk-3-dev
 
-      - name: Install Rust (stable)
+      - name: Install Rust (pinned)
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable branch head, 2026-09-03
+        with:
+          toolchain: 1.101.0
 
       - name: Cache Rust build artifacts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -411,7 +585,7 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
 
       - name: Cache pub dependencies
@@ -487,7 +661,7 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
 
       - name: Cache pub dependencies
@@ -528,9 +702,10 @@ jobs:
       # WebAssembly (native/elk_wasm) and copied into web/wasm/, where the web
       # tests and the web build pick it up. Built from source on every run;
       # the artefacts are not committed.
-      - name: Install Rust (stable) with the wasm32 target
+      - name: Install Rust (pinned) with the wasm32 target
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable branch head, 2026-09-03
         with:
+          toolchain: 1.101.0
           targets: wasm32-unknown-unknown
 
       - name: Cache Rust build artifacts (web layout engine)
@@ -618,9 +793,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust (stable) with rustfmt + clippy
+      - name: Install Rust (pinned) with rustfmt + clippy
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable branch head, 2026-09-03
         with:
+          toolchain: 1.101.0
           components: rustfmt, clippy
 
       - name: Cache Rust build artifacts
@@ -674,9 +850,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust (stable) with the wasm32 target
+      - name: Install Rust (pinned) with the wasm32 target
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable branch head, 2026-09-03
         with:
+          toolchain: 1.101.0
           targets: wasm32-unknown-unknown
 
       - name: Cache Rust build artifacts
@@ -731,7 +908,7 @@ jobs:
         with:
           channel: stable
           # Same pin as every other job in the suite — see `analyze`.
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.4'
           cache: true
 
       - name: Install dependencies

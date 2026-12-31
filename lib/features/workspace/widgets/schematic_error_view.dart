@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
@@ -191,10 +191,11 @@ class _SchematicErrorViewState extends State<SchematicErrorView> {
               ),
               if (widget._offersBlackBoxes) ...[
                 const SizedBox(height: 16),
-                FilledButton(
+                CruxButton(
                   key: const ValueKey<String>('showMissingModulesAsBlackBoxes'),
+                  variant: CruxButtonVariant.primary,
                   onPressed: onShowMissingModulesAsBlackBoxes,
-                  child: Text(l10n.elaborationErrorShowBlackBoxes),
+                  label: l10n.elaborationErrorShowBlackBoxes,
                 ),
               ],
               if (detail != null && detail.isNotEmpty) ...[

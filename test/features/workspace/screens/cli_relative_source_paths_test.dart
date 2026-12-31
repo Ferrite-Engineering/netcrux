@@ -9,6 +9,7 @@ import 'package:netcrux/features/project/providers/current_project_provider.dart
 import 'package:netcrux/services/workspace/netcrux_workspace_notifier.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/workspace_app_harness.dart';
 
 /// A source path typed on the command line is relative to the directory the
@@ -29,7 +30,7 @@ void main() {
           .createTempSync('netcrux_cli_relative_')
           .resolveSymbolicLinksSync(),
     );
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTempDir(dir));
     final file = File(p.join(dir.path, 'top.v'))
       ..writeAsStringSync(
         'module top(input a, output y); assign y = a; endmodule\n',

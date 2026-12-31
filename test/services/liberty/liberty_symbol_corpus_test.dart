@@ -16,11 +16,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/schematic/cell_kind.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:path/path.dart' as p;
 
 const String _pdkRoot = 'test/fixtures/liberty/pdk';

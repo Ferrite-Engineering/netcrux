@@ -4,10 +4,10 @@
 import 'dart:async';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_theme/crux_theme.dart';
 import 'package:crux_workspace/crux_workspace.dart' as crux;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/features/diagnostics/providers/diagnostics_providers.dart';
 import 'package:netcrux/features/diagnostics/widgets/app_diagnostics_dialog.dart'
@@ -50,11 +50,11 @@ class _PaneRenderStatsButtonState extends ConsumerState<PaneRenderStatsButton> {
     if (!ref.watch(diagnosticsEnabledProvider)) return const SizedBox.shrink();
     final l10n = L10N.of(context);
 
-    return IconButton(
+    return CruxIconButton(
       key: const Key('paneRenderStatsButton'),
-      icon: const Icon(Icons.info_outline, size: 16),
+      icon: const Icon(Icons.info_outline),
       iconSize: 16,
-      visualDensity: VisualDensity.compact,
+      size: 24,
       tooltip: l10n.paneRenderStatsTooltip,
       onPressed: () => _show(context),
     );
@@ -202,10 +202,10 @@ class _PaneRenderStatsCard extends StatelessWidget {
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 16),
+                CruxIconButton(
+                  icon: const Icon(Icons.close),
                   iconSize: 16,
-                  visualDensity: VisualDensity.compact,
+                  size: 24,
                   // A Tooltip works here (unlike the beta-expiry strip): the
                   // card is pushed as a route, so the Navigator's Overlay is
                   // an ancestor. Names the surface rather than saying "Close",

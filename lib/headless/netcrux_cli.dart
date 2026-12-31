@@ -3,10 +3,10 @@
 
 /// The headless `netcrux` command line and its MCP server.
 ///
-/// `netcrux info|search|connections ... --json` writes one document
-/// (`crux_mcp`'s envelope) and exits with the suite's code for its outcome;
-/// `netcrux mcp` serves the same three commands as tools over stdio, each
-/// call running the command's own code, so a tool's text is byte for byte
+/// `netcrux info|search|connections|render|notes|add-note ... --json` writes
+/// one document (`crux_mcp`'s envelope) and exits with the suite's code for
+/// its outcome; `netcrux mcp` serves the same commands as tools over stdio,
+/// each call running the command's own code, so a tool's text is byte for byte
 /// what the command writes. No Flutter anywhere below this file:
 /// `test/static/headless_cli_closure_test.dart` walks the imports.
 library;
@@ -19,6 +19,7 @@ import 'package:crux_mcp/crux_mcp.dart';
 import 'package:netcrux/headless/cli_version.dart';
 import 'package:netcrux/headless/net_commands.dart';
 import 'package:netcrux/headless/net_design.dart';
+import 'package:netcrux/headless/note_commands.dart';
 
 /// The `instructions` paragraph `initialize` returns: when to call the
 /// server, and to cite with links. The full text is `docs/agent/NETCRUX.md`.
@@ -26,17 +27,18 @@ const String kNetCruxMcpInstructions =
     'NetCrux reads a hardware design as Yosys elaborates it: Verilog, '
     'SystemVerilog or VHDL sources, a Yosys JSON netlist, or a .crux-project. '
     'Call info first for the top module and hierarchy, search to find the '
-    'full name of a cell, net, port or module, and connections for what '
-    'drives a net or what a cell is wired to. Names are hierarchical, '
-    'dot-separated, rooted at the top module. Cite each finding with the '
-    'link in its location, which opens the cell or net in NetCrux for a '
-    'person to check, or with its source line.';
+    'full name of a cell, net, port or module, connections for what '
+    'drives a net or what a cell is wired to, and render to draw one as SVG. '
+    "notes lists the design's review notes; add_note leaves one for a "
+    'person. Names are dotted, rooted at the top '
+    'module. Cite each finding with the link in its location, which opens '
+    'it in NetCrux for a person to check, or with its source line.';
 
 /// The `--license-file` help of the open-core binary: its tools need no
 /// license.
 const String kNetCruxOpenCoreLicenseHelp =
-    'A license file for the tools that need one. The three tools of this '
-    'binary are free and read none.';
+    'A license file for the tools that need one. The tools of this binary '
+    'are free and read none.';
 
 /// The name the open-core binary is run by, which its help and errors use.
 const String kNetCruxBinaryName = 'netcrux';
@@ -64,9 +66,14 @@ class NetCruxCli {
     McpExitCodes? exitCodes,
     FutureOr<McpTelemetry?> Function()? telemetry,
     NetDesignProblemMap mapProblem = classifyNetDesignProblem,
+    List<String>? servedCommands,
   }) : commands = List<NetCommand>.unmodifiable(
-         commands ?? openCoreNetCommands(),
+         commands ??
+             <NetCommand>[...openCoreNetCommands(), ...openCoreNoteCommands()],
        ),
+       servedCommands = servedCommands == null
+           ? null
+           : List<String>.unmodifiable(servedCommands),
        exitCodes = exitCodes ?? McpExitCodes.suite,
        _telemetry = telemetry ?? netCruxMcpTelemetry,
        commandContext = NetCommandContext(
@@ -75,8 +82,24 @@ class NetCruxCli {
          mapProblem: mapProblem,
        );
 
-  /// The subcommands, which are also the server's tools, in listing order.
+  /// The subcommands, in listing order; each is also a tool of the server
+  /// unless [servedCommands] leaves it out.
   final List<NetCommand> commands;
+
+  /// The names of the [commands] the `mcp` server lists, or null for all of
+  /// them. An edition whose server would pass the definition budget with a
+  /// command keeps it on its command line only.
+  final List<String>? servedCommands;
+
+  /// The commands the `mcp` server serves as tools, in listing order.
+  List<NetCommand> get toolCommands {
+    final served = servedCommands;
+    if (served == null) return commands;
+    return <NetCommand>[
+      for (final c in commands)
+        if (served.contains(c.name)) c,
+    ];
+  }
 
   /// The program the documents name.
   final McpProgram program;
@@ -248,7 +271,7 @@ class NetCruxCli {
       McpServer(
         program: program,
         instructions: instructions,
-        tools: <McpTool>[for (final c in commands) c.tool],
+        tools: <McpTool>[for (final c in toolCommands) c.tool],
         confinement: Confinement(root),
         telemetry: telemetry,
         runner: (call) async => McpCommandOutput.document(
@@ -287,7 +310,8 @@ class NetCruxCli {
     if (parsed.flag('help')) {
       out
         ..writeln(
-          'Serve ${commands.map((c) => c.name).join(', ')} as MCP tools: '
+          'Serve ${toolCommands.map((c) => c.name).join(', ')} as MCP '
+          'tools: '
           'newline-delimited JSON-RPC on stdin and stdout.',
         )
         ..writeln()

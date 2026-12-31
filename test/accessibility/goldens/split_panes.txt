@@ -1,0 +1,22 @@
+# Tab walk: 21 stops, cycles
+1. Cross-Probe Panel (Ctrl+Shift+X) button
+2. Settings… (Ctrl+,) button
+3. Open Source Files… (Ctrl+Shift+O) button
+4. Open Netlist JSON… button
+5. top.v button selected
+6. [top.v button] Close top.v button
+7. Render stats for this pane button
+8. [Active pane grouping] other.v button selected
+9. [other.v button] Close other.v button
+10. Render stats for this pane button
+11. Schematic: 1 cell, 0 nets text
+12. [Details dock grouping] Inspector button
+13. [Panel dock grouping] Diagnostics button
+14. Statistics button collapsed
+15. [Browser dock Hierarchy grouping] Hide Panel button
+16. Filter scopes and cells… edit
+17. [Details dock grouping] Inspector button
+18. [Panel dock grouping] Diagnostics button
+19. Statistics button collapsed
+20. [Toolbar grouping] Open Project… (Ctrl+O) button
+21. Close Project (Ctrl+Shift+W) button

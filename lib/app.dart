@@ -18,6 +18,8 @@ import 'package:crux_keybindings/crux_keybindings.dart'
     show installLinuxKeyEventRepair;
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_linux_integration/crux_linux_integration.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart'
     show CruxPolicyLockScope, kCruxPolicyLockNoteEn;
 import 'package:crux_single_instance/crux_single_instance.dart'
@@ -28,8 +30,6 @@ import 'package:crux_updates/crux_updates.dart';
 import 'package:crux_window_chrome/crux_window_chrome.dart';
 import 'package:crux_workspace/crux_workspace.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:netcrux/app_router.dart';
@@ -73,7 +73,6 @@ import 'package:netcrux/services/cli/cli_args.dart';
 import 'package:netcrux/services/file_open/incoming_document_service.dart';
 import 'package:netcrux/services/host_bridge/editor_host_providers.dart';
 import 'package:netcrux/services/host_bridge/host_bridge.dart';
-import 'package:netcrux/services/links/bring_window_forward.dart';
 import 'package:netcrux/services/links/incoming_link_service.dart';
 import 'package:netcrux/services/links/netcrux_link.dart';
 import 'package:netcrux/services/links/netcrux_link_providers.dart';
@@ -90,6 +89,8 @@ import 'package:netcrux/services/yosys/yosys_executable_provider.dart';
 import 'package:netcrux/shared/widgets/workspace_managers_scope.dart';
 import 'package:netcrux/shared/widgets/yosys_process_reaper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart'
+    show getApplicationSupportDirectory;
 
 /// Root-scope overrides that every host of [NetcruxApp] must install.
 ///
@@ -498,11 +499,21 @@ Future<void> bootstrap({
   // Windows/Linux only: switch the window to frameless (TitleBarStyle.hidden)
   // and show it once ready, so the in-window VS Code-style title bar drawn by
   // DesktopMenuBar replaces the OS title bar. No-op / never invoked elsewhere
-  // (macOS keeps its native menu; web has no window). Geometry restore across
-  // sessions is not wired yet — the window opens at the default size.
-  if (useCustomWindowChrome) {
-    await initWindowChrome();
-  }
+  // (macOS keeps its native menu and the runner's frame autosave; web has no
+  // window).
+  //
+  // The window reopens at the size and place it had when it closed: the
+  // geometry is peeked from workspace.json's extras (side-effect free, before
+  // the workspace provider hydrates) and fitted to the connected displays
+  // before the first show. `--reset` has just deleted that document and opens
+  // at the default, centred.
+  await initDesktopWindowChrome(
+    restoreFrom: launchFlags.reset
+        ? null
+        : () => peekPersistedWindowBounds(
+            directoryFactory: getApplicationSupportDirectory,
+          ),
+  );
 
   // AppImage first-run desktop self-integration (Linux/Wayland): write the
   // host-side .desktop + hicolor icons so GNOME/Ubuntu matches this window's
@@ -590,9 +601,9 @@ class NetcruxApp extends ConsumerWidget {
           themeMode: themeMode,
           localizationsDelegates: [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
             ...extraDelegates,
           ],
           supportedLocales: L10N.supportedLocales,
@@ -721,7 +732,23 @@ class NetcruxApp extends ConsumerWidget {
     );
     // Windows/Linux: restore the drop shadow + drag-to-resize edges the
     // frameless window loses. No-op wrapper elsewhere.
-    return useCustomWindowChrome ? buildWindowFrame(app) : app;
+    if (!useCustomWindowChrome) return app;
+    // And record the window geometry into the workspace document: debounced
+    // on every resize, move or maximize, and once more on a window close
+    // (an exit request here) or a Quit (`saveWindowGeometryBeforeQuit`),
+    // followed by a flush so it reaches the disk. No catch here: the
+    // persister catches a failed write and writes the geometry again next
+    // time, which a catch here would hide.
+    return Consumer(
+      builder: (context, ref, frame) => buildWindowGeometryPersister(
+        onChanged: (bounds) =>
+            ref.read(netcruxWorkspaceProvider.notifier).setWindowBounds(bounds),
+        onClose: () =>
+            ref.read(netcruxWorkspaceProvider.notifier).flushPendingSave(),
+        child: frame!,
+      ),
+      child: buildWindowFrame(app),
+    );
   }
 
   /// Opens Settings at the License category, for the licence-expiry strip,
@@ -745,10 +772,11 @@ class NetcruxApp extends ConsumerWidget {
     // the Actions handler the WORKSPACE screen registers, so on the welcome
     // route a menu Quit silently no-oped (the app could only be quit from
     // the Dock). Handle it here, with the same semantics as the workspace
-    // dispatcher's case: `cruxExit`, so the session is recorded as ended
-    // cleanly before the process goes.
+    // dispatcher's case: the window geometry is saved, then `cruxExit`, so
+    // the session is recorded as ended cleanly before the process goes.
     if (action == NetcruxAction.quit) {
-      cruxExit();
+      unawaited(saveWindowGeometryBeforeQuit().whenComplete(cruxExit));
+      return;
     }
     // Prefer the focused context so a screen-specific handler still wins,
     // but only when it actually resolves one: right after launch primary

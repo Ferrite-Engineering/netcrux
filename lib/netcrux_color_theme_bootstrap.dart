@@ -3,8 +3,8 @@
 
 import 'dart:async';
 
+import 'package:crux_material/crux_material.dart' show Color;
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:netcrux/core/theme/editor_host_theme_synthesizer.dart';

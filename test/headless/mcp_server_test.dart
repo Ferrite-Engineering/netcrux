@@ -19,7 +19,7 @@ import 'package:path/path.dart' as p;
 
 import 'support/fake_elaborator.dart';
 
-/// The definitions the suite's tool contracts give the three tools.
+/// The definitions the suite's tool contracts give the four tools.
 const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
   <String, Object?>{
     'name': 'info',
@@ -108,6 +108,37 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
       'required': <String>['design', 'name'],
     },
   },
+  // The 2.1 addendum's `render` (netcrux#103, with netcrux#105's `overlay`):
+  // its fields undescribed, to fit the Pro server's 4,000-character budget.
+  <String, Object?>{
+    'name': 'render',
+    'description': 'Draw cones, nets or instances to an SVG.',
+    'inputSchema': <String, Object?>{
+      'type': 'object',
+      'properties': <String, Object?>{
+        'design': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'top': <String, Object?>{'type': 'string'},
+        'cone': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'net': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'instance': <String, Object?>{
+          'type': 'array',
+          'items': <String, Object?>{'type': 'string'},
+        },
+        'svg': <String, Object?>{'type': 'string'},
+        'overlay': <String, Object?>{'type': 'string'},
+      },
+      'required': <String>['design', 'svg'],
+    },
+  },
 ];
 
 void main() {
@@ -147,10 +178,16 @@ void main() {
   group('definitions', () {
     test("are the contracts' text, in listing order", () {
       final server = cli(FakeElaborator.failing()).server(root: fixtures);
+      // The read tools and render, then the notes tools of netcrux#112, whose
+      // text the 2.1 design's contract addendum gives (note_commands_test.dart).
       expect(
-        jsonEncode(server.definitions()),
+        jsonEncode(server.definitions().take(4).toList()),
         jsonEncode(_contractDefinitions),
       );
+      expect(server.tools.skip(4).map((t) => t.name), <String>[
+        'notes',
+        'add_note',
+      ]);
     });
 
     test('keep the budget: 2,000 a tool, 4,000 the server', () {
@@ -166,15 +203,28 @@ void main() {
         'info': 421,
         'search': 635,
         'connections': 568,
+        // netcrux#103, and #105's `overlay` (28 characters) paid for by a
+        // shorter description (17) and the Pro instructions (14).
+        'render': 430,
+        'notes': 481,
+        'add_note': 711,
       });
-      expect(kNetCruxMcpInstructions.length, 515);
+      // 568 until netcrux#112 named notes and add_note.
+      expect(kNetCruxMcpInstructions.length, 581);
     });
 
-    test('the open-core binary lists only the free tools', () {
+    test('the open-core binary lists only free tools', () {
       final names = cli(
         FakeElaborator.failing(),
       ).commands.map((c) => c.tool.name);
-      expect(names, <String>['info', 'search', 'connections']);
+      expect(names, <String>[
+        'info',
+        'search',
+        'connections',
+        'render',
+        'notes',
+        'add_note',
+      ]);
     });
   });
 

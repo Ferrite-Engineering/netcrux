@@ -17,8 +17,8 @@
 // only in the webview document, as `--vscode-*` custom properties, so the page
 // shim reads a curated list and this function sees only that decoded result.
 
+import 'package:crux_material/crux_material.dart' show Brightness, Color;
 import 'package:crux_theme/crux_theme.dart';
-import 'package:flutter/material.dart' show Brightness, Color;
 
 /// Stable id of the synthesized theme. Never a built-in preset id, so
 /// `builtinPresetById(kEditorHostThemeId)` is null and nothing can mistake it

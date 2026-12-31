@@ -12,8 +12,11 @@ const List<String> kNetcruxMcpToolNames = <String>[
   'info',
   'search',
   'connections',
+  'render',
   'cone',
   'trace_x',
+  'notes',
+  'add_note',
 ];
 
 /// One entry of the NetCrux event catalog: an event name and the closed
@@ -293,6 +296,7 @@ kNetcruxEventCatalog = <TelemetryCatalogEvent>[
         'fsm',
         'cdc',
         'reset',
+        'power_ground',
         'waveform',
         'activity',
         'collaboration',
@@ -321,7 +325,15 @@ kNetcruxEventCatalog = <TelemetryCatalogEvent>[
     enumeratedValues: <String, List<String>>{
       // `NetcruxAnalysisKind.values` under `telemetryEnumToken`, declared
       // in open core so the catalog and the Pro call sites cannot drift.
-      'kind': <String>['coi', 'x_trace', 'fsm', 'cdc', 'reset', 'activity'],
+      'kind': <String>[
+        'coi',
+        'x_trace',
+        'fsm',
+        'cdc',
+        'reset',
+        'power_ground',
+        'activity',
+      ],
     },
   ),
   TelemetryCatalogEvent('diff.loaded'),

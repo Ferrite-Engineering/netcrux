@@ -1743,6 +1743,14 @@
   "@actionRunResetDomainAnalysis": {
     "description": "Command palette / menu label that runs full-design reset domain analysis and opens the results panel (Pro)."
   },
+  "actionShowPowerGroundAnalysisPane": "전원 및 접지",
+  "@actionShowPowerGroundAnalysisPane": {
+    "description": "View menu / command palette label that opens or closes the Power and Ground pane, which lists power and ground connectivity findings against the cell libraries (Pro)."
+  },
+  "actionRunPowerGroundAnalysis": "전원 및 접지 검사",
+  "@actionRunPowerGroundAnalysis": {
+    "description": "Tools menu / command palette label that checks the design's power and ground pins against the cell libraries' pg_pin declarations and opens the Power and Ground pane with the result (Pro)."
+  },
   "actionShowResetCrossingForSelectedSignal": "이 신호의 리셋 교차 표시",
   "@actionShowResetCrossingForSelectedSignal": {
     "description": "Command palette / menu / schematic context-menu label that scopes the reset domain panel to crossings involving the right-clicked signal (Pro)."
@@ -2245,6 +2253,7 @@
     "description": "Secondary action of the blocking beta-expired modal; terminates the application."
   },
   "coneOfInfluenceCellCount": "{count, plural, =1{콘에 셀 1개} other{콘에 셀 {count}개}}",
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{이 스코프의 콘에 셀 1개. 표시된 핀을 지나 계속됩니다} other{이 스코프의 콘에 셀 {count}개. 표시된 핀을 지나 계속됩니다}}",
   "actionCategoryFileMnemonic": "파일(&F)",
   "actionCategoryEditMnemonic": "편집(&E)",
   "actionCategoryViewMnemonic": "보기(&V)",
@@ -2361,6 +2370,7 @@
   "dockTabCrossProbe": "크로스 프로브",
   "dockTabCdc": "CDC",
   "dockTabResetDomain": "리셋 도메인",
+  "dockTabPowerGround": "전원 및 접지",
   "dockTabFsm": "FSM",
   "dockTabFsmResults": "FSM 결과",
   "dockTabActivity": "활동",
@@ -2423,7 +2433,7 @@
   "diagnosticsColumnNets": "넷",
   "diagnosticsNoTabs": "열려 있는 탭이 없습니다.",
   "diagnosticsDisabledSnack": "진단 화면이 꺼져 있습니다. 설정 > {section}에서 켜세요.",
-  "diagnosticsSettingsLabel": "진단 화면 사용",
+  "diagnosticsSettingsLabel": "진단 사용",
   "diagnosticsSettingsDescription": "탭 진단 서랍, 앱 진단 대화 상자, 창별 렌더링 통계를 표시합니다. 디버그 빌드에서는 항상 켜져 있습니다.",
   "paneRenderStatsTitle": "창 렌더링 통계",
   "paneRenderStatsTooltip": "이 창의 렌더링 통계",
@@ -2720,6 +2730,7 @@
   "coneViewDirection": "콘 방향",
   "coneViewFanIn": "팬인",
   "coneViewFanInAndFanOut": "팬인 및 팬아웃",
+  "coneViewStayInScope": "이 스코프 안에 머무르기",
   "coneViewDepth": "콘 깊이",
   "coneViewDepthLevels": "{count}단계",
   "@coneViewDepthLevels": {
@@ -2745,6 +2756,13 @@
   "schematicLayoutErrorEngineUnavailable": "배치 엔진을 불러오지 못했습니다. {file} 파일이 없거나 손상되었습니다. 설계는 엘라보레이션되었지만, NetCrux를 다시 설치하거나 브라우저에서 페이지를 새로 고칠 때까지 어떤 스코프도 배치할 수 없습니다.",
   "annotationCalloutsShownAnnouncement": "주석 말풍선을 표시했습니다",
   "annotationCalloutsHiddenAnnouncement": "주석 말풍선을 숨겼습니다",
+  "actionShowWaveformValues": "WaveCrux 값 표시",
+  "waveformValuesShownAnnouncement": "WaveCrux 값을 표시했습니다",
+  "waveformValuesHiddenAnnouncement": "WaveCrux 값을 숨겼습니다",
+  "statusBarWaveformValuesAt": "{time}의 WaveCrux 값",
+  "statusBarWaveformValuesWaiting": "이 설계의 WaveCrux 커서를 기다리는 중",
+  "waveformValuesTicks": "틱 {ticks}",
+  "exportWaveformValuesCaption": "{time}의 WaveCrux 신호 값",
   "annotationCalloutSemantics": "주석 {number}: {heading}, {kind} {element}",
   "annotationCalloutFoldTooltip": "번호가 붙은 점으로 접기",
   "schematicLayoutDeferredTitle": "이 스코프는 전체를 배치하기에는 너무 큽니다",
@@ -2795,6 +2813,50 @@
     }
   },
   "settingsLayoutCellLimitNone": "제한 없음",
+  "settingsFanoutSummaryLimitLabel": "팬아웃이 큰 넷",
+  "settingsFanoutSummaryLimitDescription": "싱크가 이보다 많은 넷은 이름순으로 처음 싱크만 배선하고 나머지는 요약 상자로 모읍니다. 끄면 이런 넷은 배선하지 않고 전역 넷으로 표시합니다.",
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "끄기",
+  "settingsFanoutGroupByLabel": "배선하지 않은 싱크 묶기",
+  "settingsFanoutGroupByDescription": "팬아웃이 큰 넷의 요약 상자 하나에는 셀 유형, 모듈 또는 핀 역할(클럭, 리셋, 인에이블, 데이터)이 같은 싱크가 들어갑니다.",
+  "settingsFanoutGroupByCellType": "셀 유형",
+  "settingsFanoutGroupByModule": "모듈",
+  "settingsFanoutGroupByPinRole": "핀 역할",
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "클럭",
+  "schematicFanoutRoleReset": "리셋",
+  "schematicFanoutRoleEnable": "인에이블",
+  "schematicFanoutRoleData": "데이터",
+  "schematicFanoutGroupPorts": "모듈 포트",
+  "schematicFanoutGroupThisScope": "이 스코프",
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{자체 배선이 없는 싱크 1개} other{자체 배선이 없는 싱크 {count}개}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "설계를 엘라보레이션하는 중…",
   "schematicNetlistReadInProgress": "넷리스트를 읽는 중…",
   "schematicElaborationStopped": "엘라보레이션을 중지했습니다.",
@@ -2806,6 +2868,10 @@
   "settingsElaborationTimeLimitNone": "제한 없음",
   "settingsNativeReaderLabel": "네이티브 게이트 수준 리더",
   "settingsNativeReaderDescription": "Yosys를 실행하지 않고 구조적 Verilog 넷리스트를 직접 읽습니다. 리더가 정확하게 처리할 수 없는 파일은 Yosys가 대신 읽으며, 이유는 진단에 표시됩니다.",
+  "settingsYosysSlangChecking": "이 Yosys에 yosys-slang 프런트엔드가 있는지 확인하는 중…",
+  "settingsYosysSlangPresent": "이 Yosys에는 yosys-slang 프런트엔드가 있으므로 NetCrux가 내장 리더가 받아들이지 않는 SystemVerilog도 읽을 수 있습니다.",
+  "settingsYosysSlangAbsent": "이 Yosys에는 yosys-slang 프런트엔드가 없습니다. 내장 리더가 받아들이지 않는 SystemVerilog는 열리지 않습니다. OSS CAD Suite의 Yosys에는 포함되어 있습니다.",
+  "settingsYosysSlangProbeFailed": "yosys-slang이 있는지 확인할 수 없습니다. 이 Yosys를 실행하지 못했습니다.",
   "statsElaborationReadingNative": "읽는 중(네이티브)",
   "statsElaborationIdleNative": "유휴(네이티브)",
   "statsElaborationIdleYosys": "유휴(Yosys)",
@@ -3109,5 +3175,95 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsNoteAuthorNameLabel": "노트에 표시할 이름",
+  "settingsNoteAuthorNameHelp": "새 노트와 답글에 이 이름으로 서명합니다. 비워 두면 서명하지 않습니다.",
+  "hierarchyOpenNotesLabel": "미해결 노트 {count}개",
+  "annotationsPanelStorageTooltip": "노트 저장 위치",
+  "annotationsPanelKeepInFolder": "노트를 폴더에 보관",
+  "annotationsPanelKeepInSession": "노트를 세션에 보관",
+  "annotationsPanelKeptIn": "{folder}에 보관됨",
+  "annotationsPanelFolderRemoved": "노트 폴더가 삭제되었습니다. 노트는 여기에 남고 세션에 보관됩니다.",
+  "annotationsPanelNotesCopied": "노트를 {folder}에 복사했습니다. 앞으로는 이곳에 보관됩니다. {previous}에는 이전 사본이 남아 있습니다.",
+  "annotationsPanelNoteNotSaved": "{problem}. 노트가 저장되지 않았습니다. 노트는 여기에 남고 다음에 노트를 변경할 때 다시 저장됩니다.",
+  "annotationsPanelUnreadableNote": "{problem}. 파일을 고칠 때까지 이 노트에 답글을 달거나 해결할 수 없습니다.",
+  "annotationsPanelKeepInSessionBlocked": "읽을 수 없는 노트 파일이 있습니다. 노트를 세션으로 옮기기 전에 고치십시오.",
+  "annotationsPanelHideResolved": "해결됨 숨기기",
+  "annotationsPanelOtherDesign": "다른 버전의 설계를 기준으로 작성됨",
+  "annotationThreadResolve": "해결",
+  "annotationThreadReopen": "다시 열기",
+  "annotationThreadResolved": "해결됨",
+  "annotationThreadReplies": "{count, plural, =0{답글 없음} =1{답글 1개} other{답글 {count}개}}",
+  "annotationThreadReplyHint": "답글",
+  "annotationThreadReplyButton": "답글 추가",
+  "annotationThreadUnsigned": "서명 없음",
+  "annotationThreadSetName": "답글에 서명하려면 설정에서 이름을 지정하십시오.",
+  "annotationCalloutReplyTooltip": "주석 패널에서 답글",
+  "traceLegendTitle": "추적",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}: {kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "팬인",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "팬아웃",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "영향 콘 (팬인)",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "영향 콘 (팬아웃)",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X 추적",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "추적 {entry} 제거",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{추적 1개 표시 중. Esc 키로 지웁니다.} other{추적 {count}개 표시 중. Esc 키로 모두 지웁니다.}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inspectorOverlayHeader": "오버레이",
+  "inspectorOverlayLabel": "레이블",
+  "inspectorOverlaySource": "출처",
+  "overlaySeverityError": "오류",
+  "overlaySeverityWarning": "경고",
+  "overlaySeverityInfo": "정보",
+  "overlayFinding": "발견 사항",
+  "actionLoadOverlayFile": "오버레이 불러오기…",
+  "actionClearOverlayFiles": "오버레이 파일 지우기",
+  "overlayLoadDialogTitle": "오버레이 불러오기",
+  "overlayLoadFailed": "오버레이를 불러오지 못했습니다: {reason}",
+  "overlayLoaded": "오버레이를 불러왔습니다: {total}개 항목 중 {placed}개 배치",
+  "overlayLoadedWithMisses": "오버레이를 불러왔습니다: {total}개 항목 중 {placed}개 배치. 나머지는 진단에 표시됩니다."
 }

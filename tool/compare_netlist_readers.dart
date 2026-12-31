@@ -29,8 +29,8 @@
 
 import 'dart:io';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/verilog/native_netlist_reader.dart';
 import 'package:netcrux/services/yosys/black_box_port_inference.dart';
 import 'package:netcrux/services/yosys/chunked_yosys_json_reader.dart';

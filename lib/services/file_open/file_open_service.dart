@@ -190,6 +190,20 @@ class FileOpenService {
     ]);
   }
 
+  /// Prompts the user for an overlay file (JSON another tool wrote). Returns
+  /// the picked path or [FileOpenResult.cancelled]. Desktop only: the
+  /// overlay is read from disk and its path kept with the tab.
+  Future<FileOpenResult> pickOverlayFile({required String dialogTitle}) async {
+    final file = await FilePicker.pickFile(
+      dialogTitle: dialogTitle,
+      type: FileType.custom,
+      allowedExtensions: const <String>['json'],
+    );
+    final path = file?.path;
+    if (file == null || path == null) return const FileOpenResult.cancelled();
+    return FileOpenResult(<String>[path]);
+  }
+
   /// Prompts the user for a VCD waveform — the simulation dump switching
   /// activity is measured from. Returns the picked path or
   /// [FileOpenResult.cancelled].

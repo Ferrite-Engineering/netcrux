@@ -1,8 +1,9 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/annotation.dart';
@@ -88,9 +89,9 @@ void main() {
           locale: locale,
           localizationsDelegates: const [
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: L10N.supportedLocales,
           home: const Scaffold(body: AnnotationsPanel()),
@@ -132,7 +133,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete layer'));
     await tester.pumpAndSettle();
     expect(find.text('Its 2 notes are removed from this design.'), findsOne);
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete layer'));
+    await tester.tap(find.widgetWithText(CruxButton, 'Delete layer'));
     await tester.pumpAndSettle();
     expect(notes().map((n) => n.id), ['mine']);
   });

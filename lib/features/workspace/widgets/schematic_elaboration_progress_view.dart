@@ -3,7 +3,8 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxButton;
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
@@ -97,12 +98,12 @@ class _SchematicElaborationProgressViewState
               ),
             ),
             const SizedBox(height: 8),
-            TextButton(
+            CruxButton(
               key: SchematicElaborationProgressView.cancelKey,
               onPressed: ref
                   .read(loadedNetlistProvider.notifier)
                   .cancelElaboration,
-              child: Text(l10n.commonCancel),
+              label: l10n.commonCancel,
             ),
           ],
         ),

@@ -5,7 +5,8 @@
 // libraries, and says "partial" when some cell under it has no area; a design
 // without cell libraries shows no area at all.
 
-import 'package:flutter/material.dart';
+import 'package:crux_liberty/crux_liberty.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +17,6 @@ import 'package:netcrux/features/hierarchy/widgets/hierarchy_tree_row.dart';
 import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 
 Map<String, Object?> _cell(String type) => <String, Object?>{

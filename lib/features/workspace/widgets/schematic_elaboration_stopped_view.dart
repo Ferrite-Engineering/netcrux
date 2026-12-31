@@ -1,7 +1,8 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxButton;
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -30,10 +31,10 @@ class SchematicElaborationStoppedView extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
-          FilledButton.tonal(
+          CruxButton(
             key: retryKey,
             onPressed: () => ref.invalidate(loadedNetlistProvider),
-            child: Text(l10n.schematicElaborationRetry),
+            label: l10n.schematicElaborationRetry,
           ),
         ],
       ),

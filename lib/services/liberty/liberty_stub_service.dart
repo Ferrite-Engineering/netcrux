@@ -5,10 +5,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
-import 'package:netcrux/services/liberty/liberty_library.dart';
-import 'package:netcrux/services/liberty/liberty_parser.dart';
 import 'package:netcrux/services/liberty/liberty_stub_writer.dart';
 import 'package:path/path.dart' as p;
 
@@ -55,11 +54,12 @@ class LibertyLibraries {
 /// `(* blackbox *)` cell stubs, and keeps the result on disk so it is
 /// computed once per library version.
 ///
-/// Each Liberty file's cell interfaces are cached as JSON under
-/// `<base>/liberty-cache/`, keyed by the file's absolute path, size and
-/// modification time: re-elaborating after a source edit reads a few
-/// hundred kilobytes of JSON instead of re-parsing a library of hundreds of
-/// megabytes, and adding a second library leaves the first one cached. The
+/// Each Liberty file's cell interfaces ([LibertyLibrary.withoutDetails]) are
+/// cached as JSON under `<base>/liberty-cache/`, keyed by the file's
+/// absolute path, size and modification time: re-elaborating after a source
+/// edit reads a few hundred kilobytes of JSON instead of re-parsing a
+/// library of hundreds of megabytes, and adding a second library leaves the
+/// first one cached. The
 /// merged stub file sits beside them, named for the set of libraries it was
 /// made from. The cache is pruned to the newest [maxCacheFiles] files, and
 /// a cache that cannot be read or written only costs a re-parse.
@@ -81,7 +81,7 @@ class LibertyStubService {
 
   /// Bumped when the parser or writer changes what it produces, so stale
   /// cache entries are never read.
-  static const int formatVersion = 3;
+  static const int formatVersion = 4;
 
   Future<Directory>? _dir;
 
@@ -219,9 +219,14 @@ class LibertyStubService {
     for (final path in paths) _parseOne(path),
   ];
 
+  /// Parses [path] and keeps only the interfaces and the drawn data sheet
+  /// ([LibertyLibrary.withoutDetails]): the attribute maps, pins and lines
+  /// the full read adds are most of the model, and NetCrux reads none of
+  /// them, while every tab keeps the result, copies it into the native
+  /// reader's isolate and decodes it from the cache on every elaboration.
   static Object _parseOne(String path) {
     try {
-      return LibertyParser.parseFile(path);
+      return LibertyParser.parseFile(path).withoutDetails();
     } on LibertyParseException catch (e) {
       return e;
     }

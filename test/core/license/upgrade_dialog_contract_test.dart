@@ -13,8 +13,8 @@
 // below are literally the same sentence in all four.
 
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/license/netcrux_upgrade_dialog_strings.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -73,7 +73,7 @@ void main() {
 
       testWidgets("$locale: dismiss is the platform's OK", (tester) async {
         final s = await _strings(locale);
-        final material = await GlobalMaterialLocalizations.delegate.load(
+        final material = await cruxMaterialLocalizationsDelegate.load(
           locale,
         );
 

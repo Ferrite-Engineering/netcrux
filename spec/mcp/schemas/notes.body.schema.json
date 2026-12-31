@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "netcrux notes: the body of its document",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["folder", "exists", "total", "open", "returned", "truncated", "notes"],
+  "properties": {
+    "folder": {"type": "string", "description": "The design's notes folder: the design file's path with .netcrux-notes appended."},
+    "exists": {"type": "boolean", "description": "Whether the folder exists; a design without one has no notes."},
+    "total": {"type": "integer", "minimum": 0, "description": "Notes listed by this question (all, or only open threads with --open)."},
+    "open": {"type": "integer", "minimum": 0, "description": "Notes in the folder whose thread is open."},
+    "returned": {"type": "integer", "minimum": 0},
+    "truncated": {"type": "boolean", "description": "Whether notes past the 500th are left out."},
+    "notes": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/note"}}
+  },
+  "$defs": {
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "target", "name", "title", "text", "author", "created", "updated", "resolved", "replies", "status", "same_design", "location"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "module", "bit"],
+          "properties": {
+            "kind": {"enum": ["cell", "port", "boundaryPort", "net", "scope"]},
+            "id": {"type": "string", "description": "The element's id on the schematic: a cell name, cell:pin, port:name, e_<bit>_<n> for a net, or a dotted scope path."},
+            "module": {"type": ["string", "null"]},
+            "bit": {"type": ["integer", "null"], "description": "The Yosys bit a net note is on; null for other kinds."}
+          }
+        },
+        "name": {"type": ["string", "null"], "description": "The element's hierarchical name at the first instance of its module; null for a pin, or when the element is not in the design."},
+        "title": {"type": ["string", "null"]},
+        "text": {"type": "string", "description": "Markdown."},
+        "author": {"type": ["string", "null"]},
+        "created": {"type": "string", "description": "ISO-8601 UTC."},
+        "updated": {"type": "string", "description": "ISO-8601 UTC."},
+        "resolved": {"type": "boolean", "description": "Whether the thread is resolved."},
+        "replies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["author", "time", "text"],
+            "properties": {
+              "author": {"type": ["string", "null"]},
+              "time": {"type": "string"},
+              "text": {"type": "string"}
+            }
+          }
+        },
+        "status": {"enum": ["anchored", "drifted", "missing", "scope"], "description": "anchored: the element is there and agrees with what was recorded; drifted: it is there but changed; missing: it is not in the design (the note is kept); scope: a note on a whole scope."},
+        "same_design": {"type": ["boolean", "null"], "description": "Whether the note was written against a design with this fingerprint; null when it recorded none."},
+        "location": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/cell"}, {"$ref": "#/$defs/net"}]}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line", "column"],
+      "properties": {
+        "file": {"type": "string"},
+        "line": {"type": "integer", "minimum": 1},
+        "column": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "cell", "module", "src", "link"],
+      "properties": {
+        "file": {"type": "string"},
+        "cell": {"type": "string"},
+        "module": {"type": "string"},
+        "src": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/source"}]},
+        "link": {"type": ["string", "null"], "pattern": "^netcrux://open\\?file=[^&]+&cell=[^&]+$"}
+      }
+    },
+    "net": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "net", "module", "src", "link"],
+      "properties": {
+        "file": {"type": "string"},
+        "net": {"type": "string"},
+        "module": {"type": "string"},
+        "src": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/source"}]},
+        "link": {"type": ["string", "null"], "pattern": "^netcrux://open\\?file=[^&]+&net=[^&]+$"}
+      }
+    }
+  }
+}

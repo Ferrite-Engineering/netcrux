@@ -9,10 +9,12 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
 import 'package:netcrux/domain/interfaces/transitive_cone_resolver.dart';
+import 'package:netcrux/domain/models/app_settings.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/cell_symbol_geometry.dart';
 import 'package:netcrux/domain/models/custom_cell_symbol/port_anchor.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
 import 'package:netcrux/domain/models/layout/edge_route.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/layout/netlist_layout.dart';
 import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
@@ -23,15 +25,18 @@ import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
+import 'package:netcrux/domain/models/trace/crossing_cone.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
+import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/services/custom_cell_symbols/cell_symbol_geometry_provider.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
 import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Scripted [ElkSolver] that emits a deterministic row-of-boxes layout for
 /// whatever input the service hands it. Mirrors the pipeline integration
@@ -105,6 +110,7 @@ ProviderContainer _container({NetlistModel? netlist}) {
 class _RecordingLayoutService extends ElkLayoutService {
   CellSymbolGeometries lastSymbols = CellSymbolGeometries.none;
   ElkSubgraph? lastOnly;
+  FanoutSummaryOptions? lastFanout;
   int calls = 0;
 
   @override
@@ -113,9 +119,11 @@ class _RecordingLayoutService extends ElkLayoutService {
     CellSymbolGeometries symbols = CellSymbolGeometries.none,
     LibertyCellSymbols liberty = LibertyCellSymbols.none,
     ElkSubgraph? only,
+    FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   }) async {
     lastSymbols = symbols;
     lastOnly = only;
+    lastFanout = fanout;
     calls++;
     return NetlistLayout(
       nodes: <NodePosition>[
@@ -130,6 +138,14 @@ class _RecordingLayoutService extends ElkLayoutService {
       bounds: const BoundingBox(x: 0, y: 0, width: 400, height: 40),
     );
   }
+}
+
+/// The high-fanout settings [_FanoutSettings] reports.
+AppSettings _injectedSettings = const AppSettings.defaults();
+
+class _FanoutSettings extends AppSettingsNotifier {
+  @override
+  Future<AppSettings> build() async => _injectedSettings;
 }
 
 class _StubLoadedNetlist extends LoadedNetlist {
@@ -180,6 +196,44 @@ void main() {
       addTearDown(sub.close);
       final result = await container.read(currentLaidOutGraphProvider.future);
       expect(result, LaidOutGraph.empty);
+    });
+
+    test('lays the scope out with the saved high-fanout limit and grouping, '
+        'and again when they change', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final model = _loadFixture('and2');
+      final service = _RecordingLayoutService();
+      _injectedNetlist = model;
+      _injectedSettings = const AppSettings.defaults().copyWith(
+        fanoutSummaryLimit: 64,
+        fanoutGroupBy: FanoutGroupBy.module,
+      );
+      final container = ProviderContainer(
+        overrides: <Override>[
+          elkLayoutServiceProvider.overrideWithValue(service),
+          loadedNetlistProvider.overrideWith(_StubLoadedNetlist.new),
+          appSettingsProvider.overrideWith(_FanoutSettings.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(appSettingsProvider.future);
+      container.read(hierarchyTreeProvider.notifier).setModel(model);
+      final sub = container.listen<AsyncValue<LaidOutGraph>>(
+        currentLaidOutGraphProvider,
+        (previous, next) {},
+      );
+      addTearDown(sub.close);
+      await container.read(currentLaidOutGraphProvider.future);
+      expect(
+        service.lastFanout,
+        const FanoutSummaryOptions(limit: 64, groupBy: FanoutGroupBy.module),
+      );
+
+      await container
+          .read(appSettingsProvider.notifier)
+          .setFanoutSummaryLimit(0);
+      await container.read(currentLaidOutGraphProvider.future);
+      expect(service.lastFanout?.enabled, isFalse);
     });
 
     test('builds + lays out the top scope of the and2 fixture', () async {
@@ -555,4 +609,16 @@ class _ChainResolver implements TransitiveConeResolver {
       highlightedBoundaryPortIds: <String>{},
     );
   }
+
+  /// large_chain is one flat module: the crossing walk never leaves it, so
+  /// the provider lays out [resolve]'s cone, as with Stay in this scope.
+  @override
+  Future<CrossingCone> resolveCrossing(
+    ConeScopeGraphs graphs,
+    SelectedElement root,
+    ConeOfInfluenceMode mode,
+  ) async => CrossingCone(
+    scope: graphs.scope,
+    scopes: {graphs.scope: const ConeScopeMembers()},
+  );
 }

@@ -109,6 +109,11 @@ dependencies:
   # NetCrux supplies its own NetcruxAction enum + defaultBindings + labels.
   crux_keybindings:
     path: ./crux-shared/packages/crux_keybindings
+  # The suite's Liberty (.lib) reader and function grammar, lifted out of this
+  # repo so library checks and cell models read cell libraries the way the
+  # gate-level reader and the stub writer here do.
+  crux_liberty:
+    path: ./crux-shared/packages/crux_liberty
   # Cross-suite license tier vocabulary, beta-period gating, FeatureGate
   # utility, licenseTierProvider, and TierBadge / EducationalBadge widgets.
   # Open-core consumes the package via the NetcruxLicenseBadgeStrings
@@ -124,6 +129,11 @@ dependencies:
   # bootstrap(); it is inert off Linux and off AppImage.
   crux_linux_integration:
     path: ./crux-shared/packages/crux_linux_integration
+  # Flutter's in-SDK Material library, re-exported behind the one documented
+  # ignore of 3.50's deprecation, so every file imports Material from here and
+  # renders as before. The move to package:material_ui is a change there.
+  crux_material:
+    path: ./crux-shared/packages/crux_material
   # Cross-suite desktop menu bar: one declarative CruxMenuLayout rendered as
   # the native macOS PlatformMenuBar or the in-window VS Code-style menu bar on
   # Windows/Linux, with shared separator grouping, platform-idiomatic
@@ -289,9 +299,10 @@ dependencies:
 
 dev_dependencies:
   # Resolved-AST source analysis for the static guards under `test/static/`
-  # (the per-tab provider scope-leak scanner). Pinned below 13.0.0: analyzer 13+
-  # requires Dart 3.13 and this package targets the 3.12 SDK.
-  analyzer: '>=12.1.0 <13.0.0'
+  # (the per-tab provider scope-leak scanner). The same window as crux_guards:
+  # the one `test` accepts alongside the `test_api` that the pinned Flutter's
+  # flutter_test locks.
+  analyzer: '>=13.0.0 <15.0.0'
   build_runner: ^2.15.0
   # The audit envelope, named directly by the emission tests' capturing sink.
   # Test-only: production code reaches `AuditEvent` through crux_license's
@@ -319,6 +330,11 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  # The macOS runner takes its plugins from Swift packages and has no Podfile.
+  # Opted in here, per project, so a machine whose global flutter config says
+  # otherwise still builds the same way.
+  config:
+    enable-swift-package-manager: true
   assets:
     # EPL-2.0 license text for the layout engine, elkrs (the Rust port of
     # the Eclipse Layout Kernel, `native/vendor/elkrs`). It ships in every
@@ -327,8 +343,9 @@ flutter:
     # Program in object-code form. Bundling it as an asset makes the text
     # travel with the binary, not just the source tree. See NOTICES §2.
     - assets/elk/LICENSE.epl-2.0.txt
-    # Ferrite Engineering branding shown in the About box banner. Referenced
-    # by aboutBrandingProvider (lib/core/app_info/about_providers.dart).
+    # Ferrite Engineering wide logo, referenced by aboutBrandingProvider
+    # (lib/core/app_info/about_providers.dart). The square logo the About box
+    # banner shows ships in crux_about_dialog (kCruxFerriteSquareLogoAsset).
     - assets/branding/
     # The NetCrux app icon (the VS Code-style title-bar logo via
     # NetcruxIconImage). The master lives under macos/.../AppIcon; this is the

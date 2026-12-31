@@ -34,7 +34,8 @@ import 'package:path/path.dart' as p;
 
 /// The `design.fingerprint.scheme` of every NetCrux document: SHA-256 over
 /// one line per design file, in the order read (the netlist, or the sources
-/// after every filelist is expanded): the SHA-256 of its bytes in hex, two
+/// after every filelist is expanded, then each cell library a command was
+/// given with `--liberty`): the SHA-256 of its bytes in hex, two
 /// spaces, its base name and a newline (`sha256sum`'s format, without the
 /// directory, so a design keeps its fingerprint when it moves); then
 /// `top=<module>` and a newline, `<module>` empty when none was asked for;
@@ -135,6 +136,49 @@ NetDesignFileKind netDesignFileKind(String path) {
   return NetDesignFileKind.source;
 }
 
+/// Why a design's locations carry no link, when the cause is a design the
+/// caller can change. Each has one fix: give a Yosys JSON netlist, or one
+/// source file and no `--top`.
+enum NetNoLinkReason {
+  /// Two or more source files: a link opens one file alone.
+  severalSources,
+
+  /// A `.f` filelist.
+  filelist,
+
+  /// A `.crux-project` manifest of sources.
+  manifest,
+
+  /// One source file given a top other than the one Yosys picks for it.
+  otherTop,
+}
+
+/// The one `link.unavailable` warning that says why a design has no links.
+McpDiagnostic netNoLinkWarning(NetNoLinkReason reason) {
+  const fix =
+      'synthesize to a Yosys JSON netlist and give that file '
+      "(`yosys -p 'read_verilog -sv a.sv b.sv; prep -top <top>; write_json "
+      "design.json'`), or give one source file and leave out --top";
+  return McpDiagnostic.warning(
+    'link.unavailable',
+    switch (reason) {
+      NetNoLinkReason.severalSources =>
+        'the design is several source files, and a NetCrux link opens one '
+            'file alone; locations carry no link',
+      NetNoLinkReason.filelist =>
+        'the design is a filelist of sources, and a NetCrux link opens one '
+            'file alone; locations carry no link',
+      NetNoLinkReason.manifest =>
+        'the design is the sources of a .crux-project manifest, and a '
+            'NetCrux link opens one file alone; locations carry no link',
+      NetNoLinkReason.otherTop =>
+        'a NetCrux link opens its file with the top Yosys picks, and --top '
+            'names another; locations carry no link',
+    },
+    fix: fix,
+  );
+}
+
 /// The design a command's arguments name, every file resolved, before
 /// anything is elaborated.
 @immutable
@@ -148,7 +192,39 @@ class NetDesignInput {
     this.project,
     this.citesDeclaringFile = false,
     this.linkedAtItsOwnTop = false,
+    this.noLinkReason,
+    this.libertyStubPath,
   });
+
+  /// The generated black-box stub file of the cell libraries given with the
+  /// design ([withCellLibraries]), read by Yosys before the sources, as the
+  /// app reads it; null when none were given or the design is a netlist.
+  final String? libertyStubPath;
+
+  /// This design with the cell libraries [libraries] (Liberty files, made
+  /// absolute) and, for sources, their stub file [stubPath]: the libraries
+  /// join [files] after the design's own, so the fingerprint and the held
+  /// design cover them, and Yosys reads the stubs. A netlist takes no stub;
+  /// its libraries only draw its cells.
+  NetDesignInput withCellLibraries(
+    List<String> libraries, {
+    String? stubPath,
+  }) => NetDesignInput._(
+    files: List<String>.unmodifiable(<String>[...files, ...libraries]),
+    citation: citation,
+    linked: linked,
+    top: top,
+    netlist: netlist,
+    project: project,
+    citesDeclaringFile: citesDeclaringFile,
+    linkedAtItsOwnTop: linkedAtItsOwnTop,
+    noLinkReason: noLinkReason,
+    libertyStubPath: project == null ? null : stubPath,
+  );
+
+  /// Why [linked] is false, when a design the caller can change is the cause;
+  /// null for a netlist and for a file no link opens.
+  final NetNoLinkReason? noLinkReason;
 
   /// The top module asked for: `--top`, or the one a manifest declares;
   /// null to take the one Yosys or the netlist marks.
@@ -352,6 +428,7 @@ NetDesignInput _fromManifest(String manifest, String? top) {
         files: List<String>.unmodifiable(sources),
         citation: manifest,
         linked: false,
+        noLinkReason: NetNoLinkReason.manifest,
         top: chosen,
         project: project,
       );
@@ -455,6 +532,11 @@ Future<NetDesignInput> _fromSources(
     citation: citation,
     linked: oneFile && !hasTop,
     linkedAtItsOwnTop: oneFile && hasTop,
+    noLinkReason: firstFilelist != null
+        ? NetNoLinkReason.filelist
+        : sources.length > 1
+        ? NetNoLinkReason.severalSources
+        : null,
     citesDeclaringFile: firstFilelist == null,
     top: top,
     project: NetcruxProject.create(
@@ -468,10 +550,25 @@ Future<NetDesignInput> _fromSources(
 
 /// [input]'s fingerprint, [kNetDesignFingerprintScheme]; null when a file
 /// cannot be read.
-McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) {
-  final top = input.top;
+McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) =>
+    netDesignFingerprintOf(
+      files: input.files,
+      top: input.top,
+      defines: input.project?.defines ?? const <String, String>{},
+    );
+
+/// The [kNetDesignFingerprintScheme] fingerprint of the design read from
+/// [files] (the netlist, or the sources after every filelist is expanded),
+/// with [top] asked for (null or empty for none) and [defines]; null when a
+/// file cannot be read. The app computes a note's fingerprint here too, so a
+/// note written in the app and one written by `add-note` compare.
+McpDesignFingerprint? netDesignFingerprintOf({
+  required List<String> files,
+  required String? top,
+  required Map<String, String> defines,
+}) {
   final text = StringBuffer();
-  for (final file in input.files) {
+  for (final file in files) {
     final List<int> bytes;
     try {
       bytes = File(file).readAsBytesSync();
@@ -485,7 +582,6 @@ McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) {
       ..write('\n');
   }
   text.write('top=${top ?? ''}\n');
-  final defines = input.project?.defines ?? const <String, String>{};
   for (final name in defines.keys.toList()..sort()) {
     text.write('define $name=${defines[name]}\n');
   }
@@ -493,6 +589,52 @@ McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) {
     scheme: kNetDesignFingerprintScheme,
     value: sha256.convert(utf8.encode(text.toString())).toString(),
   );
+}
+
+/// The fingerprint value `netcrux notes <anchor> --json` reports as
+/// `design.fingerprint` for a design the app opened from [anchor] (the file
+/// that names its notes folder) with [sources] and [defines]; null when a
+/// file cannot be read or there is no design.
+///
+/// A `.crux-project` manifest, a `.f` filelist or a Yosys JSON netlist is
+/// resolved exactly as the command line resolves it, top and all. For
+/// sources the top is never part of it: the app records the top it
+/// elaborated (a session or a restored tab brings it back as if asked for),
+/// so including it would make the same files a different design after a
+/// reopen; the command line given the sources without `--top` agrees.
+Future<String?> netDesignFingerprintForApp({
+  required String? anchor,
+  required List<String> sources,
+  required Map<String, String> defines,
+}) async {
+  if (anchor != null) {
+    switch (netDesignFileKind(anchor)) {
+      case NetDesignFileKind.manifest ||
+          NetDesignFileKind.filelist ||
+          NetDesignFileKind.netlist:
+        try {
+          return netDesignFingerprint(
+            await resolveNetDesign(<String>[anchor]),
+          )?.value;
+        } on NetDesignException {
+          return null;
+        }
+      case NetDesignFileKind.liberty ||
+          NetDesignFileKind.netcruxFile ||
+          NetDesignFileKind.source:
+        break;
+    }
+  }
+  final files = <String>[
+    for (final f in sources)
+      if (!NetcruxProject.isLibertyPath(f)) f,
+  ];
+  if (files.isEmpty) return null;
+  return netDesignFingerprintOf(
+    files: files,
+    top: null,
+    defines: defines,
+  )?.value;
 }
 
 /// The key a [NetDesignReader] holds [input]'s design under: its
@@ -775,8 +917,14 @@ class NetDesign {
     required this.engines,
     required this.fingerprint,
     required this.linked,
+    this.noLinkReason,
     this.warnings = const <McpDiagnostic>[],
   });
+
+  /// Why [linked] is false, when a design the caller can change is the cause;
+  /// null when [linked], and for a netlist that marks no top (its own
+  /// warning says so).
+  final NetNoLinkReason? noLinkReason;
 
   /// The netlist.
   final NetlistModel model;
@@ -892,7 +1040,10 @@ class NetDesignReader {
       }
       engines = const <McpEngine>[];
     } else {
-      final (elaborated, engine, problem) = await _elaborate(input.project!);
+      final (elaborated, engine, problem) = await _elaborate(
+        input.project!,
+        libertyStubPath: input.libertyStubPath,
+      );
       final ran = <McpEngine>[?engine];
       if (problem != null) return (null, problem, ran);
       model = elaborated!;
@@ -908,12 +1059,14 @@ class NetDesignReader {
     }
     final top = input.top;
     final project = input.project;
+    var reason = linked ? null : input.noLinkReason;
     if (input.linkedAtItsOwnTop &&
         top != null &&
         project != null &&
         rooted.topModule?.name == top) {
       // What a link opens: the same file, elaborated with no top.
       linked = _linksAtTop(top, await _autoTop(project));
+      reason = linked ? null : NetNoLinkReason.otherTop;
     }
     final design = NetDesign(
       model: rooted,
@@ -921,6 +1074,7 @@ class NetDesignReader {
       engines: List<McpEngine>.unmodifiable(engines),
       fingerprint: fingerprint,
       linked: linked,
+      noLinkReason: reason,
       warnings: warnings,
     );
     if (key != null) {
@@ -949,8 +1103,9 @@ class NetDesignReader {
   }
 
   Future<(NetlistModel?, McpEngine?, NetDesignProblem?)> _elaborate(
-    NetcruxProject project,
-  ) async {
+    NetcruxProject project, {
+    String? libertyStubPath,
+  }) async {
     final availability = await elaborator.probe();
     if (!availability.isAvailable) {
       return (null, null, YosysUnavailable(availability));
@@ -960,14 +1115,23 @@ class NetDesignReader {
       version: _yosysVersion(availability.versionString ?? ''),
       path: engineDocumentPath(availability.executablePath),
     );
-    final request = elaborationRequestFor(project);
+    final request = elaborationRequestFor(
+      project,
+      libertyStubPath: libertyStubPath,
+    );
     const policy = DefaultElaborationTimeoutPolicy();
     final budget = policy.timeoutFor(await elaborationSizeOf(project));
     var result = await elaborator.run(request, timeout: budget);
     // The app reads a design again with yosys-slang when Yosys's own reader
-    // stops at a SystemVerilog construct it lacks; so does this.
+    // stops in the design's sources; so does this. A stop in the generated
+    // cell-library stubs is not one in the design's sources, as in the app.
     if (result is YosysRunFailure &&
-        svFrontendGapIn(result.stderr) != null &&
+        (svFrontendGapIn(result.stderr) != null ||
+            builtInReaderStopped(
+              result,
+              request,
+              generatedSources: <String>[?libertyStubPath],
+            )) &&
         request.hasVerilogSources &&
         await elaborator.probeSlang()) {
       result = await elaborator.run(

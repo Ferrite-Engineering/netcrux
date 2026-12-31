@@ -1743,6 +1743,14 @@
   "@actionRunResetDomainAnalysis": {
     "description": "Command palette / menu label that runs full-design reset domain analysis and opens the results panel (Pro)."
   },
+  "actionShowPowerGroundAnalysisPane": "电源与地",
+  "@actionShowPowerGroundAnalysisPane": {
+    "description": "View menu / command palette label that opens or closes the Power and Ground pane, which lists power and ground connectivity findings against the cell libraries (Pro)."
+  },
+  "actionRunPowerGroundAnalysis": "检查电源与地",
+  "@actionRunPowerGroundAnalysis": {
+    "description": "Tools menu / command palette label that checks the design's power and ground pins against the cell libraries' pg_pin declarations and opens the Power and Ground pane with the result (Pro)."
+  },
   "actionShowResetCrossingForSelectedSignal": "显示该信号的复位域跨越",
   "@actionShowResetCrossingForSelectedSignal": {
     "description": "Command palette / menu / schematic context-menu label that scopes the reset domain panel to crossings involving the right-clicked signal (Pro)."
@@ -2245,6 +2253,7 @@
     "description": "Secondary action of the blocking beta-expired modal; terminates the application."
   },
   "coneOfInfluenceCellCount": "{count, plural, =1{影响锥中有 1 个单元} other{影响锥中有 {count} 个单元}}",
+  "coneOfInfluenceCellCountLeavesScope": "{count, plural, =1{此作用域的影响锥中有 1 个单元，并经标记的引脚继续延伸} other{此作用域的影响锥中有 {count} 个单元，并经标记的引脚继续延伸}}",
   "actionCategoryFileMnemonic": "文件(&F)",
   "actionCategoryEditMnemonic": "编辑(&E)",
   "actionCategoryViewMnemonic": "视图(&V)",
@@ -2361,6 +2370,7 @@
   "dockTabCrossProbe": "交叉探测",
   "dockTabCdc": "CDC",
   "dockTabResetDomain": "复位域",
+  "dockTabPowerGround": "电源与地",
   "dockTabFsm": "FSM",
   "dockTabFsmResults": "FSM 结果",
   "dockTabActivity": "活动",
@@ -2423,7 +2433,7 @@
   "diagnosticsColumnNets": "线网",
   "diagnosticsNoTabs": "没有打开的标签。",
   "diagnosticsDisabledSnack": "诊断界面已关闭。可在设置 > {section}中启用。",
-  "diagnosticsSettingsLabel": "启用诊断界面",
+  "diagnosticsSettingsLabel": "启用诊断",
   "diagnosticsSettingsDescription": "显示标签诊断抽屉、应用诊断对话框和各窗格渲染统计。调试版本中始终启用。",
   "paneRenderStatsTitle": "窗格渲染统计",
   "paneRenderStatsTooltip": "此窗格的渲染统计",
@@ -2720,6 +2730,7 @@
   "coneViewDirection": "锥方向",
   "coneViewFanIn": "扇入",
   "coneViewFanInAndFanOut": "扇入和扇出",
+  "coneViewStayInScope": "停留在此作用域",
   "coneViewDepth": "锥深度",
   "coneViewDepthLevels": "{count} 层",
   "@coneViewDepthLevels": {
@@ -2745,6 +2756,13 @@
   "schematicLayoutErrorEngineUnavailable": "布局引擎未能加载：{file} 缺失或已损坏。设计已详尽展开，但在重新安装 NetCrux（或在浏览器中重新加载页面）之前，无法布局任何作用域。",
   "annotationCalloutsShownAnnouncement": "已显示注释标注框",
   "annotationCalloutsHiddenAnnouncement": "已隐藏注释标注框",
+  "actionShowWaveformValues": "显示来自 WaveCrux 的值",
+  "waveformValuesShownAnnouncement": "已显示来自 WaveCrux 的值",
+  "waveformValuesHiddenAnnouncement": "已隐藏来自 WaveCrux 的值",
+  "statusBarWaveformValuesAt": "来自 WaveCrux 的值，时间 {time}",
+  "statusBarWaveformValuesWaiting": "正在等待此设计的 WaveCrux 光标",
+  "waveformValuesTicks": "第 {ticks} 个时钟刻度",
+  "exportWaveformValuesCaption": "来自 WaveCrux 的信号值，时间 {time}",
   "annotationCalloutSemantics": "注释 {number}：{heading}，位于{kind} {element}",
   "annotationCalloutFoldTooltip": "折叠为编号圆点",
   "schematicLayoutDeferredTitle": "此作用域过大，无法整体布局",
@@ -2795,6 +2813,50 @@
     }
   },
   "settingsLayoutCellLimitNone": "不限制",
+  "settingsFanoutSummaryLimitLabel": "高扇出线网",
+  "settingsFanoutSummaryLimitDescription": "汇点数超过此值的线网只按名称顺序连接前面的汇点，其余汇点归入汇总框。关闭后，此类线网不连线，作为全局线网显示。",
+  "settingsFanoutSummaryLimitChoice": "{count}",
+  "@settingsFanoutSummaryLimitChoice": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsFanoutSummaryLimitOff": "关闭",
+  "settingsFanoutGroupByLabel": "未连线汇点的分组方式",
+  "settingsFanoutGroupByDescription": "高扇出线网的每个汇总框容纳同一单元类型、同一模块或同一引脚角色（时钟、复位、使能、数据）的汇点。",
+  "settingsFanoutGroupByCellType": "单元类型",
+  "settingsFanoutGroupByModule": "模块",
+  "settingsFanoutGroupByPinRole": "引脚角色",
+  "schematicFanoutSummaryLabel": "{group} ×{count}",
+  "@schematicFanoutSummaryLabel": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "schematicFanoutRoleClock": "时钟",
+  "schematicFanoutRoleReset": "复位",
+  "schematicFanoutRoleEnable": "使能",
+  "schematicFanoutRoleData": "数据",
+  "schematicFanoutGroupPorts": "模块端口",
+  "schematicFanoutGroupThisScope": "此作用域",
+  "schematicFanoutSummaryMenuHeader": "{count, plural, =1{没有自身连线的汇点 1 个} other{没有自身连线的汇点 {count} 个}}",
+  "@schematicFanoutSummaryMenuHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "schematicElaborationInProgress": "正在对设计进行详尽展开…",
   "schematicNetlistReadInProgress": "正在读取网表…",
   "schematicElaborationStopped": "详尽展开已停止。",
@@ -2806,6 +2868,10 @@
   "settingsElaborationTimeLimitNone": "不限制",
   "settingsNativeReaderLabel": "原生门级读取器",
   "settingsNativeReaderDescription": "无需运行 Yosys，直接读取结构化 Verilog 网表。读取器无法忠实处理的文件改由 Yosys 读取，诊断中会说明原因。",
+  "settingsYosysSlangChecking": "正在检查此 Yosys 是否包含 yosys-slang 前端…",
+  "settingsYosysSlangPresent": "此 Yosys 包含 yosys-slang 前端，因此 NetCrux 也能读取内置读取器不接受的 SystemVerilog。",
+  "settingsYosysSlangAbsent": "此 Yosys 不包含 yosys-slang 前端。内置读取器不接受的 SystemVerilog 将无法打开。OSS CAD Suite 中的 Yosys 包含该前端。",
+  "settingsYosysSlangProbeFailed": "无法检查 yosys-slang：此 Yosys 未能运行。",
   "statsElaborationReadingNative": "读取中（原生）",
   "statsElaborationIdleNative": "空闲（原生）",
   "statsElaborationIdleYosys": "空闲（Yosys）",
@@ -3109,5 +3175,95 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsNoteAuthorNameLabel": "笔记署名",
+  "settingsNoteAuthorNameHelp": "新笔记和回复将以此名称署名。留空则不署名。",
+  "hierarchyOpenNotesLabel": "{count} 条未解决的笔记",
+  "annotationsPanelStorageTooltip": "笔记保存位置",
+  "annotationsPanelKeepInFolder": "将笔记保存在文件夹中",
+  "annotationsPanelKeepInSession": "将笔记保存在会话中",
+  "annotationsPanelKeptIn": "保存在 {folder}",
+  "annotationsPanelFolderRemoved": "笔记文件夹已被删除。笔记保留在此处，并保存在会话中。",
+  "annotationsPanelNotesCopied": "笔记已复制到 {folder}，今后保存在此处。{previous} 保留之前的副本。",
+  "annotationsPanelNoteNotSaved": "{problem}。笔记未保存。笔记保留在此处，下次更改笔记时会再次保存。",
+  "annotationsPanelUnreadableNote": "{problem}。在修复该文件之前，无法回复或解决此笔记。",
+  "annotationsPanelKeepInSessionBlocked": "有笔记文件无法读取。请先修复它，再将笔记移入会话。",
+  "annotationsPanelHideResolved": "隐藏已解决",
+  "annotationsPanelOtherDesign": "针对另一版本的设计所写",
+  "annotationThreadResolve": "解决",
+  "annotationThreadReopen": "重新打开",
+  "annotationThreadResolved": "已解决",
+  "annotationThreadReplies": "{count, plural, =0{无回复} =1{1 条回复} other{{count} 条回复}}",
+  "annotationThreadReplyHint": "回复",
+  "annotationThreadReplyButton": "添加回复",
+  "annotationThreadUnsigned": "未署名",
+  "annotationThreadSetName": "在设置中填写名称即可为回复署名。",
+  "annotationCalloutReplyTooltip": "在注释面板中回复",
+  "traceLegendTitle": "追踪",
+  "@traceLegendTitle": {
+    "description": "Heading of the small legend over the schematic that lists the traces on show, each in its own colour."
+  },
+  "traceLegendEntry": "{root}：{kind}",
+  "@traceLegendEntry": {
+    "description": "One row of the trace legend: the element the trace started from, then what kind of trace it is (one of the traceLegendKind strings).",
+    "placeholders": {
+      "root": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendKindFanin": "扇入",
+  "@traceLegendKindFanin": {
+    "description": "Trace legend kind for a Show Fan-in trace (the drivers one step back)."
+  },
+  "traceLegendKindFanout": "扇出",
+  "@traceLegendKindFanout": {
+    "description": "Trace legend kind for a Show Fan-out trace (the loads one step on)."
+  },
+  "traceLegendKindConeFanin": "影响锥（扇入）",
+  "@traceLegendKindConeFanin": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-in) trace."
+  },
+  "traceLegendKindConeFanout": "影响锥（扇出）",
+  "@traceLegendKindConeFanout": {
+    "description": "Trace legend kind for a Show Cone of Influence (Fan-out) trace."
+  },
+  "traceLegendKindXTrace": "X 追溯",
+  "@traceLegendKindXTrace": {
+    "description": "Trace legend kind for a Show X-Trace trace."
+  },
+  "traceLegendRemove": "移除追踪 {entry}",
+  "@traceLegendRemove": {
+    "description": "Tooltip and screen-reader name of the remove button on one row of the trace legend. entry is the row's text (traceLegendEntry).",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "traceLegendSemantics": "{count, plural, =1{显示 1 条追踪。按 Esc 清除。} other{显示 {count} 条追踪。按 Esc 全部清除。}}",
+  "@traceLegendSemantics": {
+    "description": "Screen-reader name of the trace legend as a whole: how many traces are on show, and that Escape clears them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inspectorOverlayHeader": "叠加层",
+  "inspectorOverlayLabel": "标签",
+  "inspectorOverlaySource": "来源",
+  "overlaySeverityError": "错误",
+  "overlaySeverityWarning": "警告",
+  "overlaySeverityInfo": "信息",
+  "overlayFinding": "发现",
+  "actionLoadOverlayFile": "加载叠加层…",
+  "actionClearOverlayFiles": "清除叠加层文件",
+  "overlayLoadDialogTitle": "加载叠加层",
+  "overlayLoadFailed": "未能加载叠加层：{reason}",
+  "overlayLoaded": "已加载叠加层：{total} 项中已放置 {placed} 项",
+  "overlayLoadedWithMisses": "已加载叠加层：{total} 项中已放置 {placed} 项。其余项列在诊断中。"
 }

@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 
 use crate::core::data::LayoutMetaDataRegistry;
 use crate::core::options::{self, SPACING_INDIVIDUAL};
+use crate::core::progress;
 
 pub struct JsonImporter<'r> {
     pub registry: &'r LayoutMetaDataRegistry,
@@ -77,6 +78,8 @@ impl<'r> JsonImporter<'r> {
         node: NodeId,
         obj: &Map<String, Value>,
     ) -> Result<(), String> {
+        // A large graph takes as long to import as several layout steps.
+        progress::check_cancelled()?;
         // Registering the node: the id is mandatory.
         let id = require_id(obj)?;
         g.node_mut(node).identifier = Some(id.clone());
@@ -191,6 +194,7 @@ impl<'r> JsonImporter<'r> {
     ) -> Result<(), String> {
         if let Some(edges) = obj.get("edges").and_then(Value::as_array) {
             for jedge in edges {
+                progress::check_cancelled()?;
                 if let Some(eobj) = jedge.as_object() {
                     let edge = if eobj.contains_key("sources") || eobj.contains_key("targets") {
                         self.transform_edge(g, node, eobj)?
@@ -589,10 +593,12 @@ impl<'r> JsonExporter<'r> {
             obj.insert("ports".into(), Value::Array(ports));
         }
         if !n.children.is_empty() {
+            // A cancelled run stops writing: the document is discarded.
             let children: Vec<Value> = n
                 .children
                 .clone()
                 .iter()
+                .take_while(|_| !progress::is_cancelled())
                 .map(|&c| self.transform_node(g, c))
                 .collect();
             obj.insert("children".into(), Value::Array(children));
@@ -644,6 +650,7 @@ impl<'r> JsonExporter<'r> {
             let edges: Vec<Value> = n
                 .contained_edges
                 .iter()
+                .take_while(|_| !progress::is_cancelled())
                 .map(|&e| self.transform_edge(g, e))
                 .collect();
             json.as_object_mut()

@@ -3,7 +3,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 
 /// Builds row [index]; [flashing] is true while that row answers a
 /// reveal request and should draw its brief highlight.

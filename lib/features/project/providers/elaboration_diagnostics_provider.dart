@@ -3,6 +3,7 @@
 
 import 'package:crux_yosys/crux_yosys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/services/yosys/yosys_diagnostic_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -59,9 +60,16 @@ final overlayDiagnosticLinesProvider = Provider<List<String>>(
 /// as elaboration completes; the stderr parser itself
 /// ([yosysErrorDiagnosticProvider]) is keyed by the raw text so
 /// re-parses only happen when the text changes.
+///
+/// The tab's overlay files add their lines too
+/// ([netOverlayDiagnosticLinesProvider]): every item that resolves nowhere,
+/// with its reason.
 @Riverpod(keepAlive: true)
 List<YosysDiagnostic> elaborationDiagnostics(Ref ref) {
-  final added = ref.watch(overlayDiagnosticLinesProvider);
+  final added = <String>[
+    ...ref.watch(overlayDiagnosticLinesProvider),
+    ...ref.watch(netOverlayDiagnosticLinesProvider),
+  ];
   final stderr = ref.watch(elaborationStderrProvider);
   final text = added.isEmpty ? stderr : '${added.join('\n')}\n$stderr';
   if (text.isEmpty) return const <YosysDiagnostic>[];

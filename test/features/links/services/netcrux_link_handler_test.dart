@@ -39,6 +39,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/cxp_test_overrides.dart';
+import '../../../helpers/delete_temp_dir.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 import '../../../helpers/workspace_app_harness.dart' show RowLayoutService;
 
@@ -83,6 +84,28 @@ class _RecordingTelemetryService implements TelemetryService {
     for (final e in events)
       if (e.name == 'link.opened') e.properties,
   ];
+}
+
+/// A workspace service that counts the saves started and not yet finished, so
+/// the teardown can assert that none is still writing into the folder it is
+/// about to delete.
+class _CountingWorkspaceService extends WorkspaceService<NetcruxTabPayload> {
+  _CountingWorkspaceService({
+    required super.directoryFactory,
+  }) : super(codec: const NetcruxWorkspaceCodec(), logger: (_) {});
+
+  /// Saves started and not yet finished.
+  int writing = 0;
+
+  @override
+  Future<void> save(Workspace<NetcruxTabPayload> workspace) async {
+    writing++;
+    try {
+      await super.save(workspace);
+    } finally {
+      writing--;
+    }
+  }
 }
 
 class _Harness {
@@ -144,6 +167,10 @@ Future<_Harness> _harness({
         .resolveSymbolicLinksSync(),
   );
   final recording = _RecordingTelemetryService();
+  final saves = _CountingWorkspaceService(
+    directoryFactory: () async =>
+        Directory(p.join(dir.path, 'workspace'))..createSync(recursive: true),
+  );
   final root = ProviderContainer(
     overrides: [
       ...?telemetry,
@@ -161,13 +188,7 @@ Future<_Harness> _harness({
       appSettingsProvider.overrideWith(() => _Settings(layoutLimit)),
       netcruxWorkspaceProvider.overrideWith(
         () => NetcruxWorkspaceNotifier(
-          service: WorkspaceService<NetcruxTabPayload>(
-            codec: const NetcruxWorkspaceCodec(),
-            directoryFactory: () async =>
-                Directory(p.join(dir.path, 'workspace'))
-                  ..createSync(recursive: true),
-            logger: (_) {},
-          ),
+          service: saves,
           autoSaveDebounce: const Duration(milliseconds: 10),
           restoreGate: () async => false,
         ),
@@ -187,11 +208,24 @@ Future<_Harness> _harness({
   await root.read(appSettingsProvider.future);
   await root.read(netcruxWorkspaceProvider.future);
   addTearDown(() async {
-    // Lets the debounced workspace save land before its folder goes.
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    // Writes any pending workspace save and waits for one in flight, so no
+    // handle in `workspace/` is open when the folder goes. Twice: the first
+    // flush can let a tab's own change schedule one more save.
+    final workspace = root.read(netcruxWorkspaceProvider.notifier);
+    await workspace.flushPendingSave();
+    await Future<void>.delayed(Duration.zero);
+    await workspace.flushPendingSave();
     tabs.dispose();
     root.dispose();
-    dir.deleteSync(recursive: true);
+    // Disposing the workspace starts a last save without waiting for it; one
+    // turn lets it begin, so it is counted.
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      saves.writing,
+      0,
+      reason: 'a workspace save is still writing into the folder',
+    );
+    await deleteTempDir(dir);
   });
   return _Harness(root, tabs, dir, recording);
 }
@@ -615,7 +649,8 @@ void main() {
         (raw) => openNetCruxLink(
           h.root,
           raw,
-          confirm: (_) => first.isCompleted ? Future.value(true) : first.future,
+          confirm: (_) =>
+              first.isCompleted ? Future.syncValue(true) : first.future,
           frame: h.framed.add,
           tabs: h.tabs,
         ),

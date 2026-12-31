@@ -5,18 +5,20 @@ import 'dart:async';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart' show cruxCxpServerStatusProvider;
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/providers/workspace_banner_widgets_provider.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/features/annotation_callouts/schematic_callout_layer.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/collaboration/collab_annotation_sync.dart';
 import 'package:netcrux/features/collaboration/collab_presence_overlay_provider.dart';
 import 'package:netcrux/features/collaboration/collab_presence_publisher.dart';
 import 'package:netcrux/features/collaboration/collab_presenter_bridge.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
@@ -37,6 +39,9 @@ import 'package:netcrux/features/viewer/widgets/netcrux_ide_layout.dart';
 import 'package:netcrux/features/viewer/widgets/netcrux_status_bar.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_gesture_handler.dart';
 import 'package:netcrux/features/viewer/widgets/schematic_scrollbars.dart';
+import 'package:netcrux/features/viewer/widgets/trace_legend.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_providers.dart';
+import 'package:netcrux/features/waveform_values/waveform_values_session.dart';
 import 'package:netcrux/features/workspace/widgets/netcrux_docks.dart';
 import 'package:netcrux/features/workspace/widgets/restored_design_guard.dart';
 import 'package:netcrux/features/workspace/widgets/schematic_elaboration_progress_view.dart';
@@ -164,6 +169,9 @@ class ProjectTabContent extends ConsumerWidget {
         );
       })
       ..watch(sourceFileWatcherProvider)
+      // The notes folder beside the design is read, written and watched for
+      // as long as the tab is open, panel or no panel (netcrux#112).
+      ..listen<ReviewNotesSyncState>(reviewNotesSyncProvider, (_, _) {})
       // A selection made in a scope held back for its size opens its cone.
       ..watch(heldBackSelectionConeProvider)
       ..listen<int?>(sourceReloadEventsProvider, (previous, next) {
@@ -330,8 +338,12 @@ class _SchematicCenter extends ConsumerWidget {
     final cellColorOverride = ref.watch(cellColorOverrideProvider);
     final crossingOverlay = ref.watch(schematicCrossingOverlayProvider);
     final annotationMarkers = ref.watch(schematicAnnotationMarkersProvider);
+    final overlayMarks = ref.watch(netOverlayScopeMarksProvider);
     final presenceOverlay = ref.watch(collabPresenceOverlayProvider);
     final filterViewMode = ref.watch(coiFilterViewModeProvider);
+    // View > Show Values from WaveCrux: the tab's values at the cursor, or
+    // none while the toggle is off or nothing is shown.
+    final waveformValues = ref.watch(waveformValuesProvider);
 
     final canvasKey = ref.watch(schematicCanvasKeyProvider);
     // While Yosys elaborates (or a netlist is read) there is no scope yet:
@@ -390,25 +402,38 @@ class _SchematicCenter extends ConsumerWidget {
               cellColorOverride: cellColorOverride,
               crossingOverlay: crossingOverlay,
               annotationMarkers: annotationMarkers,
+              overlayMarks: overlayMarks,
               presenceOverlay: presenceOverlay,
+              valueLabels: waveformValues.status == WaveformValuesStatus.shown
+                  ? waveformValues.labels
+                  : null,
               filterViewMode: filterViewMode,
               statsSink: _NotifierStatsSink(statsNotifier),
             ),
           ),
         );
-        return SchematicScrollbars(
-          bounds: laidOut.layout.bounds,
-          child: SchematicGestureHandler(
-            // Outside the RepaintBoundary the PNG export captures: a callout
-            // is an on-screen aid, not part of the exported schematic.
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                canvas,
-                const Positioned.fill(child: SchematicCalloutLayer()),
-              ],
+        // The trace legend sits above the gesture handler, so a click on it
+        // never reaches the canvas, and outside the export boundary.
+        return Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            SchematicScrollbars(
+              bounds: laidOut.layout.bounds,
+              child: SchematicGestureHandler(
+                // Outside the RepaintBoundary the PNG export captures: a
+                // callout is an on-screen aid, not part of the exported
+                // schematic.
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    canvas,
+                    const Positioned.fill(child: SchematicCalloutLayer()),
+                  ],
+                ),
+              ),
             ),
-          ),
+            const Positioned(top: 8, left: 8, child: TraceLegend()),
+          ],
         );
       },
       loading: () => const _SchematicLayoutLoading(),
@@ -592,9 +617,9 @@ class _SchematicLayoutLoadingState
               ),
             ],
             const SizedBox(height: 8),
-            TextButton(
+            CruxButton(
               onPressed: service.cancelInFlightLayout,
-              child: Text(l10n.commonCancel),
+              label: l10n.commonCancel,
             ),
           ],
         ),
@@ -657,9 +682,9 @@ class _SchematicLayoutStoppedState
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
-          FilledButton.tonal(
+          CruxButton(
             onPressed: () => ref.invalidate(currentLaidOutGraphProvider),
-            child: Text(l10n.schematicLayoutRetry),
+            label: l10n.schematicLayoutRetry,
           ),
         ],
       ),

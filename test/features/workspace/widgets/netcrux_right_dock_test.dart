@@ -1,8 +1,9 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ import 'package:netcrux/features/viewer/services/x_trace_controller.dart';
 import 'package:netcrux/features/viewer/widgets/x_trace_result_panel.dart';
 import 'package:netcrux/features/workspace/widgets/netcrux_docks.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/cxp_test_overrides.dart';
 
@@ -34,6 +36,13 @@ XTraceResult _chain() => const XTraceResult(
 );
 
 void main() {
+  // RightDockTabNotifier.reveal reads the panel layout, which loads the app
+  // settings through SharedPreferences. Without the in-memory store that load
+  // fails with a MissingPluginException, and under load the error can arrive
+  // after the test has completed and fail it: seen once in a sharded 3.50.1
+  // run, on the 'crossProbeShowingProvider' test.
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
   Widget harness(ProviderContainer container, {Locale? locale}) {
     return UncontrolledProviderScope(
       container: container,
@@ -41,9 +50,9 @@ void main() {
         locale: locale,
         localizationsDelegates: const <LocalizationsDelegate<Object>>[
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: L10N.supportedLocales,
         home: const Scaffold(body: NetcruxRightDock()),
@@ -321,8 +330,8 @@ void main() {
       container.read(rightDockTabProvider.notifier).reveal(kRightDockTabXTrace);
       await tester.pumpAndSettle();
 
-      final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.clear),
+      final button = tester.widget<CruxIconButton>(
+        find.widgetWithIcon(CruxIconButton, Icons.clear),
       );
       expect(button.onPressed, isNull);
     });

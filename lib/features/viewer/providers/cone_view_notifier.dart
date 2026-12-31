@@ -25,8 +25,16 @@ class ConeViewNotifier extends _$ConeViewNotifier {
     return null;
   }
 
+  bool _stayInScope = false;
+
+  /// The Stay in this scope setting last chosen in this tab: what the cone
+  /// on show uses, and, while none is on show, what the next cone view and
+  /// a Cone of Influence trace on the whole scope use. Off until chosen.
+  bool get stayInScope => _stayInScope;
+
   /// Shows [request] in place of its scope's full layout.
   void show(ConeViewRequest request) {
+    _stayInScope = request.stayInScope;
     if (state == request) return;
     state = request;
   }
@@ -43,6 +51,15 @@ class ConeViewNotifier extends _$ConeViewNotifier {
     final request = state;
     if (request == null || request.depth == depth) return;
     state = request.withDepth(depth);
+  }
+
+  /// Sets Stay in this scope on the cone on show, if any, and remembers it
+  /// for the tab ([stayInScope]).
+  void setStayInScope(bool stayInScope) {
+    final request = state;
+    if (request == null || request.stayInScope == stayInScope) return;
+    _stayInScope = stayInScope;
+    state = request.withStayInScope(stayInScope);
   }
 
   /// Ends the cone view: the canvas shows the whole scope again.

@@ -16,7 +16,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -360,7 +360,7 @@ void main() {
       if (!file.existsSync()) continue;
       final loader = FontLoader('SchematicLabel')
         ..addFont(
-          Future<ByteData>.value(
+          Future<ByteData>.syncValue(
             ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer),
           ),
         );

@@ -4,9 +4,9 @@
 import 'package:crux_app_info/crux_app_info.dart';
 import 'package:crux_issue_reporter/crux_issue_reporter.dart';
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_updates/crux_updates.dart';
 import 'package:crux_yosys/crux_yosys.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +16,8 @@ import 'package:netcrux/features/about/netcrux_about_dialog.dart';
 import 'package:netcrux/features/issue_reporter/netcrux_issue_reporter_overrides.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
+
+import '../../helpers/crux_finders.dart';
 
 /// The two beta actions the About box carries — "Check for Updates"
 /// and "Submit Issue…" — plus the beta indicator chip. Both reuse the action
@@ -96,15 +98,15 @@ void main() {
     await tester.pumpWidget(buildApp());
     await openDialog(tester);
 
-    expect(find.text('Check for Updates'), findsOneWidget);
-    expect(find.text('Submit Issue…'), findsOneWidget);
+    expect(cruxButton('Check for Updates'), findsOneWidget);
+    expect(cruxButton('Submit Issue…'), findsOneWidget);
   });
 
   testWidgets('Check for Updates runs a manual check', (tester) async {
     await tester.pumpWidget(buildApp());
     await openDialog(tester);
 
-    final button = find.widgetWithText(OutlinedButton, 'Check for Updates');
+    final button = cruxButton('Check for Updates');
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);
@@ -119,7 +121,7 @@ void main() {
     await tester.pumpWidget(buildApp());
     await openDialog(tester);
 
-    final button = find.widgetWithText(OutlinedButton, 'Submit Issue…');
+    final button = cruxButton('Submit Issue…');
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);

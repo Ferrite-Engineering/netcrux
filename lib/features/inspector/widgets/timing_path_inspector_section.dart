@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_ide_layout/crux_ide_layout.dart'
+    show CruxButton, CruxButtonVariant;
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/features/inspector/providers/received_timing_path_provider.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
@@ -62,19 +64,14 @@ class TimingPathInspectorSection extends ConsumerWidget {
             children: <Widget>[
               _FidelityChip(label: mapping, fidelity: path.fidelity),
               const SizedBox(width: 4),
-              TextButton(
+              CruxButton(
                 key: const ValueKey<String>('timingPathDismiss'),
+                variant: CruxButtonVariant.tertiary,
+                dense: true,
+                minWidth: 0,
                 onPressed: () =>
                     ref.read(receivedTimingPathProvider.notifier).dismiss(),
-                style: TextButton.styleFrom(
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                ),
-                child: Text(l10n.inspectorTimingPathDismiss),
+                label: l10n.inspectorTimingPathDismiss,
               ),
             ],
           ),

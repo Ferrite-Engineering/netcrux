@@ -6,16 +6,19 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:netcrux/domain/interfaces/annotation_store.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/project/netcrux_project.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
 import 'package:netcrux/domain/models/session/netcrux_session.dart';
+import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dart';
+import 'package:netcrux/features/overlay/providers/net_overlay_providers.dart';
 import 'package:netcrux/features/project/providers/current_laid_out_graph_provider.dart';
 import 'package:netcrux/features/project/providers/current_project_provider.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
@@ -45,7 +48,13 @@ class SessionController {
     required this.container,
     required this.context,
     required this.l10n,
+    this.persistOverlayFiles,
   });
+
+  /// Writes the overlay paths of a session [apply] restored into the tab's
+  /// payload (an empty list clears them), so a restart restores what the
+  /// session showed. Null where there is no tab payload to write.
+  final Future<void> Function(List<String> paths)? persistOverlayFiles;
 
   /// The container the controller reads / writes providers through.
   /// Pass the active tab's container so per-tab state (project,
@@ -165,7 +174,12 @@ class SessionController {
     final project = container.read(currentProjectProvider);
     // Annotations live in the active store. With none, the field stays
     // empty and is omitted from the emitted JSON.
-    final marks = container.read(annotationStoreProvider).snapshot();
+    // A design that keeps its notes in a folder beside it saves none here:
+    // two copies would drift (netcrux#112).
+    final inFolder = container.read(reviewNotesSyncProvider).active;
+    final marks = inFolder
+        ? AnnotationSnapshot.empty
+        : container.read(annotationStoreProvider).snapshot();
     return NetcruxSession(
       version: NetcruxSession.currentVersion,
       sourceFilePaths: project.sourceFiles,
@@ -181,6 +195,7 @@ class SessionController {
       overlayMode: overlay.mode?.name,
       expandedScopeKeys: tree.expandedKeys.toList(),
       annotations: marks.annotations,
+      overlayFiles: container.read(netOverlayFilesProvider.notifier).paths,
     );
   }
 
@@ -209,9 +224,20 @@ class SessionController {
             topModule: session.topModule,
           ),
         );
-    // Annotations name elements by path and need no model.
-    final store = container.read(annotationStoreProvider)..clear();
-    session.annotations.forEach(store.addAnnotation);
+    // Annotations name elements by path and need no model. When the design
+    // keeps its notes in a folder, the folder's win and the session's others
+    // are written into it (netcrux#112).
+    container
+        .read(reviewNotesSyncProvider.notifier)
+        .loadSessionNotes(session.annotations);
+    // Overlay files are read again from their paths; one that is gone is
+    // said in Diagnostics. They are placed once the design lands.
+    await container
+        .read(netOverlayFilesProvider.notifier)
+        .restore(session.overlayFiles);
+    // And into the tab's payload, which a restart rebuilds the tab from: the
+    // session's overlays, or none (a tab that had its own before keeps none).
+    await persistOverlayFiles?.call(session.overlayFiles);
 
     final camera = ViewportTransform(
       zoom: SchematicViewportLimits.clampZoom(session.zoom),

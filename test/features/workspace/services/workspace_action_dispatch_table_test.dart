@@ -8,8 +8,8 @@ import 'dart:io';
 
 import 'package:crux_cxp_ui/crux_cxp_ui.dart';
 import 'package:crux_license/crux_license.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +28,7 @@ import 'package:netcrux/services/custom_cell_symbols/custom_cell_symbol_openers.
 import 'package:netcrux/services/diff/diff_pane_openers.dart';
 import 'package:netcrux/services/flow/slack_overlay_opener.dart';
 import 'package:netcrux/services/fsm/fsm_pane_openers.dart';
+import 'package:netcrux/services/power_ground/power_ground_pane_openers.dart';
 import 'package:netcrux/services/remote/cxp/netcrux_cxp_binding.dart';
 import 'package:netcrux/services/reset_domain/reset_domain_pane_openers.dart';
 import 'package:netcrux/services/source_pane/source_pane_openers.dart';
@@ -103,6 +104,8 @@ const _routing = <NetcruxAction, _Routing>{
   NetcruxAction.saveSession: _Routing.tabScoped,
   NetcruxAction.saveProjectAs: _Routing.tabScoped,
   NetcruxAction.editCellLibraries: _Routing.tabScoped,
+  NetcruxAction.loadOverlayFile: _Routing.tabScoped,
+  NetcruxAction.clearOverlayFiles: _Routing.tabScoped,
   NetcruxAction.openSession: _Routing.tabScoped,
   NetcruxAction.showConeOfInfluenceFanin: _Routing.tabScoped,
   NetcruxAction.showConeOfInfluenceFanout: _Routing.tabScoped,
@@ -113,6 +116,8 @@ const _routing = <NetcruxAction, _Routing>{
   // Reads the active tab's selection; with no tab it reports that nothing is
   // selected.
   NetcruxAction.crossProbeSelection: _Routing.tabScoped,
+  // Flips the active tab's own Show Values from WaveCrux; no tab, no-op.
+  NetcruxAction.showWaveformValues: _Routing.tabScoped,
   // Opens the active tab's Inspector through its per-tab controller.
   NetcruxAction.showProperties: _Routing.tabScoped,
 
@@ -189,6 +194,8 @@ const _routing = <NetcruxAction, _Routing>{
   NetcruxAction.runResetDomainAnalysis: _Routing.opener,
   NetcruxAction.showResetCrossingForSelectedSignal: _Routing.opener,
   NetcruxAction.clearResetAnalysisSelection: _Routing.opener,
+  NetcruxAction.showPowerGroundAnalysisPane: _Routing.opener,
+  NetcruxAction.runPowerGroundAnalysis: _Routing.opener,
   NetcruxAction.openWaveformFile: _Routing.opener,
   NetcruxAction.closeWaveformFile: _Routing.opener,
   NetcruxAction.showActivityHeatmap: _Routing.opener,
@@ -296,6 +303,12 @@ List<Override> _recordingOpeners(List<NetcruxAction> fired) {
     ),
     clearResetAnalysisSelectionOpenerProvider.overrideWithValue(
       (_) => record(NetcruxAction.clearResetAnalysisSelection),
+    ),
+    showPowerGroundAnalysisPaneOpenerProvider.overrideWithValue(
+      (_) => record(NetcruxAction.showPowerGroundAnalysisPane),
+    ),
+    runPowerGroundAnalysisOpenerProvider.overrideWithValue(
+      (_, _) => record(NetcruxAction.runPowerGroundAnalysis),
     ),
     openWaveformFileOpenerProvider.overrideWithValue(
       (_, _) => record(NetcruxAction.openWaveformFile),

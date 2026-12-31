@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +27,7 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/session/annotation_store_provider.dart';
 
+import '../../../helpers/crux_finders.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 
 const List<Locale> _locales = <Locale>[
@@ -136,6 +137,10 @@ Finder _titleOf(String key) =>
 Finder _bodyOf(String key) =>
     find.byKey(ValueKey<String>('annotationBodyField-$key'));
 
+/// The framework text field inside an owned [CruxTextField].
+Finder _editorOf(Finder owned) =>
+    find.descendant(of: owned, matching: find.byType(TextField));
+
 String get _newAluKey =>
     newAnnotationDraftKey(AnnotationTargetKind.cell, 'u_alu', null);
 
@@ -152,7 +157,7 @@ void main() {
           ..read(selectedElementProvider.notifier).select(_alu);
         await _pump(tester, _host(container, locale: locale));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.annotationDialogTitle));
+        await tester.tap(cruxButton(l10n.annotationDialogTitle));
         await tester.pumpAndSettle();
         expect(find.text(l10n.inspectorNewAnnotation), findsOneWidget);
         expect(find.byType(TextField), findsNWidgets(3));
@@ -184,7 +189,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(container.read(selectedElementProvider).primary, _alu);
-      final title = tester.widget<TextField>(_titleOf(_newAluKey));
+      final title = tester.widget<TextField>(_editorOf(_titleOf(_newAluKey)));
       expect(title.focusNode!.hasFocus, isTrue);
       // The room hears "writing" from the moment the draft exists.
       expect(container.read(annotationWritingProvider), isTrue);
@@ -220,7 +225,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.annotationDialogTitle));
+      await tester.tap(cruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -269,7 +274,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.annotationDialogTitle));
+      await tester.tap(cruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       expect(container.read(annotationWritingProvider), isTrue);
       await tester.tap(find.text(l10n.annotationUnsavedChangesDiscard));
@@ -348,7 +353,7 @@ void main() {
       await tester.tap(find.text(l10n.inspectorRevert));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextField>(_bodyOf('n1')).controller!.text,
+        tester.widget<TextField>(_editorOf(_bodyOf('n1'))).controller!.text,
         'before',
       );
       expect(container.read(annotationWritingProvider), isFalse);
@@ -406,7 +411,7 @@ void main() {
       container.read(inspectorControllerProvider).open();
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextField>(_titleOf('n1')).focusNode!.hasFocus,
+        tester.widget<TextField>(_editorOf(_titleOf('n1'))).focusNode!.hasFocus,
         isTrue,
       );
       expect(container.read(inspectorFocusRequestProvider), isNull);
@@ -421,7 +426,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.annotationDialogTitle));
+      await tester.tap(cruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.enterText(_bodyOf(_newAluKey), 'kept');
 
@@ -450,7 +455,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.annotationDialogTitle));
+      await tester.tap(cruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.enterText(_bodyOf(_newAluKey), 'still here');
 
@@ -462,7 +467,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        tester.widget<TextField>(_bodyOf(_newAluKey)).controller!.text,
+        tester
+            .widget<TextField>(_editorOf(_bodyOf(_newAluKey)))
+            .controller!
+            .text,
         'still here',
       );
       expect(
@@ -479,7 +487,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.annotationDialogTitle));
+      await tester.tap(cruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.enterText(_titleOf(_newAluKey), 'Half');
 

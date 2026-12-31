@@ -14,6 +14,7 @@ import 'package:netcrux/domain/models/layout/node_position.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
+import 'package:netcrux/domain/models/selection/element_origin.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
@@ -137,6 +138,22 @@ void main() {
     expect(shown()?.depth, 6);
   });
 
+  test('Stay in this scope outlives the cone view in the tab', () {
+    controller
+      ..enter(root: const SelectedElement.cell(cellId: 'u_inv_4'))
+      ..setStayInScope(true)
+      ..exit();
+    expect(shown(), isNull);
+    expect(container.read(coneViewProvider.notifier).stayInScope, isTrue);
+    controller.enter(root: const SelectedElement.cell(cellId: 'u_inv_9'));
+    expect(shown()?.stayInScope, isTrue);
+    controller
+      ..setStayInScope(false)
+      ..exit()
+      ..enter(root: const SelectedElement.cell(cellId: 'u_inv_4'));
+    expect(shown()?.stayInScope, isFalse);
+  });
+
   test('every level keeps the root on show when nothing is selected', () {
     controller.enter(root: const SelectedElement.cell(cellId: 'u_inv_4'));
     container.read(selectedElementProvider.notifier).clear();
@@ -197,6 +214,75 @@ void main() {
     container.read(revealRequestProvider.notifier).request('u_inv_20');
     controller.exit();
     expect(container.read(revealRequestProvider), 'u_inv_20');
+  });
+
+  group('a root drawn from another module (netcrux#104)', () {
+    // The two-level fixture: top > u_mid (mid) > u_leaf (leaf). In a cone of
+    // top that crossed into u_mid, mid's cell g_and is drawn as
+    // `top.u_mid.g_and` with its origin (scope top.u_mid, local id g_and).
+    const mid = HierarchyNode(path: <String>['u_mid'], moduleName: 'mid');
+    const drawn = SelectedElement.cell(
+      cellId: 'top.u_mid.g_and',
+      origin: ElementOrigin(scope: mid, localId: 'g_and'),
+    );
+
+    setUp(() {
+      container
+          .read(hierarchyTreeProvider.notifier)
+          .setModel(
+            NetlistModel.fromJson(
+              jsonDecode(
+                    File(
+                      'test/fixtures/cone/cone_two_level.json',
+                    ).readAsStringSync(),
+                  )
+                  as Map<String, Object?>,
+            ),
+          );
+    });
+
+    test('moves to its scope, roots the cone on its local id, and keeps '
+        'the direction, depth and Stay in this scope of the cone on show', () {
+      final top = container.read(hierarchyTreeProvider).selected!;
+      expect(top.path, isEmpty);
+      controller
+        ..enter(root: const SelectedElement.cell(cellId: 'g_out'))
+        ..setDirection(ConeViewDirection.fanInAndFanOut)
+        ..setDepth(6)
+        ..setStayInScope(true);
+      expect(controller.enter(root: drawn), isTrue);
+      expect(container.read(hierarchyTreeProvider).selected, mid);
+      expect(
+        shown(),
+        const ConeViewRequest(
+          scope: mid,
+          root: SelectedElement.cell(cellId: 'g_and'),
+          direction: ConeViewDirection.fanInAndFanOut,
+          depth: 6,
+          stayInScope: true,
+        ),
+      );
+      // The selection is the element in its own scope, with no origin: the
+      // drawn id would name nothing there.
+      expect(
+        container.read(selectedElementProvider).primary,
+        const SelectedElement.cell(cellId: 'g_and'),
+      );
+    });
+
+    test('a root whose scope is not in the design changes nothing', () {
+      controller.enter(root: const SelectedElement.cell(cellId: 'g_out'));
+      final before = shown();
+      const gone = SelectedElement.cell(
+        cellId: 'top.u_gone.g',
+        origin: ElementOrigin(
+          scope: HierarchyNode(path: <String>['u_gone'], moduleName: 'gone'),
+          localId: 'g',
+        ),
+      );
+      expect(controller.enter(root: gone), isFalse);
+      expect(shown(), before);
+    });
   });
 
   group('revealTargetOf', () {

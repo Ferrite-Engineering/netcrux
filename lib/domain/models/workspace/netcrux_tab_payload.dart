@@ -38,6 +38,7 @@ class NetcruxTabPayload {
     this.sessionExportPath,
     this.libertyFiles,
     this.blackBoxMissingModules,
+    this.overlayFiles,
   });
 
   /// Canonical empty payload — used as the default for "+"-button tabs and
@@ -121,11 +122,18 @@ class NetcruxTabPayload {
   /// Project As, exactly as [libertyFiles] is.
   final bool? blackBoxMissingModules;
 
+  /// The tab's overlay files (File > Load Overlay…, or an `overlay` a peer
+  /// sent), by path, in the order they were loaded; `null` when it has none.
+  /// A restore reads each again, so a report a tool rewrote shows as it is
+  /// now, and one that is gone is said in Diagnostics.
+  final List<String>? overlayFiles;
+
   /// Returns a copy with the given fields replaced. Pass `null` for value
   /// fields to leave them; pass explicit empty collections to clear them.
   /// Pass `clearProjectFilePath` / `clearSelection` / `clearOverlayMode` /
   /// `clearSessionExportPath` / `clearLibertyFiles` /
-  /// `clearBlackBoxMissingModules` to set the corresponding field to `null`.
+  /// `clearBlackBoxMissingModules` / `clearOverlayFiles` to set the
+  /// corresponding field to `null`.
   NetcruxTabPayload copyWith({
     List<String>? sourceFiles,
     String? topModule,
@@ -140,12 +148,14 @@ class NetcruxTabPayload {
     String? sessionExportPath,
     List<String>? libertyFiles,
     bool? blackBoxMissingModules,
+    List<String>? overlayFiles,
     bool clearProjectFilePath = false,
     bool clearSelection = false,
     bool clearOverlayMode = false,
     bool clearSessionExportPath = false,
     bool clearLibertyFiles = false,
     bool clearBlackBoxMissingModules = false,
+    bool clearOverlayFiles = false,
   }) {
     return NetcruxTabPayload(
       sourceFiles: sourceFiles == null
@@ -179,6 +189,11 @@ class NetcruxTabPayload {
       blackBoxMissingModules: clearBlackBoxMissingModules
           ? null
           : (blackBoxMissingModules ?? this.blackBoxMissingModules),
+      overlayFiles: clearOverlayFiles
+          ? null
+          : overlayFiles == null
+          ? this.overlayFiles
+          : List<String>.unmodifiable(overlayFiles),
     );
   }
 
@@ -214,6 +229,10 @@ class NetcruxTabPayload {
     if ((a == null) != (b == null)) return false;
     if (a != null && !_listEquals(a, b!)) return false;
     if (other.blackBoxMissingModules != blackBoxMissingModules) return false;
+    final c = other.overlayFiles;
+    final d = overlayFiles;
+    if ((c == null) != (d == null)) return false;
+    if (c != null && !_listEquals(c, d!)) return false;
     return true;
   }
 
@@ -232,6 +251,7 @@ class NetcruxTabPayload {
     selectionJson == null ? 0 : selectionJson!.length,
     libertyFiles == null ? null : Object.hashAll(libertyFiles!),
     blackBoxMissingModules,
+    overlayFiles == null ? null : Object.hashAll(overlayFiles!),
   );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {

@@ -16,7 +16,10 @@ The server speaks MCP over stdin and stdout. Every path a tool receives must be
 inside `--root` (the working directory when omitted), and so must every file a
 `.crux-project` manifest or a `.f` filelist names; a path outside it, a
 symbolic link that leads outside it, or a network path is refused and never
-opened. The server writes nothing into the tree and opens no listening socket.
+opened. The server writes nothing into the tree except the SVG file a
+`render` call names and what `add_note` writes (one note file in the design's
+notes folder), each of which must be inside `--root` too, and it opens no
+listening socket.
 
 Its only network traffic is a usage count: for each tool call, the tool's
 name, its outcome and how long it took, never an argument, a path or a name
@@ -32,13 +35,18 @@ with `--json`:
 netcrux info rtl/top.sv rtl/alu.sv --json
 netcrux search build/top.json fifo --kind cell --json
 netcrux connections design.crux-project top.u_core.alu_y --json
+netcrux render build/top.json --cone top.u_core.alu_y --svg alu_y.svg --json
+netcrux notes design.crux-project --open --json
+netcrux add-note design.crux-project --target top.u_core.u_fifo --text "Check the full flag" --author agent --json
 ```
 
 A tool's text is byte for byte what the command writes, so a script and an
 agent read the same document.
 
-NetCrux Pro's binary, `netcrux_pro`, serves the same three tools and two
-more, `cone` and `trace_x`:
+NetCrux Pro's binary, `netcrux_pro`, serves `info`, `search`, `connections`
+and `render` and two more, `cone` and `trace_x`; it runs `notes` and
+`add-note` as commands but does not list them over MCP (use `netcrux mcp`
+for those):
 
 ```
 netcrux_pro mcp --root <project directory> [--license-file <path>]
@@ -49,8 +57,8 @@ netcrux_pro trace-x build/top.json top.u_core.result --json
 The two need a Pro license, read on every call from `--license-file`, then
 the `NETCRUX_LICENSE_FILE` environment variable, then the `license` of the
 organization's `.crux-policy.json`, and checked offline. Below Pro each
-answers `licence_error` and runs nothing; the three free tools answer at
-every tier.
+answers `licence_error` and runs nothing; the free tools answer at every
+tier.
 
 ## The design
 
@@ -64,8 +72,9 @@ Every tool takes the same two inputs:
   marks.
 
 A filelist's `+define+` and `+incdir+` are passed on. A Liberty cell library
-is not read by the command line: give a design that uses one as a Yosys JSON
-netlist. A `.netcrux-project`, a session or a workspace is not read either.
+is not read as a design file: give a design that uses one as a Yosys JSON
+netlist, or give the library to `render` with `--liberty` on the command
+line. A `.netcrux-project`, a session or a workspace is not read either.
 
 The server keeps the two designs it read last, so several calls about one
 design elaborate it once. It keeps them by the files' full paths and the
@@ -101,6 +110,7 @@ match the element's own name in its module (`alu_y`).
 | `info` | The top module, the number of modules, the cells and named nets of every module (each module counted once), and the instances in pre-order with each one's module and cell count | 200 instances |
 | `search` | Cells, nets, ports or modules (`kind`) whose name contains the query, ignoring case, or matches it as a glob with `glob: true`: each one's path, module, type (a cell's type, a port's direction) and width, and its location | `limit`: default 50, at most 500 |
 | `connections` | For a cell, each pin with its direction and the net on it; for a net, the pins that drive it and the pins it drives, each with its location. One step, inside the module that holds it | 500 pins |
+| `render` | Writes the SVG file `svg` names: the cone of each `cone` (a cell, a cell pin `<cell>.<pin>`, a net or a port; fan-in, two levels), each `net` with its driver and loads, each `instance` with the cells one step either side, or, with none of these, the whole top scope, drawn and laid out as the desktop app draws them. Returns the file written and, for each scope drawn, its module, targets and counts | 40,000 cells a scope; SVG only |
 
 A port of the module appears among a net's drivers (an input) or loads (an
 output) with `cell` set to the instance's own path. A net on a pin is written
@@ -110,6 +120,54 @@ A bit is named by the index the source declares, as the HDL and a waveform
 name it: for `input [31:2] a`, `assign y = ~a[5:2]` reads `top.a[5:2]`, and
 the bits of `a` run from `a[2]` to `a[31]`; for `input [0:7] b`, a part
 select reads up-to, `top.b[2:5]`.
+
+A `render` picture is evidence a person can look at: attach it beside the
+citation, not in its place. Every cell, module port, net and scope in the SVG
+is a `<g>` whose `data-path` is its hierarchical name, `data-driver` the pins
+that drive it (`top.u_core.u_alu.Y`; for a bus every distinct driver of its
+bits, least significant bit first, separated by spaces, such as
+`top.a.Q top.b.Q`; empty for a cell or a scope) and `data-model` its module
+or cell type, so a tool reads the drawing back
+without its geometry. The command line also takes `--direction
+fanin|fanout|both`, `--depth` (1 to 8), `--scope`, `--liberty` (gate shapes
+from a cell library), `--fanout-limit` and `--fanout-group
+cell-type|module|pin-role` (a net with more sinks than the limit, 32 by
+default, draws its first sinks and the rest as summary boxes, each a
+`<g class="fanout-summary">` with `data-net` and `data-count`; `0` leaves it
+unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`.
+Several `--cone` targets in one scope are drawn as several traces: each
+cone's cells and wires get a mark in its own colour in a
+`<g class="traces">` (a shared wire striped, a shared cell outlined in each
+colour), and with `--legend` each cone's line carries a swatch of it. It
+writes no PNG: convert the SVG if you need one.
+### Review notes
+
+| Tool | Returns | Limits |
+|---|---|---|
+| `notes` | The review notes kept beside the design (`folder`, `exists`): each note's id, `target` (`kind`, `id`, `module`, `bit` for a net), hierarchical `name`, title, text, author, times, `replies`, `resolved`, and `status`: `anchored`, `drifted` (its element changed), `missing` (its element is gone; the note is kept) or `scope`; `same_design` compares the design it was written against. `open: true` lists only open threads | 500 notes |
+| `add_note` | Writes a note on a cell or net (`target`, named as `connections` takes it; a net of more than one bit with its bit, `top.u.data[3]`) or a reply to a note (`reply_to`, its id), with `text` in Markdown, into the design's notes folder, and returns the note and the file `written` | One file |
+
+`add_note` is the one tool that writes. It writes only
+`<design file>.netcrux-notes/<id>.json`, and only a person reads it, in the
+NetCrux app's Annotations tab: use it to leave a finding or a question on an
+element for someone to check, never as a verdict. Sign it with `author`
+(your name as an agent); without it the note is unsigned. A `text` or
+`title` may start with `-`, as a Markdown list does. A reply to a note whose file has git
+conflict markers is refused (`note.unreadable`) and nothing is written.
+
+To show findings on the picture, write an overlay file and pass it as
+`overlay` (the command line repeats `--overlay`): JSON with `"version": 1`
+and `items`, each naming a cell, pin or net by the hierarchical name the
+other tools return (`{"kind": "net", "path": "top.u.data", "bit": 3}`, the
+bit by its declared index) with any of `color` (`#rrggbb` or `#rrggbbaa`),
+`width`, `fill` (cells), `label`, `severity` (`error`, `warning`, `info`)
+and `message`. The format is NetCrux's `reference/overlay-format` page. A
+file that does not follow it is `input_error` (`overlay.malformed`) naming
+the line; an item the design does not have is a warning
+(`overlay.unresolved`) and the rest are drawn, each mark a
+`<g class="overlay-mark">` with `data-kind`, `data-path` and
+`data-severity`. A person sees the same file in the desktop app with File >
+Load Overlay….
 
 NetCrux Pro adds two, which read the same design and the same names:
 
@@ -192,9 +250,13 @@ filelist, a manifest, or two or more source files, or as one source file with
 a `top` other than the one Yosys picks for that file by itself (a link opens
 one file alone and names no top, so it would show another design), the
 schematic does not draw the element (a net nothing is connected to), or the
-netlist marks no top module. Give a Yosys JSON netlist or a single source file
-when you want links, and leave out `top` unless you need another module. The location still names the file and the element, and `src` the
-source line; for a design given as source files, `file` is the source that
+netlist marks no top module. When the cause is the design's shape (several
+sources, a filelist, a manifest, or another `top`), the answer carries one
+`link.unavailable` warning that says which, with the fix. Give a Yosys JSON
+netlist (`yosys -p 'read_verilog -sv a.sv b.sv; prep -top t; write_json
+design.json'`) or a single source file when you want links, and leave out
+`top` unless you need another module. The location still names the file and
+the element, and `src` the source line; for a design given as source files, `file` is the source that
 declares the element (`src`'s file), not the first file you passed. A design
 given as a filelist or a manifest is named by that file. A module found by
 `search` is located at its declaration, a source location with no link.

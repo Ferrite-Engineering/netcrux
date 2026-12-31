@@ -4,15 +4,16 @@
 import 'dart:io';
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
+import 'package:crux_material/crux_material_localizations.dart';
 import 'package:crux_workspace/crux_workspace.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/domain/models/analysis/analysis_panel_kind.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
+import 'package:netcrux/domain/models/selection/element_origin.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
 import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
 import 'package:netcrux/features/annotations/providers/annotation_drafts_provider.dart';
@@ -67,9 +68,9 @@ Future<(BuildContext, WidgetRef)> _pumpHost(
         localizationsDelegates: const <LocalizationsDelegate<Object?>>[
           L10N.delegate,
           L10N.delegate,
-          GlobalMaterialLocalizations.delegate,
+          cruxMaterialLocalizationsDelegate,
           GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+          cruxCupertinoLocalizationsDelegate,
         ],
         supportedLocales: _locales,
         home: Consumer(
@@ -177,9 +178,9 @@ Future<(BuildContext, WidgetRef, ProviderContainer)> _pumpWorkspaceHost(
           localizationsDelegates: const <LocalizationsDelegate<Object?>>[
             L10N.delegate,
             L10N.delegate,
-            GlobalMaterialLocalizations.delegate,
+            cruxMaterialLocalizationsDelegate,
             GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+            cruxCupertinoLocalizationsDelegate,
           ],
           supportedLocales: _locales,
           home: Consumer(
@@ -335,6 +336,38 @@ void main() {
         mapSelectionToAnnotationTarget(const SelectedElement.none()),
         isNull,
       );
+    });
+
+    test('maps an element of another module in a cone view to null', () {
+      // A cell of module mid drawn in a cone view of top (netcrux#104): an
+      // annotation is read in the module of the scope on show, so filing
+      // one under the drawn id would put it in the wrong module.
+      const mid = HierarchyNode(path: <String>['u_mid'], moduleName: 'mid');
+      const origin = ElementOrigin(scope: mid, localId: 'g_and');
+      for (final element in const <SelectedElement>[
+        SelectedElement.cell(cellId: 'top.u_mid.g_and', origin: origin),
+        SelectedElement.port(
+          cellId: 'top.u_mid.g_and',
+          portId: 'top.u_mid.g_and:Y',
+          portName: 'Y',
+          origin: origin,
+        ),
+        SelectedElement.boundaryPort(
+          portId: 'port:@top/a',
+          portName: 'a',
+          origin: ElementOrigin(scope: mid, localId: 'port:a'),
+        ),
+        SelectedElement.wire(
+          edgeId: '@top.u_mid/e_5_0',
+          netId: -1,
+          origin: ElementOrigin(scope: mid, localId: 'e_5_0', localNetId: 5),
+        ),
+      ]) {
+        expect(mapSelectionToAnnotationTarget(element), isNull);
+        // The same element without its origin is a target, so the null
+        // comes from the origin alone.
+        expect(mapSelectionToAnnotationTarget(element.dropOrigin), isNotNull);
+      }
     });
   });
 }

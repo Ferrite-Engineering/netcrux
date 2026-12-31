@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/file_open/file_open_service.dart';
 import 'package:path/path.dart' as p;
@@ -123,17 +123,18 @@ class _CellLibrariesDialogState extends State<CellLibrariesDialog> {
                   shrinkWrap: true,
                   children: <Widget>[
                     for (final path in _files)
-                      ListTile(
+                      CruxListRow(
                         key: ValueKey<String>('cellLibrary:$path'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
                         title: Text(p.basename(path)),
                         subtitle: Text(
                           p.dirname(path),
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: IconButton(
+                        trailing: CruxIconButton(
                           icon: const Icon(Icons.close),
+                          iconSize: 16,
+                          size: 24,
                           tooltip: l10n.cellLibrariesDialogRemove(
                             p.basename(path),
                           ),
@@ -146,10 +147,10 @@ class _CellLibrariesDialogState extends State<CellLibrariesDialog> {
             const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
+              child: CruxButton(
                 key: const ValueKey<String>('cellLibrariesAdd'),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.cellLibrariesDialogAdd),
+                icon: Icons.add,
+                label: l10n.cellLibrariesDialogAdd,
                 onPressed: _add,
               ),
             ),

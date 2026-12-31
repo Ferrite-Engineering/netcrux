@@ -4,7 +4,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/interfaces/cone_of_influence_service.dart';
 import 'package:netcrux/domain/interfaces/transitive_cone_resolver.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
+import 'package:netcrux/domain/models/netlist/hierarchy_node.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
+import 'package:netcrux/domain/models/schematic/liberty_cell_symbols.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/domain/models/trace/cone_view.dart';
 import 'package:netcrux/domain/models/trace/trace_overlay.dart';
@@ -12,12 +15,17 @@ import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dar
 import 'package:netcrux/features/project/providers/liberty_cell_providers.dart';
 import 'package:netcrux/features/project/providers/loaded_netlist_provider.dart';
 import 'package:netcrux/features/project/providers/scope_layout_gate_provider.dart';
+import 'package:netcrux/features/settings/providers/app_settings_provider.dart';
 import 'package:netcrux/features/statistics/providers/layout_timing_provider.dart';
 import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/features/viewer/services/schematic_scene_index.dart';
 import 'package:netcrux/services/custom_cell_symbols/cell_symbol_geometry_provider.dart';
+import 'package:netcrux/services/layout/elk_cone_input.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
+import 'package:netcrux/services/layout/fanout_summary_plan.dart';
+import 'package:netcrux/services/schematic/cone_crossing.dart';
+import 'package:netcrux/services/schematic/cone_drawing.dart';
 import 'package:netcrux/services/schematic/cone_membership.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 import 'package:netcrux/services/schematic/schematic_scope_module.dart';
@@ -87,6 +95,16 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   // is laid out once, with its gate symbols, rather than first as boxes.
   final liberty = await ref.watch(libertyCellSymbolsProvider.future);
 
+  // The high-fanout limit and grouping (Settings, Engines): a change lays
+  // the scope out again, since the nets above the limit get a new input.
+  // Until the settings are read, the defaults.
+  final fanout = ref.watch(
+    appSettingsProvider.select(
+      (settings) =>
+          settings.value?.fanoutSummaryOptions ?? const FanoutSummaryOptions(),
+    ),
+  );
+
   final graph = SchematicGraphBuilder(liberty: liberty).build(model, node);
   if (graph.isEmpty) return LaidOutGraph.empty;
 
@@ -116,15 +134,58 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   ref.onDispose(service.cancelInFlightLayout);
 
   TraceOverlay? members;
+  ConeDrawing? drawing;
+  var crossingFellBack = false;
   if (coneHere != null && coneDepth != null) {
-    members = coneViewMembership(
-      graph,
-      coneHere.root,
-      direction: coneHere.direction,
-      depth: coneDepth,
-    );
+    // Unless the user chose Stay in this scope, the cone follows the signal
+    // through module ports (netcrux#104). A cone that never left the scope,
+    // or one whose drawn ids would collide, is the walk in one scope, laid
+    // out exactly as before; the second is recorded on the extent, so the
+    // bar shows Stay in this scope on rather than claim a crossing.
+    if (!coneHere.stayInScope) {
+      final graphs = coneScopeGraphsOf(model, node, graph, liberty);
+      final crossing = _drawCrossing(
+        crossingConeViewMembership(
+          graphs,
+          coneHere.root,
+          direction: coneHere.direction,
+          depth: coneDepth,
+        ),
+        graphs,
+        model,
+        liberty,
+      );
+      drawing = crossing.drawing;
+      crossingFellBack = crossing.fellBack;
+    }
+    if (drawing == null) {
+      members = coneViewMembership(
+        graph,
+        coneHere.root,
+        direction: coneHere.direction,
+        depth: coneDepth,
+      );
+    }
   } else if (coneHere != null && transitive != null) {
-    members = await _transitiveMembers(transitive, graph, coneHere);
+    // All levels: the Pro resolver walks the whole cone, across module
+    // boundaries unless the user chose Stay in this scope, and the crossing
+    // cone is drawn as the depth-limited one is. A cone that never left the
+    // scope, or one that cannot be drawn across scopes, is the resolver's
+    // walk in one scope, laid out exactly as before.
+    if (!coneHere.stayInScope) {
+      final graphs = coneScopeGraphsOf(model, node, graph, liberty);
+      final crossing = _drawCrossing(
+        await _transitiveCrossing(transitive, graphs, coneHere),
+        graphs,
+        model,
+        liberty,
+      );
+      drawing = crossing.drawing;
+      crossingFellBack = crossing.fellBack;
+    }
+    if (drawing == null) {
+      members = await _transitiveMembers(transitive, graph, coneHere);
+    }
   }
   // Time the pass for the statistics strip. Layout is the
   // slowest non-elaboration step in the pipeline, and on a large scope
@@ -136,6 +197,45 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
   // `AsyncValue.isLoading` — a second flag could only ever disagree.
   final stopwatch = Stopwatch()..start();
   try {
+    if (drawing != null && coneHere != null) {
+      // Each scope's nets above the high-fanout limit draw their first
+      // sinks and summary boxes in the scope's frame, as in a cone of one
+      // scope; the boxes are placed once the engine has placed the stacks.
+      final parts = buildElkConeLayoutParts(
+        drawing.scopes,
+        symbols: symbols,
+        liberty: liberty,
+        fanout: fanout,
+      );
+      final layout = await service.layoutCone(
+        parts.input,
+        (resultJson) =>
+            expandFanoutStacks(parseElkConeLayout(resultJson), parts.fanouts),
+      );
+      ref.read(layoutTimingProvider.notifier).completed(stopwatch.elapsed);
+      final laidOut = LaidOutGraph(
+        graph: drawing.graph,
+        layout: layout,
+        symbolCells: <String, Set<String>>{
+          for (final scope in drawing.scopes)
+            for (final entry in symbolCellAnchoredPorts(
+              scope.module,
+              symbols,
+            ).entries)
+              if (scope.only.cellIds.contains(entry.key) &&
+                  !scope.frameInstances.contains(entry.key))
+                '${scope.cellPrefix}${entry.key}': entry.value,
+        },
+        cone: ConeViewExtent(
+          request: coneHere,
+          scopeCellCount: graph.cells.length,
+          frames: drawing.frames,
+          origins: drawing.origins,
+        ),
+      );
+      await SchematicSceneIndex.warm(laidOut);
+      return laidOut;
+    }
     // The same module the graph builder draws from, so every pin it adds
     // for a declared-but-unconnected port has a place, and the cells it
     // hides take no room.
@@ -145,6 +245,7 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
       patched,
       symbols: symbols,
       liberty: liberty,
+      fanout: fanout,
       only: members == null
           ? null
           : ElkSubgraph(
@@ -172,6 +273,7 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
           : ConeViewExtent(
               request: coneHere,
               scopeCellCount: graph.cells.length,
+              crossingFellBack: crossingFellBack,
             ),
     );
     // The scene index the painter, the hit-tester and the keyboard
@@ -191,6 +293,72 @@ Future<LaidOutGraph> currentLaidOutGraph(Ref ref) async {
     // panel shows the underlying cause.
     rethrow;
   }
+}
+
+/// The graphs a cone or a trace walks across module boundaries from [scope]
+/// of [model], whose schematic is [graph]: every other scope's schematic is
+/// built, with the same cell libraries, only when the walk enters it, so a
+/// scope held back for its size never has a neighbour laid out whole.
+ConeScopeGraphs coneScopeGraphsOf(
+  NetlistModel model,
+  HierarchyNode scope,
+  SchematicGraph graph,
+  LibertyCellSymbols liberty,
+) {
+  final builder = SchematicGraphBuilder(liberty: liberty);
+  return ConeScopeGraphs(
+    model: model,
+    scope: scope,
+    scopeGraph: graph,
+    build: (node) => builder.build(model, node),
+  );
+}
+
+/// The drawing of [cone], walked across module boundaries over [graphs].
+/// The drawing is null when the cone never left the scope, or when it left
+/// but cannot be drawn across scopes ([coneDrawing]; then [fellBack] is
+/// true): the cone is then the walk in one scope.
+({ConeDrawing? drawing, bool fellBack}) _drawCrossing(
+  CrossingCone cone,
+  ConeScopeGraphs graphs,
+  NetlistModel model,
+  LibertyCellSymbols liberty,
+) {
+  if (!cone.crossesScopes) return (drawing: null, fellBack: false);
+  final drawing = coneDrawing(
+    cone,
+    graphs,
+    moduleOf: (node) {
+      final module = node.resolve(model);
+      return module == null
+          ? null
+          : schematicScopeModule(model, module, liberty: liberty);
+    },
+  );
+  return (drawing: drawing, fellBack: drawing == null);
+}
+
+/// The whole cone of [request] across module boundaries, walked by
+/// [resolver] over [graphs] fan-in, or fan-in and fan-out together.
+Future<CrossingCone> _transitiveCrossing(
+  TransitiveConeResolver resolver,
+  ConeScopeGraphs graphs,
+  ConeViewRequest request,
+) async {
+  final fanIn = await resolver.resolveCrossing(
+    graphs,
+    request.root,
+    ConeOfInfluenceMode.fanin,
+  );
+  if (request.direction == ConeViewDirection.fanIn) return fanIn;
+  return unionCrossingCones(
+    fanIn,
+    await resolver.resolveCrossing(
+      graphs,
+      request.root,
+      ConeOfInfluenceMode.fanout,
+    ),
+  );
 }
 
 /// The whole cone of [request] in [graph], walked by [resolver] fan-in, or

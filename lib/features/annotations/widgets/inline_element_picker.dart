@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
@@ -47,8 +47,7 @@ class _InlineElementPickerState extends ConsumerState<InlineElementPicker> {
         : _buildCandidates(graph);
     final filtered = _filter(candidates, _query);
 
-    // Two-line rows are held at the desktop token height by the list itself:
-    // a dense two-line ListTile sizes to its text.
+    // Two-line rows are held at the desktop token height by the list itself.
     final rowHeight = CruxDesktopTokens.of(context)?.twoLineRowHeight;
     return CruxDialog(
       title: l10n.inlineElementPickerTitle,
@@ -59,14 +58,11 @@ class _InlineElementPickerState extends ConsumerState<InlineElementPicker> {
         height: 420,
         child: Column(
           children: <Widget>[
-            TextField(
+            CruxTextField(
               controller: _searchController,
               autofocus: true,
-              decoration: InputDecoration(
-                hintText: l10n.inlineElementPickerSearchHint,
-                prefixIcon: const Icon(Icons.search, size: 16),
-                isDense: true,
-              ),
+              placeholder: l10n.inlineElementPickerSearchHint,
+              leading: const Icon(Icons.search, size: 16),
               onChanged: (value) => setState(() => _query = value.trim()),
             ),
             const SizedBox(height: 8),
@@ -83,8 +79,7 @@ class _InlineElementPickerState extends ConsumerState<InlineElementPicker> {
                       itemExtent: rowHeight,
                       itemBuilder: (_, i) {
                         final candidate = filtered[i];
-                        return ListTile(
-                          dense: true,
+                        return CruxListRow(
                           leading: Icon(_iconFor(candidate.kind), size: 16),
                           title: Text(candidate.label),
                           subtitle: Text(

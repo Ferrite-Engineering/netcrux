@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:netcrux/domain/interfaces/annotation_store.dart';
 import 'package:netcrux/domain/models/annotation.dart';
+import 'package:netcrux/services/session/annotation_deletions.dart';
 import 'package:netcrux/services/session/annotation_state.dart';
 
 /// In-session implementation of [AnnotationStore].
@@ -66,6 +67,9 @@ class InSessionAnnotationStore implements AnnotationStore {
     if (i < 0) return;
     final updated = List<Annotation>.of(current.annotations)..removeAt(i);
     _notifier.setAnnotations(updated);
+    // A note the user deletes loses its file when the design keeps its
+    // notes in a folder; nothing else deletes a note file.
+    _ref.read(annotationDeletionsProvider.notifier).record(id);
   }
 
   @override
