@@ -85,7 +85,7 @@ Several items on one element are combined in order, a later file's after an earl
 - While a fan-in, fan-out or cone trace dims the rest of the schematic, marks on dimmed elements are drawn faint, so the trace still reads.
 - Labels and badges are drawn once the schematic is zoomed in far enough to read cell names.
 - **Export as SVG…** and `netcrux render` write the marks with the file's own colours: one `<g class="overlay">` element, holding a `<g class="overlay-mark">` for each marked element with `data-kind`, `data-path` and `data-severity`. **Export as PNG…** shows them as the canvas does.
-- A cone view that crosses module boundaries does not show the marks.
+- A [cone view that crosses module boundaries](../tracing.md#cone-view-across-modules) shows the marks of every module it is drawn over: a mark on a cell, pin or net of a module the cone entered is drawn inside that module's frame, and a mark on a port of such a module is drawn on the pin of the frame where the cone uses it.
 
 ## Kept with the tab
 

@@ -47,7 +47,7 @@ A clock, reset or enable net can reach hundreds or thousands of cells. Drawing a
 - **Group the boxes** by cell type (the default), by the module a sink sits in (read from the instance path in its name, as in a design Yosys has flattened), or by pin role: clock, reset, enable or data. A cell-library cell's role comes from its Liberty data sheet, so an integrated clock gate's clock pin is a clock, and from the pin's name where the data sheet leaves it open; a Yosys flip-flop's comes from its port names (`CLK`, `ARST`, `EN`, ...).
 - **Change the limit or turn boxes off** in `Settings → Engines → High fan-out nets`. With **Off**, a net with more than 32 wires is not drawn at all, as before 2.1.
 
-Summary boxes appear in the whole-scope view, in a [Cone View](tracing.md#cone-view) that stays in one scope, in an SVG or PNG export, and in a drawing by [`netcrux render`](cli/headless.md#render), which takes the limit and the grouping as `--fanout-limit` and `--fanout-group`. A cone view drawn across module boundaries does not show them yet: there a net above the limit is not drawn.
+Summary boxes appear in the whole-scope view, in a [Cone View](tracing.md#cone-view), in an SVG or PNG export, and in a drawing by [`netcrux render`](cli/headless.md#render), which takes the limit and the grouping as `--fanout-limit` and `--fanout-group`. In a cone view drawn [across module boundaries](tracing.md#cone-view-across-modules), a net of a module the cone entered gets its boxes inside that module's frame, and a row of a box selects the pin in its own module, with its full hierarchical path.
 
 ## Search Design {#search}
 
