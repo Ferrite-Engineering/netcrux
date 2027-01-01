@@ -524,6 +524,95 @@ void main() {
     });
   });
 
+  group('a design of Liberty libraries only: refused with a document, as '
+      'every command refuses it', () {
+    // Two `.lib` files and nothing else name no notes folder
+    // (reviewNotesAnchorForArguments gives null). The design open refuses
+    // them with `design.liberty_unsupported` and exit 65, as `info` does.
+    late String a;
+    late String b;
+
+    setUp(() {
+      a = p.join(root.path, 'a.lib');
+      b = p.join(root.path, 'b.lib');
+      File(a).writeAsStringSync('library (a) { }\n');
+      File(b).writeAsStringSync('library (b) { }\n');
+    });
+
+    void expectLibertyRefusal(String text, {String? reason}) {
+      expect(_doc(text)['outcome'], 'input_error', reason: reason);
+      expect(
+        _diagnostics(text).map((d) => d['code']),
+        contains('design.liberty_unsupported'),
+        reason: reason,
+      );
+    }
+
+    test('on the command line: the input_error document and exit 65', () async {
+      for (final argv in <List<String>>[
+        <String>['notes', a, b, '--json'],
+        <String>[
+          'add-note',
+          a,
+          b,
+          '--target',
+          'x',
+          '--text',
+          'y',
+          '--json',
+        ],
+      ]) {
+        final (text, code) = await _command(argv);
+        expect(code, 65, reason: argv.join(' '));
+        expectLibertyRefusal(text, reason: argv.join(' '));
+      }
+      expect(
+        Directory(root.path).listSync().map((e) => p.basename(e.path)).toSet(),
+        <String>{'counter.json', 'a.lib', 'b.lib'},
+        reason: 'nothing written',
+      );
+    });
+
+    test('over MCP: a tool result carrying the same document, never a '
+        'JSON-RPC error', () async {
+      for (final (tool, arguments) in <(String, Map<String, Object?>)>[
+        (
+          'notes',
+          <String, Object?>{
+            'design': <String>['a.lib', 'b.lib'],
+          },
+        ),
+        (
+          'add_note',
+          <String, Object?>{
+            'design': <String>['a.lib', 'b.lib'],
+            'target': 'x',
+            'text': 'y',
+          },
+        ),
+      ]) {
+        final line = await _cli()
+            .server(root: root.path)
+            .handleLine(
+              jsonEncode(<String, Object?>{
+                'jsonrpc': '2.0',
+                'id': 1,
+                'method': 'tools/call',
+                'params': <String, Object?>{
+                  'name': tool,
+                  'arguments': arguments,
+                },
+              }),
+            );
+        final response = jsonDecode(line!) as Map<String, Object?>;
+        expect(response['error'], isNull, reason: '$tool: $line');
+        final (text, isError) = await _tool(root.path, tool, arguments);
+        expect(isError, isTrue, reason: tool);
+        expectLibertyRefusal(text, reason: tool);
+      }
+    });
+  });
+
   group('confinement (rule 7): refused, nothing read, nothing written', () {
     test('a notes folder that is a link out of the root', () async {
       final outside = Directory.systemTemp.createTempSync('netcrux_notes_out_');
@@ -554,6 +643,59 @@ void main() {
         );
       }
       expect(outside.listSync(), isEmpty);
+    });
+
+    test('a link planted in the notes folder at the temporary name: '
+        'notes.write_failed, nothing written out of the root', () async {
+      final outside = Directory.systemTemp.createTempSync('netcrux_notes_out_');
+      addTearDown(() => outside.deleteSync(recursive: true));
+      final aim = p.join(outside.path, 'planted.json');
+      Directory(folder).createSync();
+      final planted = p.join(folder, '.an-$_nowMillis-0.json.$pid.fixed.tmp');
+      Link(planted).createSync(aim);
+      final cli = NetCruxCli(
+        commands: <NetCommand>[
+          ...openCoreNetCommands(),
+          ...openCoreNoteCommands(clock: () => _now, tempSuffix: () => 'fixed'),
+        ],
+        reader: NetDesignReader(elaborator: FakeElaborator.failing()),
+        telemetry: () => null,
+      );
+      final line = await cli
+          .server(root: root.path)
+          .handleLine(
+            jsonEncode(<String, Object?>{
+              'jsonrpc': '2.0',
+              'id': 1,
+              'method': 'tools/call',
+              'params': <String, Object?>{
+                'name': 'add_note',
+                'arguments': <String, Object?>{
+                  'design': <String>['counter.json'],
+                  'target': 'top.q_reg',
+                  'text': 'x',
+                },
+              },
+            }),
+          );
+      final result =
+          (jsonDecode(line!) as Map<String, Object?>)['result']!
+              as Map<String, Object?>;
+      final text =
+          ((result['content']! as List<Object?>).single!
+                  as Map<String, Object?>)['text']!
+              as String;
+      expect(result['isError'], isTrue, reason: text);
+      expect(_doc(text)['outcome'], 'input_error');
+      expect(_diagnostics(text).last['code'], 'notes.write_failed');
+      expect(File(aim).existsSync(), isFalse, reason: 'nothing outside');
+      expect(outside.listSync(), isEmpty);
+      expect(Link(planted).existsSync(), isTrue, reason: 'left alone');
+      expect(
+        Directory(folder).listSync().map((e) => e.path).toSet(),
+        <String>{planted},
+        reason: 'no note and no temporary file written',
+      );
     });
 
     test('a design outside the root', () async {
