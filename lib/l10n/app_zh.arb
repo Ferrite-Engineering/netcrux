@@ -3206,7 +3206,7 @@
   "annotationThreadReplyHint": "回复",
   "annotationThreadReplyButton": "添加回复",
   "annotationThreadUnsigned": "未署名",
-  "annotationThreadSetName": "在设置中填写名称即可为回复署名。",
+  "annotationThreadSetName": "在“设置 > 通用”中填写“笔记署名”即可为回复署名。",
   "annotationCalloutReplyTooltip": "在注释面板中回复",
   "traceLegendTitle": "追踪",
   "@traceLegendTitle": {

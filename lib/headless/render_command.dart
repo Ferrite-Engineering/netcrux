@@ -217,13 +217,13 @@ class RenderCommand extends NetCommand {
       )
       ..addOption(
         'theme',
-        help: "The app theme's colours: dark (the default) or light.",
+        help: "The app theme's colors: dark (the default) or light.",
         valueHelp: 'theme',
       )
       ..addMultiOption(
         'overlay',
         help:
-            'An overlay file (JSON): cells, pins and nets to colour, label '
+            'An overlay file (JSON): cells, pins and nets to color, label '
             'and flag, as File > Load Overlay draws them. An item the design '
             'does not have is a warning. Repeatable.',
         valueHelp: 'file',

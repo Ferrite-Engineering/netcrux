@@ -3206,7 +3206,7 @@
   "annotationThreadReplyHint": "返信",
   "annotationThreadReplyButton": "返信を追加",
   "annotationThreadUnsigned": "署名なし",
-  "annotationThreadSetName": "返信に署名するには、設定で名前を指定してください。",
+  "annotationThreadSetName": "返信に署名するには、設定 > 一般 の「ノートの署名名」を入力してください。",
   "annotationCalloutReplyTooltip": "注釈パネルで返信",
   "traceLegendTitle": "トレース",
   "@traceLegendTitle": {

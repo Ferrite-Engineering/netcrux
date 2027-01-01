@@ -31,6 +31,11 @@ import 'package:netcrux/services/session/annotation_state.dart';
 
 String _name = '';
 
+/// The hint under the reply field while no name is set: the exact control,
+/// by its Settings path and label.
+const String _setNameHint =
+    'To sign replies, fill in "Your name on notes" in Settings > General.';
+
 class _Settings extends AppSettingsNotifier {
   @override
   Future<AppSettings> build() async =>
@@ -144,7 +149,7 @@ void main() {
     );
     await menu(tester, 'an-1-0', 'Reply');
     expect(
-      find.text('Set your name in Settings to sign replies.'),
+      find.text(_setNameHint),
       findsNothing,
     );
     await tester.enterText(
@@ -167,7 +172,7 @@ void main() {
     await pump(tester, <Annotation>[_note('an-1-0')]);
     await menu(tester, 'an-1-0', 'Reply');
     expect(
-      find.text('Set your name in Settings to sign replies.'),
+      find.text(_setNameHint),
       findsOneWidget,
     );
     await tester.enterText(

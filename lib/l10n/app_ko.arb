@@ -3206,7 +3206,7 @@
   "annotationThreadReplyHint": "답글",
   "annotationThreadReplyButton": "답글 추가",
   "annotationThreadUnsigned": "서명 없음",
-  "annotationThreadSetName": "답글에 서명하려면 설정에서 이름을 지정하십시오.",
+  "annotationThreadSetName": "답글에 서명하려면 설정 > 일반에서 '노트에 표시할 이름'을 입력하십시오.",
   "annotationCalloutReplyTooltip": "주석 패널에서 답글",
   "traceLegendTitle": "추적",
   "@traceLegendTitle": {

@@ -4441,9 +4441,9 @@
   "@annotationThreadUnsigned": {
     "description": "Shown in place of an author for a reply written with no name set."
   },
-  "annotationThreadSetName": "Set your name in Settings to sign replies.",
+  "annotationThreadSetName": "To sign replies, fill in \"Your name on notes\" in Settings > General.",
   "@annotationThreadSetName": {
-    "description": "Hint under the reply field while no name is set in Settings, General."
+    "description": "Hint under the reply field while no name is set in Settings > General (Your name on notes). Names the settingsTitle > settingsGeneralSection path and the settingsNoteAuthorNameLabel field with their own translations."
   },
   "annotationCalloutReplyTooltip": "Reply in the Annotations panel",
   "@annotationCalloutReplyTooltip": {
