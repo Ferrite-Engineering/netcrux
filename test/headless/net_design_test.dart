@@ -763,6 +763,31 @@ void main() {
       expect(reader.heldKeys, hasLength(2));
     });
 
+    test('another top is another design, with one note fingerprint', () async {
+      final source = write('top.v', 'module top; endmodule\n');
+      final inA = await resolveNetDesign(<String>[source], top: 'a');
+      final inB = await resolveNetDesign(<String>[source], top: 'b');
+      // A different top elaborates a different design: the document's
+      // fingerprint and the reader's key tell them apart.
+      expect(
+        netDesignFingerprint(inA)!.value,
+        isNot(netDesignFingerprint(inB)!.value),
+      );
+      expect(
+        netDesignHeldKey(inA, netDesignFingerprint(inA)!),
+        isNot(netDesignHeldKey(inB, netDesignFingerprint(inB)!)),
+      );
+      // A review note compares on the files alone, as the app stamps it.
+      expect(
+        netDesignNoteFingerprint(inA)!.value,
+        netDesignNoteFingerprint(inB)!.value,
+      );
+      expect(
+        netDesignNoteFingerprint(inA)!.value,
+        netDesignFingerprint(await resolveNetDesign(<String>[source]))!.value,
+      );
+    });
+
     test('another include directory is another design', () async {
       final yosys = FakeElaborator.writing(netlist);
       final reader = NetDesignReader(elaborator: yosys);

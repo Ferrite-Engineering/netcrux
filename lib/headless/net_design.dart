@@ -188,6 +188,7 @@ class NetDesignInput {
     required this.citation,
     required this.linked,
     this.top,
+    this.declaredTop,
     this.netlist,
     this.project,
     this.citesDeclaringFile = false,
@@ -214,6 +215,7 @@ class NetDesignInput {
     citation: citation,
     linked: linked,
     top: top,
+    declaredTop: declaredTop,
     netlist: netlist,
     project: project,
     citesDeclaringFile: citesDeclaringFile,
@@ -229,6 +231,12 @@ class NetDesignInput {
   /// The top module asked for: `--top`, or the one a manifest declares;
   /// null to take the one Yosys or the netlist marks.
   final String? top;
+
+  /// The top module the design declares itself, whatever [top] was asked
+  /// for: a `.crux-project` manifest's own top; null for sources, filelists
+  /// and netlists. A review note's fingerprint covers this top, never `--top`
+  /// ([netDesignNoteFingerprint]).
+  final String? declaredTop;
 
   /// The design's own files, in the order read: the netlist, or the
   /// sources once every filelist and manifest is expanded. The fingerprint
@@ -430,6 +438,7 @@ NetDesignInput _fromManifest(String manifest, String? top) {
         linked: false,
         noLinkReason: NetNoLinkReason.manifest,
         top: chosen,
+        declaredTop: declared,
         project: project,
       );
     case ManifestUnusable(:final reason, :final detail):
@@ -557,11 +566,33 @@ McpDesignFingerprint? netDesignFingerprint(NetDesignInput input) =>
       defines: input.project?.defines ?? const <String, String>{},
     );
 
+/// The fingerprint a review note carries for [input] (its
+/// `designFingerprint`), in the [kNetDesignFingerprintScheme]
+/// scheme; null when a file cannot be read.
+///
+/// It is the app's rule, not the document's: the files' bytes (cell
+/// libraries left out, as the app leaves them out of a tab's sources), the
+/// defines, and only the top a manifest declares ([NetDesignInput.declaredTop]),
+/// whatever `--top` asked for. So a note `add-note --top` writes and one the
+/// app writes for the same files compare as the same design, and
+/// `netcrux notes --top` judges either by the same rule. The document's
+/// `design.fingerprint` ([netDesignFingerprint]) still covers `--top`, as a
+/// different top elaborates a different design.
+McpDesignFingerprint? netDesignNoteFingerprint(NetDesignInput input) =>
+    netDesignFingerprintOf(
+      files: <String>[
+        for (final f in input.files)
+          if (!NetcruxProject.isLibertyPath(f)) f,
+      ],
+      top: input.declaredTop,
+      defines: input.project?.defines ?? const <String, String>{},
+    );
+
 /// The [kNetDesignFingerprintScheme] fingerprint of the design read from
 /// [files] (the netlist, or the sources after every filelist is expanded),
 /// with [top] asked for (null or empty for none) and [defines]; null when a
-/// file cannot be read. The app computes a note's fingerprint here too, so a
-/// note written in the app and one written by `add-note` compare.
+/// file cannot be read. A review note's fingerprint is computed here too
+/// ([netDesignNoteFingerprint], [netDesignFingerprintForApp]).
 McpDesignFingerprint? netDesignFingerprintOf({
   required List<String> files,
   required String? top,
@@ -591,17 +622,18 @@ McpDesignFingerprint? netDesignFingerprintOf({
   );
 }
 
-/// The fingerprint value `netcrux notes <anchor> --json` reports as
-/// `design.fingerprint` for a design the app opened from [anchor] (the file
-/// that names its notes folder) with [sources] and [defines]; null when a
-/// file cannot be read or there is no design.
+/// The review-note fingerprint ([netDesignNoteFingerprint]) of a design the
+/// app opened from [anchor] (the file that names its notes folder) with
+/// [sources] and [defines]; null when a file cannot be read or there is no
+/// design. `netcrux add-note` stamps the same value and `netcrux notes`
+/// compares against it, with or without `--top`.
 ///
 /// A `.crux-project` manifest, a `.f` filelist or a Yosys JSON netlist is
-/// resolved exactly as the command line resolves it, top and all. For
-/// sources the top is never part of it: the app records the top it
-/// elaborated (a session or a restored tab brings it back as if asked for),
-/// so including it would make the same files a different design after a
-/// reopen; the command line given the sources without `--top` agrees.
+/// resolved exactly as the command line resolves it. Notes compare on the
+/// files, the defines and only the top a manifest declares: never a top
+/// asked for. The app records the top it elaborated (a session or a restored
+/// tab brings it back as if asked for), so including it would make the same
+/// files a different design after a reopen.
 Future<String?> netDesignFingerprintForApp({
   required String? anchor,
   required List<String> sources,
@@ -613,7 +645,7 @@ Future<String?> netDesignFingerprintForApp({
           NetDesignFileKind.filelist ||
           NetDesignFileKind.netlist:
         try {
-          return netDesignFingerprint(
+          return netDesignNoteFingerprint(
             await resolveNetDesign(<String>[anchor]),
           )?.value;
         } on NetDesignException {
@@ -916,6 +948,7 @@ class NetDesign {
     required this.input,
     required this.engines,
     required this.fingerprint,
+    required this.noteFingerprint,
     required this.linked,
     this.noLinkReason,
     this.warnings = const <McpDiagnostic>[],
@@ -937,6 +970,11 @@ class NetDesign {
 
   /// The design's fingerprint.
   final McpDesignFingerprint? fingerprint;
+
+  /// The fingerprint a review note about this design carries and is compared
+  /// against ([netDesignNoteFingerprint]): the app's rule, which leaves out
+  /// any top asked for.
+  final McpDesignFingerprint? noteFingerprint;
 
   /// Whether locations carry a link.
   final bool linked;
@@ -1073,6 +1111,7 @@ class NetDesignReader {
       input: input,
       engines: List<McpEngine>.unmodifiable(engines),
       fingerprint: fingerprint,
+      noteFingerprint: netDesignNoteFingerprint(input),
       linked: linked,
       noLinkReason: reason,
       warnings: warnings,

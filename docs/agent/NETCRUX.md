@@ -144,7 +144,7 @@ writes no PNG: convert the SVG if you need one.
 
 | Tool | Returns | Limits |
 |---|---|---|
-| `notes` | The review notes kept beside the design (`folder`, `exists`): each note's id, `target` (`kind`, `id`, `module`, `bit` for a net), hierarchical `name`, title, text, author, times, `replies`, `resolved`, and `status`: `anchored`, `drifted` (its element changed), `missing` (its element is gone; the note is kept) or `scope`; `same_design` compares the design it was written against. `open: true` lists only open threads | 500 notes |
+| `notes` | The review notes kept beside the design (`folder`, `exists`): each note's id, `target` (`kind`, `id`, `module`, `bit` for a net), hierarchical `name`, title, text, author, times, `replies`, `resolved`, and `status`: `anchored`, `drifted` (its element changed), `missing` (its element is gone; the note is kept) or `scope`; `same_design` compares the design it was written against: its files, defines and the top a `.crux-project` declares, never `--top`, so a note written in the app and one written with `--top` compare alike. `open: true` lists only open threads | 500 notes |
 | `add_note` | Writes a note on a cell or net (`target`, named as `connections` takes it; a net of more than one bit with its bit, `top.u.data[3]`) or a reply to a note (`reply_to`, its id), with `text` in Markdown, into the design's notes folder, and returns the note and the file `written` | One file |
 
 `add_note` is the one tool that writes. It writes only

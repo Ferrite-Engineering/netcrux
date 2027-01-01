@@ -55,9 +55,10 @@ String? reviewNotesAnchorOf(Ref ref) {
   );
 }
 
-/// The `design.fingerprint` value of the design this tab shows: what
-/// `netcrux notes <anchor> --json` reports for the same files
-/// ([netDesignFingerprintForApp]), so a note written here and one written by
+/// The review-note fingerprint of the design this tab shows
+/// ([netDesignFingerprintForApp]): the value `netcrux add-note` stamps and
+/// `netcrux notes` compares for the same files, defines and manifest-declared
+/// top, whatever `--top` is given, so a note written here and one written by
 /// `add-note` compare. Computed again whenever the design is read again (a
 /// source edit reloads it). Null while it is computed, for an empty tab, and
 /// when a file cannot be read.

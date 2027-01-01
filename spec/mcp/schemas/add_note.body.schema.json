@@ -167,7 +167,7 @@
             "boolean",
             "null"
           ],
-          "description": "Whether the note was written against a design with this fingerprint; null when it recorded none."
+          "description": "Whether the note was written against the same design files, defines and manifest-declared top (a top asked for with --top is not compared, as the app does not record one); null when it recorded none."
         },
         "location": {
           "anyOf": [

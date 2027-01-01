@@ -189,9 +189,9 @@ Map<String, Object?> reviewNoteJson(
     'status': reviewNoteStatusWord(
       annotationStatusInDesign(note, design.model),
     ),
-    'same_design': fingerprint == null || design.fingerprint == null
+    'same_design': fingerprint == null || design.noteFingerprint == null
         ? null
-        : fingerprint == design.fingerprint!.value,
+        : fingerprint == design.noteFingerprint!.value,
     'location': location?.toJson(),
   };
 }
@@ -481,7 +481,7 @@ class AddNoteCommand extends NetCommand {
               kind: kind,
               targetId: id,
             ),
-            designFingerprint: design.fingerprint?.value,
+            designFingerprint: design.noteFingerprint?.value,
           );
       }
     }
