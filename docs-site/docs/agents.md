@@ -43,16 +43,16 @@ module.
 `add_note` writes only the design's [notes folder](reference/notes-format.md),
 which must be inside `--root` like every path. Name yourself in `author`; the
 note is otherwise unsigned. A note is a question or a finding for a person to
-check, not a verdict. In NetCrux 2.1 the Pro command's server below does not
-list `notes` and `add_note`; it runs both as commands, and the free
-`netcrux mcp` serves them.
+check, not a verdict. The Pro command's server below serves `notes` and
+`add_note` too, as the free `netcrux mcp` does.
 
 A `render` picture is for a person to look at beside the citation, not in its
 place. The `render` command takes more options than the tool, such as the
 cone's direction and depth and cell libraries for gate shapes: see
 [The headless command line](cli/headless.md#render).
 
-NetCrux Pro adds two, served by the Pro command, `netcrux_pro`. It is not part
+NetCrux Pro adds two, served by the Pro command, `netcrux_pro`, which also
+serves every tool above. It is not part
 of the desktop app: it comes in the Pro command-line archive on the
 [download page](https://netcrux.app/download), next to the free one.
 
