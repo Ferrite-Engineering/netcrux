@@ -109,9 +109,15 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
   ScaffoldMessengerState? _promptMessenger;
 
   /// How many source files changed while this tab had no banner to show it in
-  /// (it was in the background, or another tab's banner was up); `null` when
-  /// nothing is waiting. Asked about once the tab can ask.
+  /// (it was in the background, another tab's banner was up, or its own banner
+  /// went unanswered when focus moved away); `null` when nothing is waiting.
+  /// Asked about once the tab can ask.
   int? _pendingChanged;
+
+  /// How many source files changed, as said by the banner this tab has up;
+  /// `null` while it has none. Kept so a banner closed only because focus
+  /// moved to another tab is asked again when this tab comes forward.
+  int? _promptChanged;
 
   /// Whether the netlist began loading after the last source change was
   /// noted. A load already running when the change came read the sources
@@ -157,6 +163,7 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
     if (taken) return false;
     _reloadPromptOwner[messenger] = this;
     _promptMessenger = messenger;
+    _promptChanged = changed;
     showCruxReloadPrompt(
       context,
       message: l10n.fileChangedSnackbar(changed),
@@ -171,10 +178,13 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
     return true;
   }
 
-  /// This tab no longer has a banner up (it was answered or closed).
+  /// This tab no longer has a banner up (it was answered or closed). The
+  /// question it asked is dropped with it: an answered question is never
+  /// asked again.
   void _forgetReloadPrompt() {
     final messenger = _promptMessenger;
     _promptMessenger = null;
+    _promptChanged = null;
     if (messenger != null && identical(_reloadPromptOwner[messenger], this)) {
       _reloadPromptOwner[messenger] = null;
     }
@@ -309,8 +319,14 @@ class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
           } on Object {
             return;
           }
-          if (workspace.activeTabId != mine ||
-              !workspace.tabs.any((t) => t.id == mine)) {
+          final present = workspace.tabs.any((t) => t.id == mine);
+          if (workspace.activeTabId != mine || !present) {
+            // Focus moved away with the question unanswered: keep it, so it
+            // is asked again when this tab comes forward. A closed tab asks
+            // nothing. Read before the hide, which forgets the question.
+            if (present && _promptMessenger != null) {
+              _pendingChanged ??= _promptChanged;
+            }
             _hideReloadPrompt();
           } else if (_pendingChanged != null) {
             // In front now with a change waiting. The tab that held the

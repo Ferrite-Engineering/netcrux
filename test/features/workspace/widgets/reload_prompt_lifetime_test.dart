@@ -92,22 +92,31 @@ void main() {
     return (h, tabs[0].id, tabs[1].id);
   }
 
-  /// The watcher saw [tab]'s source change.
+  /// The watcher saw [count] of [tab]'s source files change.
   Future<void> change(
     WidgetTester tester,
     WorkspaceAppHarness h,
-    TabId tab,
-  ) async {
+    TabId tab, {
+    int count = 1,
+  }) async {
     h.tabs
         .containerFor(tab)
         .read(sourceReloadEventsProvider.notifier)
-        .publish(
-          1,
-        );
+        .publish(count);
     await frames(tester);
   }
 
   final banner = find.byKey(kCruxReloadPromptKey);
+
+  /// The banner's text for [count] changed files (app_en.arb's
+  /// `fileChangedSnackbar`), which says whose banner is up when two tabs'
+  /// changes differ in count.
+  Finder saying(int count) => find.descendant(
+    of: banner,
+    matching: find.text(
+      count == 1 ? '1 source file changed.' : '$count source files changed.',
+    ),
+  );
 
   testWidgets('a source change raises the banner', (tester) async {
     final (h, _, beta) = await bootTwoTabs(tester);
@@ -188,15 +197,70 @@ void main() {
       'about when its tab comes forward', (tester) async {
     final (h, alpha, beta) = await bootTwoTabs(tester);
     await change(tester, h, beta);
-    expect(banner, findsOneWidget);
-    await change(tester, h, alpha);
+    expect(saying(1), findsOneWidget);
+    await change(tester, h, alpha, count: 2);
+    expect(saying(1), findsOneWidget);
+
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(alpha);
+    await frames(tester);
+    expect(saying(2), findsOneWidget);
+    // It is alpha's now: closing alpha takes it down, and beta, in front
+    // again, asks its own unanswered question once more.
+    await h.root.read(netcruxWorkspaceProvider.notifier).closeTab(alpha);
+    await frames(tester);
+    expect(saying(2), findsNothing);
+    expect(saying(1), findsOneWidget);
+    await WorkspaceAppHarness.unmount(tester);
+  }, variant: macOS);
+
+  testWidgets('a banner left unanswered comes back when its tab comes '
+      'forward again', (tester) async {
+    final (h, alpha, beta) = await bootTwoTabs(tester);
+    await change(tester, h, beta);
     expect(banner, findsOneWidget);
 
     await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(alpha);
     await frames(tester);
+    expect(banner, findsNothing);
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(beta);
+    await frames(tester);
     expect(banner, findsOneWidget);
-    // It is alpha's now: closing alpha takes it down.
-    await h.root.read(netcruxWorkspaceProvider.notifier).closeTab(alpha);
+    await WorkspaceAppHarness.unmount(tester);
+  }, variant: macOS);
+
+  testWidgets('a banner answered with Ignore stays answered when its tab '
+      'comes forward again', (tester) async {
+    final (h, alpha, beta) = await bootTwoTabs(tester);
+    await change(tester, h, beta);
+    tester
+        .widget<CruxButton>(find.byKey(kCruxReloadPromptIgnoreKey))
+        .onPressed!();
+    await frames(tester);
+    expect(banner, findsNothing);
+
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(alpha);
+    await frames(tester);
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(beta);
+    await frames(tester);
+    expect(banner, findsNothing);
+    await WorkspaceAppHarness.unmount(tester);
+  }, variant: macOS);
+
+  testWidgets('a banner answered by a load stays answered when its tab '
+      'comes forward again', (tester) async {
+    final (h, alpha, beta) = await bootTwoTabs(tester);
+    await change(tester, h, beta);
+    expect(banner, findsOneWidget);
+    h.tabs.containerFor(beta).invalidate(loadedNetlistProvider);
+    await WorkspaceAppHarness.settleUntil(
+      tester,
+      () => banner.evaluate().isEmpty,
+      reason: 'the banner to go after the reload',
+    );
+
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(alpha);
+    await frames(tester);
+    await h.root.read(netcruxWorkspaceProvider.notifier).setActiveTab(beta);
     await frames(tester);
     expect(banner, findsNothing);
     await WorkspaceAppHarness.unmount(tester);
