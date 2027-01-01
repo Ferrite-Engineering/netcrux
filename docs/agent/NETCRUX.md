@@ -43,10 +43,9 @@ netcrux add-note design.crux-project --target top.u_core.u_fifo --text "Check th
 A tool's text is byte for byte what the command writes, so a script and an
 agent read the same document.
 
-NetCrux Pro's binary, `netcrux_pro`, serves `info`, `search`, `connections`
-and `render` and two more, `cone` and `trace_x`; it runs `notes` and
-`add-note` as commands but does not list them over MCP (use `netcrux mcp`
-for those):
+NetCrux Pro's binary, `netcrux_pro`, serves every free tool (`info`,
+`search`, `connections`, `render`, `notes` and `add_note`) and two more,
+`cone` and `trace_x`:
 
 ```
 netcrux_pro mcp --root <project directory> [--license-file <path>]
