@@ -136,9 +136,9 @@ default, draws its first sinks and the rest as summary boxes, each a
 `<g class="fanout-summary">` with `data-net` and `data-count`; `0` leaves it
 unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`.
 Several `--cone` targets in one scope are drawn as several traces: each
-cone's cells and wires get a mark in its own colour in a
+cone's cells and wires get a mark in its own color in a
 `<g class="traces">` (a shared wire striped, a shared cell outlined in each
-colour), and with `--legend` each cone's line carries a swatch of it. It
+color), and with `--legend` each cone's line carries a swatch of it. It
 writes no PNG: convert the SVG if you need one.
 ### Review notes
 
@@ -221,9 +221,11 @@ there is no answer.
 and `truncated`; narrow the query or raise `limit` to see more. `info` and
 `connections` carry `truncated` when their limit cut the list.
 
-The schemas of the three free tools' bodies are in this repository under
-`spec/mcp/schemas/`, with a golden document for every outcome each can
-produce under `spec/mcp/goldens/`.
+The schemas of the free tools' bodies are in this repository under
+`spec/mcp/schemas/`, with golden documents under `spec/mcp/goldens/`: one
+for every outcome of `info`, `search`, `connections` and `notes`, and one for
+every refusal of `render` and `add_note` (their completed documents carry a
+drawing's size and the time a note was written, so they have none).
 
 ## Citing
 
