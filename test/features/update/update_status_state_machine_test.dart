@@ -128,19 +128,32 @@ void main() {
       );
     });
 
-    test('the periodic timer keeps checking', () async {
+    // On the test binding's fake clock: `pump` elapses exactly that long and
+    // fires the notifier's `Timer.periodic` as often as it falls due, however
+    // loaded the machine is.
+    testWidgets('the periodic timer checks once per interval', (tester) async {
+      const interval = Duration(hours: 6);
+      const tick = Duration(milliseconds: 1);
       final service = _FakeUpdateCheckService();
-      containerWith(
+      final container = containerWith(
         service: service,
-        checkInterval: const Duration(milliseconds: 15),
+        checkInterval: interval,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await tester.pump();
+      expect(service.calls, 1, reason: 'the launch check');
 
-      expect(
-        service.calls,
-        greaterThan(1),
-        reason: 'launch check plus at least one periodic tick',
-      );
+      await tester.pump(interval - tick);
+      expect(service.calls, 1, reason: 'no check before the interval is up');
+      await tester.pump(tick);
+      expect(service.calls, 2);
+
+      await tester.pump(interval * 4);
+      expect(service.calls, 6, reason: 'launch check plus five ticks');
+
+      // Cancels the timer, which the binding requires before the body ends.
+      container.dispose();
+      await tester.pump(interval * 2);
+      expect(service.calls, 6, reason: 'a disposed notifier stops checking');
     });
 
     test('a failed check resolves to a typed error, never a throw', () async {
