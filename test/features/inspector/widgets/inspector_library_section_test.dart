@@ -6,6 +6,7 @@
 // design uses and every library that defines it; a selected instance of a
 // module of the design shows the area of the cells inside it.
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_liberty/crux_liberty.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -30,7 +31,6 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/liberty/liberty_cell_index.dart';
 import 'package:netcrux/services/liberty/module_area_rollup.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
-import '../../../helpers/crux_finders.dart';
 
 String _cells(String corner) =>
     '''
@@ -321,7 +321,7 @@ void main() {
     // NetCrux lets the Inspector shrink to 200 px (`rightMinSize` in the IDE
     // layout). Open-core build: Go to source, a 4 px gap and the Pro badge.
     const narrowest = 200.0;
-    Finder buttonLabelled(String label) => cruxButton(label);
+    Finder buttonLabelled(String label) => findCruxButton(label);
     Finder goToSource() => buttonLabelled('Go to source');
 
     for (final locale in L10N.supportedLocales) {
@@ -356,7 +356,7 @@ void main() {
       final label = tester.renderObject<RenderParagraph>(
         find
             .descendant(
-              of: cruxButton('Go to source'),
+              of: findCruxButton('Go to source'),
               matching: find.byType(RichText),
             )
             .first,
@@ -365,7 +365,7 @@ void main() {
       expect(find.bySemanticsLabel('Go to source'), findsOneWidget);
       final tooltip = tester.widget<Tooltip>(
         find.ancestor(
-          of: cruxButton('Go to source'),
+          of: findCruxButton('Go to source'),
           matching: find.byType(Tooltip),
         ),
       );

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_keybindings/crux_keybindings.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
@@ -14,8 +15,6 @@ import 'package:netcrux/core/shortcuts/shortcut_bindings_provider.dart';
 import 'package:netcrux/features/settings/widgets/shortcuts_settings_section.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../../../helpers/crux_finders.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,9 +55,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(KeyBindingRow), findsWidgets);
-    expect(cruxButton('Import…'), findsOneWidget);
-    expect(cruxButton('Export…'), findsOneWidget);
-    expect(cruxButton('Reset all'), findsOneWidget);
+    expect(findCruxButton('Import…'), findsOneWidget);
+    expect(findCruxButton('Export…'), findsOneWidget);
+    expect(findCruxButton('Reset all'), findsOneWidget);
   });
 
   testWidgets(

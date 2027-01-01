@@ -462,18 +462,27 @@ class _PerTabTable extends StatelessWidget {
             headingRowHeight: 36,
             dataRowMinHeight: 36,
             dataRowMaxHeight: 44,
+            // The header look of the suite's tables. One row per open tab, so
+            // the table stays a `DataTable`: it neither sorts nor resizes.
+            headingRowColor: WidgetStatePropertyAll(
+              theme.colorScheme.surfaceContainerHighest,
+            ),
+            headingTextStyle: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
             columns: [
-              DataColumn(label: Text(l10n.diagnosticsColumnTab)),
+              DataColumn(label: _heading(l10n.diagnosticsColumnTab)),
               DataColumn(
-                label: Text(l10n.diagnosticsColumnModules),
+                label: _heading(l10n.diagnosticsColumnModules),
                 numeric: true,
               ),
               DataColumn(
-                label: Text(l10n.diagnosticsColumnCells),
+                label: _heading(l10n.diagnosticsColumnCells),
                 numeric: true,
               ),
               DataColumn(
-                label: Text(l10n.diagnosticsColumnNets),
+                label: _heading(l10n.diagnosticsColumnNets),
                 numeric: true,
               ),
             ],
@@ -503,6 +512,10 @@ class _PerTabTable extends StatelessWidget {
     );
   }
 }
+
+/// One column's title, on one line.
+Widget _heading(String title) =>
+    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
 
 /// Renders a microsecond duration at human precision — sub-millisecond in
 /// µs, everything else in ms.

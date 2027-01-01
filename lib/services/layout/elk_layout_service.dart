@@ -25,6 +25,7 @@ import 'package:netcrux/services/layout/elk_solver_stub.dart'
 // `kElkWebSolverAvailable` is false and the isolate path is used.
 import 'package:netcrux/services/layout/elk_web_solver_stub.dart'
     if (dart.library.js_interop) 'package:netcrux/services/layout/elk_web_solver_web.dart';
+import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 
 export 'package:netcrux/services/layout/elk_layout_core.dart';
 export 'package:netcrux/services/layout/elk_layout_prep.dart'
@@ -201,6 +202,37 @@ class ElkLayoutService {
     }
   }
 
+  /// The scope [scope] of [model] as the schematic draws it, with the cell
+  /// libraries [liberty] ([SchematicGraphBuilder.scope]): the graph the
+  /// canvas paints, and the module to hand to [layout].
+  ///
+  /// Built where the service's [ElkLayoutPrep] says: for any scope large
+  /// enough to matter, in steps with frames between them, on desktop and
+  /// on web alike. [cancelInFlightLayout] abandons it as it abandons
+  /// [layout], with a [LayoutCancelledException], and it counts as a layout
+  /// in flight ([hasLayoutInFlight]) while it runs.
+  Future<SchematicScope> schematicScope(
+    NetlistModel model,
+    Module scope, {
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  }) async {
+    final call = Completer<void>();
+    _calls.add(call);
+    try {
+      return await _unlessAbandoned(
+        _prep.schematicScope(
+          model,
+          scope,
+          liberty: liberty,
+          abandon: call.future,
+        ),
+        call,
+      );
+    } finally {
+      _calls.remove(call);
+    }
+  }
+
   Future<NetlistLayout> _layout(
     ElkInputRequest request,
     Completer<void> call,
@@ -323,7 +355,8 @@ class ElkLayoutService {
   }
 
   /// Whether a [layout] call is running right now: building its input, on
-  /// the worker (isolate, or Web Worker on web), or parsing its result.
+  /// the worker (isolate, or Web Worker on web), or parsing its result; or a
+  /// [schematicScope] call is building a scope's schematic.
   bool get hasLayoutInFlight =>
       _calls.isNotEmpty ||
       (kElkWebSolverAvailable

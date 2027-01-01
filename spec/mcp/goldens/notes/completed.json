@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "tool": {
+    "name": "netcrux",
+    "version": "0.0.0"
+  },
+  "command": "notes",
+  "outcome": "completed",
+  "engines": [],
+  "design": {
+    "fingerprint": {
+      "scheme": "netcrux-design-sha256/1",
+      "value": "9c357bbc1db5232344afdd61faef3f8e7cfee25c52e928c468fa13931db0e388"
+    }
+  },
+  "body": {
+    "folder": "/spec/fixtures/counter.json.netcrux-notes",
+    "exists": true,
+    "total": 1,
+    "open": 1,
+    "returned": 1,
+    "truncated": false,
+    "notes": [
+      {
+        "id": "an-1798761600000-0",
+        "target": {
+          "kind": "cell",
+          "id": "u_inc",
+          "module": "top",
+          "bit": null
+        },
+        "name": "top.u_inc",
+        "title": "Increment width",
+        "text": "Check the increment's width against `q`.",
+        "author": "Reviewer",
+        "created": "2027-01-01T00:00:00.000Z",
+        "updated": "2027-01-01T01:00:00.000Z",
+        "resolved": false,
+        "replies": [
+          {
+            "author": "Designer",
+            "time": "2027-01-01T01:00:00.000Z",
+            "text": "It adds one; the width follows `a`."
+          }
+        ],
+        "status": "anchored",
+        "same_design": null,
+        "location": {
+          "file": "/spec/fixtures/counter.json",
+          "cell": "top.u_inc",
+          "module": "top",
+          "src": {
+            "file": "top.v",
+            "line": 8,
+            "column": 7
+          },
+          "link": "netcrux://open?file=%2Fspec%2Ffixtures%2Fcounter.json&cell=top.u_inc"
+        }
+      }
+    ]
+  },
+  "diagnostics": []
+}

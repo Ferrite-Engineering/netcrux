@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_settings_ui/crux_settings_ui.dart';
 import 'package:crux_telemetry/crux_telemetry.dart';
@@ -12,8 +13,6 @@ import 'package:netcrux/core/telemetry/netcrux_telemetry_strings.dart';
 import 'package:netcrux/features/settings/screens/settings_screen.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../../../helpers/crux_finders.dart';
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 //
@@ -107,7 +106,7 @@ void main() {
       expect(find.text(l10n.settingsTelemetryDescription), findsOneWidget);
       expect(find.text(l10n.settingsTelemetryDocsLabel), findsOneWidget);
       expect(find.text(l10n.settingsTelemetryDocsDescription), findsOneWidget);
-      expect(cruxButton(l10n.telemetryConsentLearnMore), findsOneWidget);
+      expect(findCruxButton(l10n.telemetryConsentLearnMore), findsOneWidget);
     });
 
     testWidgets('an unanswered installation reads as off', (tester) async {

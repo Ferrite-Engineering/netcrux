@@ -13,6 +13,7 @@ import 'package:netcrux/domain/models/netlist/bit_ref.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/services/layout/elk_layout_core.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
 
 // A wide `case` statement elaborates to one `$pmux` whose select input is
 // driven by one comparator per case item. The comparators read the case
@@ -316,16 +317,42 @@ List<SelectorBank> findSelectorBanks(
   List<SchematicEdge> routed, {
   required bool Function(Cell cell) drawnBuiltIn,
 }) {
+  final result = WorkStepResult<List<SelectorBank>>();
+  drainWorkSteps(
+    findSelectorBanksSteps(cells, routed, result, drawnBuiltIn: drawnBuiltIn),
+  );
+  return result.value;
+}
+
+/// [findSelectorBanks] as a step generator: the same banks in [result], each
+/// step handling about [kWorkStepItems] cells or wires, so a caller that runs
+/// the steps with the event loop free between them never blocks it for the
+/// whole scope.
+Iterable<void> findSelectorBanksSteps(
+  Iterable<Cell> cells,
+  List<SchematicEdge> routed,
+  WorkStepResult<List<SelectorBank>> result, {
+  required bool Function(Cell cell) drawnBuiltIn,
+}) sync* {
+  var handled = 0;
+  bool stepDue() {
+    if (++handled < kWorkStepItems) return false;
+    handled = 0;
+    return true;
+  }
+
   final cellOfPort = <String, Cell>{};
   for (final cell in cells) {
     for (final port in cell.connections.keys) {
       cellOfPort['${cell.name}:$port'] = cell;
     }
+    if (stepDue()) yield null;
   }
   final entered = <String>{};
   final targets = <String, Set<String>>{};
   final wires = <String, List<SchematicEdge>>{};
   for (final edge in routed) {
+    if (stepDue()) yield null;
     final target = cellOfPort[edge.targetPortId];
     if (target != null) entered.add(target.name);
     final source = cellOfPort[edge.sourcePortId];
@@ -336,6 +363,7 @@ List<SelectorBank> findSelectorBanks(
 
   final membersBySelect = <String, List<Cell>>{};
   for (final cell in cells) {
+    if (stepDue()) yield null;
     if (entered.contains(cell.name)) continue;
     final reached = targets[cell.name];
     if (reached == null || reached.length != 1) continue;
@@ -355,6 +383,7 @@ List<SelectorBank> findSelectorBanks(
   for (final entry in membersBySelect.entries) {
     final members = entry.value;
     if (members.length < minSelectorBankSize) continue;
+    yield null;
     final selector = cellOfPort[entry.key]!;
     // Each select bit's position, so the grid reads in case-item order.
     final bitIndex = <int, int>{};
@@ -391,7 +420,7 @@ List<SelectorBank> findSelectorBanks(
       ),
     );
   }
-  return banks;
+  result.value = banks;
 }
 
 SelectorBankCell _bankCell(Cell cell) {

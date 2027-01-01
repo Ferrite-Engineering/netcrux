@@ -7,6 +7,7 @@ import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/netlist/port_direction.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
 import 'package:netcrux/services/schematic/schematic_scope_module.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
 
 /// The point-to-point edges of one Yosys net in a scope.
 @immutable
@@ -53,9 +54,92 @@ List<NetEdges> enumerateNetEdges(
   Set<int>? onlyNetIds,
   bool skipHiddenCells = false,
 }) {
-  final attachmentsByNetId = <int, _NetAttachments>{};
+  final result = WorkStepResult<List<NetEdges>>();
+  drainWorkSteps(
+    enumerateNetEdgesSteps(
+      module,
+      result,
+      onlyNetIds: onlyNetIds,
+      skipHiddenCells: skipHiddenCells,
+    ),
+  );
+  return result.value;
+}
 
-  for (final cell in module.cells.values) {
+/// [enumerateNetEdges] as a step generator: the same groups, in the same
+/// order and with the same ids, left in [result] by the last step. Each
+/// step handles about [kWorkStepItems] cells, module ports or nets, so a
+/// caller that runs the steps with the event loop free between them never
+/// blocks it for the whole scope ([drainWorkSteps] runs them in one piece).
+Iterable<void> enumerateNetEdgesSteps(
+  Module module,
+  WorkStepResult<List<NetEdges>> result, {
+  Set<int>? onlyNetIds,
+  bool skipHiddenCells = false,
+}) sync* {
+  final attachmentsByNetId = <int, _NetAttachments>{};
+  final cells = module.cells.values.iterator;
+  while (_attachCells(cells, attachmentsByNetId, onlyNetIds, skipHiddenCells)) {
+    yield null;
+  }
+  final ports = module.ports.values.iterator;
+  while (_attachPorts(ports, attachmentsByNetId, onlyNetIds)) {
+    yield null;
+  }
+  final groups = <NetEdges>[];
+  final nets = attachmentsByNetId.entries.iterator;
+  while (_groupNets(nets, groups)) {
+    yield null;
+  }
+  result.value = groups;
+}
+
+/// The whole-module enumerations made so far, by module identity: what a
+/// scope's schematic graph is built from and its layout input then reads
+/// again, and what each cone view of the scope reads again, so none of them
+/// walks the scope's cells a second time. A module is never changed after it
+/// is made, so its enumeration never goes stale, and it lives exactly as long
+/// as its module does.
+final Expando<List<NetEdges>> _wholeModuleGroups = Expando<List<NetEdges>>(
+  'whole-module net edges',
+);
+
+/// [enumerateNetEdgesSteps] over the whole of [module] (no `onlyNetIds`, no
+/// `skipHiddenCells`), remembered for [module]'s identity: the first call
+/// runs the steps, every later call leaves the same groups in [result] with no
+/// step at all.
+Iterable<void> enumerateWholeModuleNetEdgesSteps(
+  Module module,
+  WorkStepResult<List<NetEdges>> result,
+) sync* {
+  final known = _wholeModuleGroups[module];
+  if (known != null) {
+    result.value = known;
+    return;
+  }
+  wholeModuleNetEdgeWalks++;
+  final fresh = WorkStepResult<List<NetEdges>>();
+  yield* enumerateNetEdgesSteps(module, fresh);
+  result.value = _wholeModuleGroups[module] = fresh.value;
+}
+
+/// How many whole-module enumerations this isolate has run rather than
+/// remembered: the test seam that shows a layout input or a graph was built
+/// from the remembered groups, not from a second walk of the cells.
+@visibleForTesting
+int wholeModuleNetEdgeWalks = 0;
+
+/// Records the attachments of up to [kWorkStepItems] more of [cells];
+/// false once [cells] is exhausted.
+bool _attachCells(
+  Iterator<Cell> cells,
+  Map<int, _NetAttachments> attachmentsByNetId,
+  Set<int>? onlyNetIds,
+  bool skipHiddenCells,
+) {
+  for (var n = 0; n < kWorkStepItems; n++) {
+    if (!cells.moveNext()) return false;
+    final cell = cells.current;
     if (skipHiddenCells && isHiddenFromSchematic(cell)) continue;
     for (final entry in cell.connections.entries) {
       final direction = cell.portDirections[entry.key] ?? PortDirection.input;
@@ -75,7 +159,19 @@ List<NetEdges> enumerateNetEdges(
       }
     }
   }
-  for (final port in module.ports.values) {
+  return true;
+}
+
+/// Records the attachments of up to [kWorkStepItems] more of the module's
+/// [ports]; false once [ports] is exhausted.
+bool _attachPorts(
+  Iterator<Port> ports,
+  Map<int, _NetAttachments> attachmentsByNetId,
+  Set<int>? onlyNetIds,
+) {
+  for (var n = 0; n < kWorkStepItems; n++) {
+    if (!ports.moveNext()) return false;
+    final port = ports.current;
     final isDriver = port.direction == PortDirection.input;
     final portId = 'port:${port.name}';
     for (final bit in port.bits) {
@@ -90,11 +186,19 @@ List<NetEdges> enumerateNetEdges(
           );
     }
   }
+  return true;
+}
 
-  final groups = <NetEdges>[];
-  for (final entry in attachmentsByNetId.entries) {
-    final netId = entry.key;
-    final attachments = entry.value;
+/// Adds the edge group of each of up to [kWorkStepItems] more [nets] that
+/// has a driver and a sink to [groups]; false once [nets] is exhausted.
+bool _groupNets(
+  Iterator<MapEntry<int, _NetAttachments>> nets,
+  List<NetEdges> groups,
+) {
+  for (var n = 0; n < kWorkStepItems; n++) {
+    if (!nets.moveNext()) return false;
+    final netId = nets.current.key;
+    final attachments = nets.current.value;
     final edges = <SchematicEdge>[];
     final drivers = attachments.drivers.isNotEmpty
         ? attachments.drivers
@@ -116,7 +220,7 @@ List<NetEdges> enumerateNetEdges(
       groups.add(NetEdges(netId: netId, edges: List.unmodifiable(edges)));
     }
   }
-  return groups;
+  return true;
 }
 
 /// The distinct driver and sink pins on one net, in first-seen order.

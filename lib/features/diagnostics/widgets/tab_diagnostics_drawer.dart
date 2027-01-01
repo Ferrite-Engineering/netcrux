@@ -185,6 +185,13 @@ class _FatalErrorBanner extends StatelessWidget {
     final cause = error is LoadedNetlistException
         ? (error as LoadedNetlistException).cause
         : null;
+    // The maximum-contrast scheme of a high-contrast theme draws the error
+    // colour and the error container close in tone (both light on dark, both
+    // dark on light), so there the glyph takes the container's own text
+    // colour, as the message does.
+    final glyph = MediaQuery.highContrastOf(context)
+        ? theme.colorScheme.onErrorContainer
+        : theme.colorScheme.error;
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
@@ -198,7 +205,7 @@ class _FatalErrorBanner extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(Icons.error_outline, color: theme.colorScheme.error),
+              Icon(Icons.error_outline, color: glyph),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

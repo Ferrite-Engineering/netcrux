@@ -132,6 +132,14 @@ NetlistModel _seed() => const YosysJsonParser().parse(
   ).readAsStringSync(),
 );
 
+/// Runs the banner's slide to its end; a loading view's spinner never lets
+/// `pumpAndSettle` finish.
+Future<void> _frames(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   group('ProjectTabContent', () {
     testWidgets(
@@ -239,6 +247,83 @@ void main() {
 
       await tester.tap(find.byKey(kCruxReloadPromptIgnoreKey));
       await tester.pumpAndSettle();
+      expect(find.byKey(kCruxReloadPromptKey), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('stays up when the elaboration already running resolves, and '
+        'goes when the load that follows it does', (tester) async {
+      // The load running when the source changed read the sources before the
+      // edit, so its result leaves the question unanswered.
+      final root = ProviderContainer(
+        overrides: [
+          ...netcruxCxpOffTestOverrides(),
+          yosysAvailabilityProvider.overrideWith(
+            (ref) async => const YosysAvailability.available(
+              executablePath: 'yosys',
+              versionString: 'test stub',
+            ),
+          ),
+          sourceFilePollIntervalProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(root.dispose);
+      final builds = <Completer<NetlistModel?>>[];
+      final manager = TabContainerManager(
+        rootContainer: root,
+        overridesFactory: (id) => [
+          for (final override in netcruxTabOverridesFactory(id))
+            if (override.origin != loadedNetlistProvider &&
+                override.origin != currentLaidOutGraphProvider)
+              override,
+          loadedNetlistProvider.overrideWith(() => _AnsweredNetlist(builds)),
+          currentLaidOutGraphProvider.overrideWith(
+            (ref) async => LaidOutGraph.empty,
+          ),
+        ],
+      );
+      addTearDown(manager.dispose);
+      final tab = manager.containerFor(TabId.generate());
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: tab,
+          child: const MaterialApp(
+            localizationsDelegates: [
+              L10N.delegate,
+              cruxMaterialLocalizationsDelegate,
+              GlobalWidgetsLocalizations.delegate,
+              cruxCupertinoLocalizationsDelegate,
+            ],
+            supportedLocales: L10N.supportedLocales,
+            home: Scaffold(body: ProjectTabContent()),
+          ),
+        ),
+      );
+      tab.read(currentProjectProvider.notifier).setSourceFiles(const <String>[
+        '/rtl/top.v',
+      ]);
+      await tester.pump();
+      expect(tab.read(loadedNetlistProvider).isLoading, isTrue);
+
+      // The edit lands while the elaboration is still running.
+      tab.read(sourceReloadEventsProvider.notifier).publish(1);
+      await _frames(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+
+      final running = tab.read(loadedNetlistProvider.future);
+      builds.last.complete(_seed());
+      await running;
+      await _frames(tester);
+      expect(find.byKey(kCruxReloadPromptKey), findsOneWidget);
+
+      // A load that begins after the edit answers it.
+      tab.invalidate(loadedNetlistProvider);
+      await tester.pump();
+      expect(tab.read(loadedNetlistProvider).isLoading, isTrue);
+      final fresh = tab.read(loadedNetlistProvider.future);
+      builds.last.complete(_seed());
+      await fresh;
+      await _frames(tester);
       expect(find.byKey(kCruxReloadPromptKey), findsNothing);
       expect(tester.takeException(), isNull);
     });

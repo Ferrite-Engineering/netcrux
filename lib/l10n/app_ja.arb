@@ -2313,6 +2313,15 @@
       }
     }
   },
+  "schematicKeyboardFanoutSummary": "サマリーボックス {label}。Enter キーでシンクの一覧を開きます。",
+  "@schematicKeyboardFanoutSummary": {
+    "description": "Screen-reader announcement when the keyboard walk reaches a summary box of a high-fanout net; label is the box's own label such as DFF ×812. Enter opens the list of the sinks the box holds.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "schematicKeyboardNet": "ネット {name}",
   "@schematicKeyboardNet": {
     "description": "Screen-reader announcement when the keyboard selects a net on the schematic canvas; name is the net name, or its numeric id when the net is unnamed.",
@@ -3197,7 +3206,7 @@
   "annotationThreadReplyHint": "返信",
   "annotationThreadReplyButton": "返信を追加",
   "annotationThreadUnsigned": "署名なし",
-  "annotationThreadSetName": "返信に署名するには、設定で名前を指定してください。",
+  "annotationThreadSetName": "返信に署名するには、設定 > 一般 の「ノートの署名名」を入力してください。",
   "annotationCalloutReplyTooltip": "注釈パネルで返信",
   "traceLegendTitle": "トレース",
   "@traceLegendTitle": {

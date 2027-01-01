@@ -43,10 +43,9 @@ netcrux add-note design.crux-project --target top.u_core.u_fifo --text "Check th
 A tool's text is byte for byte what the command writes, so a script and an
 agent read the same document.
 
-NetCrux Pro's binary, `netcrux_pro`, serves `info`, `search`, `connections`
-and `render` and two more, `cone` and `trace_x`; it runs `notes` and
-`add-note` as commands but does not list them over MCP (use `netcrux mcp`
-for those):
+NetCrux Pro's binary, `netcrux_pro`, serves every free tool (`info`,
+`search`, `connections`, `render`, `notes` and `add_note`) and two more,
+`cone` and `trace_x`:
 
 ```
 netcrux_pro mcp --root <project directory> [--license-file <path>]
@@ -136,15 +135,15 @@ default, draws its first sinks and the rest as summary boxes, each a
 `<g class="fanout-summary">` with `data-net` and `data-count`; `0` leaves it
 unrouted), `--theme dark|light`, `--title`, `--caption` and `--legend`.
 Several `--cone` targets in one scope are drawn as several traces: each
-cone's cells and wires get a mark in its own colour in a
+cone's cells and wires get a mark in its own color in a
 `<g class="traces">` (a shared wire striped, a shared cell outlined in each
-colour), and with `--legend` each cone's line carries a swatch of it. It
+color), and with `--legend` each cone's line carries a swatch of it. It
 writes no PNG: convert the SVG if you need one.
 ### Review notes
 
 | Tool | Returns | Limits |
 |---|---|---|
-| `notes` | The review notes kept beside the design (`folder`, `exists`): each note's id, `target` (`kind`, `id`, `module`, `bit` for a net), hierarchical `name`, title, text, author, times, `replies`, `resolved`, and `status`: `anchored`, `drifted` (its element changed), `missing` (its element is gone; the note is kept) or `scope`; `same_design` compares the design it was written against. `open: true` lists only open threads | 500 notes |
+| `notes` | The review notes kept beside the design (`folder`, `exists`): each note's id, `target` (`kind`, `id`, `module`, `bit` for a net), hierarchical `name`, title, text, author, times, `replies`, `resolved`, and `status`: `anchored`, `drifted` (its element changed), `missing` (its element is gone; the note is kept) or `scope`; `same_design` compares the design it was written against: its files, defines and the top a `.crux-project` declares, never `--top`, so a note written in the app and one written with `--top` compare alike. `open: true` lists only open threads | 500 notes |
 | `add_note` | Writes a note on a cell or net (`target`, named as `connections` takes it; a net of more than one bit with its bit, `top.u.data[3]`) or a reply to a note (`reply_to`, its id), with `text` in Markdown, into the design's notes folder, and returns the note and the file `written` | One file |
 
 `add_note` is the one tool that writes. It writes only
@@ -221,9 +220,11 @@ there is no answer.
 and `truncated`; narrow the query or raise `limit` to see more. `info` and
 `connections` carry `truncated` when their limit cut the list.
 
-The schemas of the three free tools' bodies are in this repository under
-`spec/mcp/schemas/`, with a golden document for every outcome each can
-produce under `spec/mcp/goldens/`.
+The schemas of the free tools' bodies are in this repository under
+`spec/mcp/schemas/`, with golden documents under `spec/mcp/goldens/`: one
+for every outcome of `info`, `search`, `connections` and `notes`, and one for
+every refusal of `render` and `add_note` (their completed documents carry a
+drawing's size and the time a note was written, so they have none).
 
 ## Citing
 

@@ -10,6 +10,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crux_mcp/crux_mcp.dart';
 import 'package:crux_mcp/crux_mcp_testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/headless/cli_version.dart';
@@ -109,7 +110,7 @@ const List<Map<String, Object?>> _contractDefinitions = <Map<String, Object?>>[
     },
   },
   // The 2.1 addendum's `render` (netcrux#103, with netcrux#105's `overlay`):
-  // its fields undescribed, to fit the Pro server's 4,000-character budget.
+  // its fields undescribed, to fit the Pro server's definition budget.
   <String, Object?>{
     'name': 'render',
     'description': 'Draw cones, nets or instances to an SVG.',
@@ -190,9 +191,12 @@ void main() {
       ]);
     });
 
-    test('keep the budget: 2,000 a tool, 4,000 the server', () {
+    test("keep the budget: 2,000 a tool, NetCrux's 5,500 the server", () {
       final server = cli(FakeElaborator.failing()).server(root: fixtures);
-      expectDefinitionBudget(server);
+      expectDefinitionBudget(
+        server,
+        perServer: kNetCruxMcpServerDefinitionCeiling,
+      );
       final sizes = <String, int>{
         for (final t in server.tools) t.name: t.definitionLength,
       };

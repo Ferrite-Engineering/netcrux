@@ -1,6 +1,7 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,8 +36,11 @@ import 'package:netcrux/features/viewer/providers/cone_view_notifier.dart';
 import 'package:netcrux/services/custom_cell_symbols/cell_symbol_geometry_provider.dart';
 import 'package:netcrux/services/layout/elk_layout_service.dart';
 import 'package:netcrux/services/layout/elk_layout_service_provider.dart';
+import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 import 'package:netcrux/services/schematic/transitive_cone_resolver_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/schematic_scope_corpus.dart';
 
 /// Scripted [ElkSolver] that emits a deterministic row-of-boxes layout for
 /// whatever input the service hands it. Mirrors the pipeline integration
@@ -106,12 +110,51 @@ ProviderContainer _container({NetlistModel? netlist}) {
   );
 }
 
-/// Lays every node out in a row and remembers the symbols it was given.
+/// Lays every node out in a row and remembers the symbols it was given, and
+/// records each schematic it builds ([schematicScope], where [prep] says).
 class _RecordingLayoutService extends ElkLayoutService {
+  _RecordingLayoutService({super.prep});
+
   CellSymbolGeometries lastSymbols = CellSymbolGeometries.none;
   ElkSubgraph? lastOnly;
   FanoutSummaryOptions? lastFanout;
+  Module? lastModule;
   int calls = 0;
+
+  /// Advanced by a test once a turn of the event loop, to place each call.
+  int turns = 0;
+
+  int schematicCalls = 0;
+  SchematicScope? lastSchematic;
+  Object? schematicError;
+  int? turnsAtSchematicStart;
+  int? turnsAtSchematicEnd;
+  final Completer<void> schematicStarted = Completer<void>();
+  final Completer<void> schematicEnded = Completer<void>();
+
+  @override
+  Future<SchematicScope> schematicScope(
+    NetlistModel model,
+    Module scope, {
+    LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  }) async {
+    schematicCalls++;
+    turnsAtSchematicStart = turns;
+    if (!schematicStarted.isCompleted) schematicStarted.complete();
+    try {
+      return lastSchematic = await super.schematicScope(
+        model,
+        scope,
+        liberty: liberty,
+      );
+    } on Object catch (error) {
+      schematicError = error;
+      rethrow;
+    } finally {
+      turnsAtSchematicEnd = turns;
+      if (!schematicEnded.isCompleted) schematicEnded.complete();
+    }
+  }
 
   @override
   Future<NetlistLayout> layout(
@@ -124,6 +167,7 @@ class _RecordingLayoutService extends ElkLayoutService {
     lastSymbols = symbols;
     lastOnly = only;
     lastFanout = fanout;
+    lastModule = module;
     calls++;
     return NetlistLayout(
       nodes: <NodePosition>[
@@ -373,6 +417,128 @@ void main() {
       addTearDown(sub.close);
       final result = await container.read(currentLaidOutGraphProvider.future);
       expect(result, LaidOutGraph.empty);
+    });
+  });
+
+  group("currentLaidOutGraphProvider builds the scope's schematic through "
+      'the layout service', () {
+    // After Lay out anyway a large scope's schematic was built on the UI
+    // isolate in one piece, and froze the window (netcrux#97). The provider
+    // now has the service build it, in steps with the event loop free
+    // between them, and lays out the module that build gives.
+    late _RecordingLayoutService service;
+    late ProviderContainer container;
+    Timer? ticking;
+
+    /// Selects the `chain` scope of an [n]-inverter chain, and starts
+    /// counting the event loop's turns on [service].
+    void open(int n) {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final model = inverterChain(n);
+      _injectedNetlist = model;
+      // Every scope in steps, with a pause after every one.
+      service = _RecordingLayoutService(
+        prep: const ElkLayoutPrep.offIsolate(
+          inlineBelow: 0,
+          sliceBudget: Duration.zero,
+        ),
+      );
+      container = ProviderContainer(
+        overrides: <Override>[
+          elkLayoutServiceProvider.overrideWithValue(service),
+          loadedNetlistProvider.overrideWith(_StubLoadedNetlist.new),
+        ],
+      );
+      container.read(hierarchyTreeProvider.notifier).setModel(model);
+      void tick() {
+        service.turns++;
+        ticking = Timer(Duration.zero, tick);
+      }
+
+      ticking = Timer(Duration.zero, tick);
+      addTearDown(() => ticking?.cancel());
+    }
+
+    /// Keeps the provider alive and starts its build.
+    Future<LaidOutGraph> laidOut() {
+      final sub = container.listen<AsyncValue<LaidOutGraph>>(
+        currentLaidOutGraphProvider,
+        (previous, next) {},
+      );
+      addTearDown(sub.close);
+      return container.read(currentLaidOutGraphProvider.future);
+    }
+
+    test('a 2,500-cell scope: built once, in steps with the event loop '
+        'turning, then the graph and module of that build laid out', () async {
+      open(2500);
+      addTearDown(container.dispose);
+      final result = await laidOut();
+
+      expect(service.schematicCalls, 1);
+      final built = service.lastSchematic!;
+      // 2,500 cells and 2,501 nets at 512 a step are four or five steps of
+      // each walk over them, and a zero budget pauses after every one.
+      expect(
+        service.turnsAtSchematicEnd! - service.turnsAtSchematicStart!,
+        greaterThanOrEqualTo(20),
+      );
+      expect(service.calls, 1);
+      expect(result.graph, same(built.graph));
+      expect(result.graph.cells, hasLength(2500));
+      expect(service.lastModule, same(built.module));
+    });
+
+    test('Cancel during the build ends the provider in '
+        'LayoutCancelledException, and nothing is laid out', () async {
+      open(20000);
+      addTearDown(container.dispose);
+      final pending = laidOut();
+      // Caught here so the error is not reported unhandled before the
+      // expectation below reads it.
+      Object? failure;
+      final settled = pending.then<void>(
+        (_) {},
+        onError: (Object e) {
+          failure = e;
+        },
+      );
+      await Future.any(<Future<void>>[
+        service.schematicStarted.future,
+        settled,
+      ]);
+      expect(
+        service.schematicCalls,
+        1,
+        reason: 'the provider builds the schematic through the service',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.hasLayoutInFlight, isTrue);
+      service.cancelInFlightLayout();
+      await settled;
+
+      expect(failure, isA<LayoutCancelledException>());
+      expect(service.schematicError, isA<LayoutCancelledException>());
+      expect(service.calls, 0);
+      expect(service.hasLayoutInFlight, isFalse);
+    });
+
+    test('closing the tab during the build abandons it', () async {
+      open(20000);
+      final pending = laidOut();
+      unawaited(pending.then<void>((_) {}, onError: (Object _) {}));
+      await Future.any(<Future<void>>[
+        service.schematicStarted.future,
+        pending.then<void>((_) {}, onError: (Object _) {}),
+      ]);
+      expect(service.schematicCalls, 1);
+      await Future<void>.delayed(Duration.zero);
+      container.dispose();
+      await service.schematicEnded.future;
+
+      expect(service.schematicError, isA<LayoutCancelledException>());
+      expect(service.calls, 0);
+      expect(service.hasLayoutInFlight, isFalse);
     });
   });
 

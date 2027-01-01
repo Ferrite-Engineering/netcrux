@@ -52,7 +52,7 @@
           }
         },
         "status": {"enum": ["anchored", "drifted", "missing", "scope"], "description": "anchored: the element is there and agrees with what was recorded; drifted: it is there but changed; missing: it is not in the design (the note is kept); scope: a note on a whole scope."},
-        "same_design": {"type": ["boolean", "null"], "description": "Whether the note was written against a design with this fingerprint; null when it recorded none."},
+        "same_design": {"type": ["boolean", "null"], "description": "Whether the note was written against the same design files, defines and manifest-declared top (a top asked for with --top is not compared, as the app does not record one); null when it recorded none."},
         "location": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/cell"}, {"$ref": "#/$defs/net"}]}
       }
     },

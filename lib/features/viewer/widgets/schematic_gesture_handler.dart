@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
 import 'package:netcrux/domain/models/layout/bounding_box.dart';
+import 'package:netcrux/domain/models/layout/fanout_summary.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/schematic/schematic_graph.dart';
@@ -25,6 +26,7 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/features/viewer/providers/trace_overlay_notifier.dart';
 import 'package:netcrux/features/viewer/providers/viewport_transform_notifier.dart';
 import 'package:netcrux/features/viewer/rendering/annotation_badge_layout.dart';
+import 'package:netcrux/features/viewer/rendering/fanout_summary_labels.dart';
 import 'package:netcrux/features/viewer/rendering/schematic_painter.dart';
 import 'package:netcrux/features/viewer/selection/schematic_hit_test.dart';
 import 'package:netcrux/features/viewer/selection/schematic_keyboard_navigator.dart';
@@ -499,6 +501,41 @@ class _SchematicGestureHandlerState
       transform: ref.read(viewportTransformProvider),
     ).fanoutSummaryAt(localPosition);
     if (summary == null) return false;
+    return _showFanoutList(summary, laidOut, localPosition);
+  }
+
+  /// Opens the sink list of the summary box the keyboard walk is on
+  /// ([element], as [SchematicKeyboardNavigator.summaryBoxes] selects it),
+  /// anchored on the box when it is on screen and on the middle of the canvas
+  /// otherwise. Returns false, doing nothing, when [element] is not a box.
+  bool _openFanoutSummaryFromKeyboard(SelectedElement element) {
+    final laidOut = ref.read(currentLaidOutGraphProvider).value;
+    if (laidOut == null || laidOut.layout.fanoutSummaries.isEmpty) {
+      return false;
+    }
+    final navigator = SchematicKeyboardNavigator(laidOut);
+    final summary = navigator.summaryOf(element);
+    if (summary == null) return false;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    var anchor = box.size.center(Offset.zero);
+    final bounds = navigator.boundsOf(element);
+    if (bounds != null) {
+      final transform = ref.read(viewportTransformProvider);
+      final center =
+          Offset(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) *
+              transform.zoom +
+          transform.offset;
+      if ((Offset.zero & box.size).contains(center)) anchor = center;
+    }
+    return _showFanoutList(summary, laidOut, anchor);
+  }
+
+  bool _showFanoutList(
+    FanoutSummary summary,
+    LaidOutGraph laidOut,
+    Offset localPosition,
+  ) {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return false;
     unawaited(
@@ -803,6 +840,10 @@ class _SchematicGestureHandlerState
             key == LogicalKeyboardKey.numpadEnter) &&
         !_hasModifier) {
       final primary = ref.read(selectedElementProvider).primary;
+      // On a summary box Enter opens the list of its sinks, as a click does.
+      if (_openFanoutSummaryFromKeyboard(primary)) {
+        return KeyEventResult.handled;
+      }
       if (primary is! SelectedElementCell) return KeyEventResult.ignored;
       _pushInto(primary);
       ref.read(selectedElementProvider.notifier).clear();
@@ -914,6 +955,12 @@ class _SchematicGestureHandlerState
         announceCrux(context, l10n.schematicKeyboardNothingSelected);
         return true;
       }
+      // A summary box has no pins or nets to step through: say what it is
+      // and how to open it.
+      if (navigator.summaryOf(anchor) != null) {
+        announceCrux(context, _describe(anchor, navigator));
+        return true;
+      }
       next = navigator.stepConnection(
         current,
         anchor,
@@ -958,6 +1005,10 @@ class _SchematicGestureHandlerState
                 ?.type ??
             '',
       ),
+      SelectedElementWire() when nav.summaryOf(element) != null =>
+        l10n.schematicKeyboardFanoutSummary(
+          fanoutSummaryLabel(nav.summaryOf(element)!, l10n),
+        ),
       SelectedElementWire(:final netId) => l10n.schematicKeyboardNet(
         netNameForId(_currentModule(), netId) ?? '$netId',
       ),
@@ -1007,6 +1058,8 @@ class _SchematicGestureHandlerState
       announceCrux(context, L10N.of(context).schematicKeyboardNothingSelected);
       return;
     }
+    // A summary box has no element menu: its one menu is its sink list.
+    if (_openFanoutSummaryFromKeyboard(target)) return;
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     final bounds = SchematicKeyboardNavigator(

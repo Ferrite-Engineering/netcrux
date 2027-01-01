@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:crux_a11y/crux_a11y_testing.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,6 @@ import 'package:netcrux/features/viewer/providers/reveal_request_notifier.dart';
 import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/streaming_yosys_json_reader.dart';
-import '../../../helpers/crux_finders.dart';
 
 NetlistModel _model() {
   Cell cell(String name, String type) => Cell(
@@ -244,11 +244,14 @@ void main() {
       final l10n = L10N.of(tester.element(find.byType(HierarchyTreePanel)));
       expect(find.byType(CruxTextField), findsOneWidget);
       // Nothing to clear yet.
-      expect(cruxIconButton(l10n.hierarchyClearFilterTooltip), findsNothing);
+      expect(
+        findCruxIconButton(l10n.hierarchyClearFilterTooltip),
+        findsNothing,
+      );
 
       await tester.enterText(find.byType(CruxTextField), 'alu');
       await tester.pumpAndSettle();
-      final clear = cruxIconButton(l10n.hierarchyClearFilterTooltip);
+      final clear = findCruxIconButton(l10n.hierarchyClearFilterTooltip);
       expect(clear, findsOneWidget);
       await tester.tap(clear);
       await tester.pumpAndSettle();

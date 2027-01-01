@@ -112,10 +112,11 @@ class RenderCommand extends NetCommand {
   @override
   late final McpTool tool = McpTool(
     name: 'render',
-    // Short, and its fields undescribed: a server's definitions are held to
-    // 4,000 characters (the suite's MCP definition budget, held by
-    // crux_mcp's budget check), and with the Pro edition's two tools this
-    // one takes the last 430 of them. The command's help says the rest.
+    // Short, and its fields undescribed: NetCrux's server definitions are
+    // held to kNetCruxMcpServerDefinitionCeiling (the suite's MCP definition
+    // budget, held by crux_mcp's budget check), which the Pro edition's
+    // server, with its two tools and the note tools, nearly fills. The
+    // command's help says the rest.
     description: 'Draw cones, nets or instances to an SVG.',
     fields: const <McpField>[
       McpField('design', kind: McpFieldKind.path, many: true),
@@ -216,13 +217,13 @@ class RenderCommand extends NetCommand {
       )
       ..addOption(
         'theme',
-        help: "The app theme's colours: dark (the default) or light.",
+        help: "The app theme's colors: dark (the default) or light.",
         valueHelp: 'theme',
       )
       ..addMultiOption(
         'overlay',
         help:
-            'An overlay file (JSON): cells, pins and nets to colour, label '
+            'An overlay file (JSON): cells, pins and nets to color, label '
             'and flag, as File > Load Overlay draws them. An item the design '
             'does not have is a warning. Repeatable.',
         valueHelp: 'file',

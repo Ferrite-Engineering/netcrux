@@ -226,8 +226,9 @@ class Annotation {
   /// `CruxAnnotationStatus.resolved`, which says the note is anchored.
   final bool threadResolved;
 
-  /// The `design.fingerprint` value (scheme `netcrux-design-sha256/1`) of
-  /// the design the note was written against, or `null` when unknown.
+  /// The review-note fingerprint (scheme `netcrux-design-sha256/1`) of the
+  /// design the note was written against: its files, defines and
+  /// manifest-declared top, never a top asked for; `null` when unknown.
   final String? designFingerprint;
 
   /// Whether the thread is open: not resolved.

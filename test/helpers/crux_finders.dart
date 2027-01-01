@@ -1,24 +1,11 @@
 // Copyright 2026 Ferrite Engineering LLC
 // SPDX-License-Identifier: Apache-2.0
 
-import 'package:crux_ide_layout/crux_ide_layout.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The [CruxButton] whose label is [label].
-///
-/// A button with an icon draws its label inside a `Text.rich`, which
-/// `find.text` does not match, so tests name the button by its label.
-Finder cruxButton(String label) => find.byWidgetPredicate(
-  (widget) => widget is CruxButton && widget.label == label,
-  description: 'CruxButton "$label"',
-);
-
-/// The [CruxIconButton] whose tooltip (its accessible name) is [tooltip].
-Finder cruxIconButton(String tooltip) => find.byWidgetPredicate(
-  (widget) => widget is CruxIconButton && widget.tooltip == tooltip,
-  description: 'CruxIconButton "$tooltip"',
-);
+// The button, chip and icon-button finders are the shared library's:
+// `package:crux_ide_layout/crux_ide_layout_testing.dart`.
 
 /// A `Text` showing [text], whether it is a plain `Text` or the `Text.rich`
 /// an owned control draws its label in (a button with an icon, a chip), which

@@ -6,6 +6,7 @@
 // file does not read shown read-only with its line; open-thread counts in
 // the Hierarchy; faded badges once every note on an element is resolved.
 
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,9 +28,13 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/notes/review_notes_folder.dart';
 import 'package:netcrux/services/schematic/schematic_annotation_markers_provider.dart';
 import 'package:netcrux/services/session/annotation_state.dart';
-import '../../../helpers/crux_finders.dart';
 
 String _name = '';
+
+/// The hint under the reply field while no name is set: the exact control,
+/// by its Settings path and label.
+const String _setNameHint =
+    'To sign replies, fill in "Your name on notes" in Settings > General.';
 
 class _Settings extends AppSettingsNotifier {
   @override
@@ -144,7 +149,7 @@ void main() {
     );
     await menu(tester, 'an-1-0', 'Reply');
     expect(
-      find.text('Set your name in Settings to sign replies.'),
+      find.text(_setNameHint),
       findsNothing,
     );
     await tester.enterText(
@@ -158,7 +163,7 @@ void main() {
     final reply = notes().single.replies.single;
     expect(reply.text, 'Checked the reset.');
     expect(reply.author, 'Ada');
-    expect(cruxButton('1 reply'), findsOneWidget);
+    expect(findCruxButton('1 reply'), findsOneWidget);
     expect(find.textContaining('Ada · '), findsOneWidget);
   });
 
@@ -167,7 +172,7 @@ void main() {
     await pump(tester, <Annotation>[_note('an-1-0')]);
     await menu(tester, 'an-1-0', 'Reply');
     expect(
-      find.text('Set your name in Settings to sign replies.'),
+      find.text(_setNameHint),
       findsOneWidget,
     );
     await tester.enterText(

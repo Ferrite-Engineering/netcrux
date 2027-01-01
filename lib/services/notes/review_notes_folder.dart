@@ -11,6 +11,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:crux_annotations/crux_annotations_core.dart';
 import 'package:crypto/crypto.dart';
@@ -651,26 +652,53 @@ int compareReviewNotes(Annotation a, Annotation b) {
 /// does not know are kept ([encodeReviewNote]). Returns the file written.
 /// Throws an [ArgumentError] for an id that cannot name a file and a
 /// [FileSystemException] when the write fails.
-String writeReviewNote(String folder, Annotation note, {String? over}) {
+///
+/// The temporary file is `.<id>.json.<pid>.<16 random hex digits>.tmp`,
+/// created exclusively before anything is written to it: when anything is
+/// already at that name, a symbolic link planted there included (one whose
+/// target is missing too), the write fails and nothing is written through
+/// it, and what is there is left alone. The rename replaces a link at
+/// `<id>.json` and never writes through it. [tempSuffix] replaces the random
+/// digits, for tests that plant something at the name.
+String writeReviewNote(
+  String folder,
+  Annotation note, {
+  String? over,
+  String Function()? tempSuffix,
+}) {
   if (!isReviewNoteFileId(note.id)) {
     throw ArgumentError.value(note.id, 'note.id', 'not a file name');
   }
   Directory(folder).createSync(recursive: true);
   final target = reviewNoteFile(folder, note.id);
-  final temp = File(p.join(folder, '.${note.id}.json.$pid.tmp'));
+  final suffix = (tempSuffix ?? _randomTempSuffix)();
+  // Throws PathExistsException (a FileSystemException) when anything is at
+  // the name; that file is not ours, so it is never deleted.
+  final temp = File(p.join(folder, '.${note.id}.json.$pid.$suffix.tmp'))
+    ..createSync(exclusive: true);
   try {
-    temp.writeAsStringSync(encodeReviewNote(note, over: over), flush: true);
+    temp
+      ..writeAsStringSync(encodeReviewNote(note, over: over), flush: true)
+      ..renameSync(target);
   } on FileSystemException {
-    if (temp.existsSync()) temp.deleteSync();
-    rethrow;
-  }
-  try {
-    temp.renameSync(target);
-  } on FileSystemException {
-    if (temp.existsSync()) temp.deleteSync();
+    // Ours: created above. Deleting a link deletes the link, never its
+    // target.
+    try {
+      temp.deleteSync();
+    } on FileSystemException {
+      // Already gone (renamed, or removed by someone else).
+    }
     rethrow;
   }
   return target;
+}
+
+String _randomTempSuffix() {
+  final random = Random.secure();
+  return <String>[
+    for (var i = 0; i < 8; i++)
+      random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
 }
 
 /// Deletes note [id]'s file from [folder]; nothing when it is not there.

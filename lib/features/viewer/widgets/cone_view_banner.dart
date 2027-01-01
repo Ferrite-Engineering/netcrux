@@ -8,6 +8,7 @@ import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/shortcuts/action_tier_label.dart';
 import 'package:netcrux/core/shortcuts/netcrux_action.dart';
+import 'package:netcrux/core/theme/accent_strip_colors.dart';
 import 'package:netcrux/domain/models/netlist/module.dart';
 import 'package:netcrux/domain/models/schematic/laid_out_graph.dart';
 import 'package:netcrux/domain/models/selection/selected_element.dart';
@@ -68,8 +69,13 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
     }
     final controller = ConeViewController(ref.read);
     final oneScopeOnly = extent.crossingFellBack;
+    // Under high contrast the bar is outlined on the surface: its switch,
+    // segmented control and tertiary button are drawn for the surface, and
+    // the maximum-contrast secondary container would sink them.
+    final strip = AccentStripColors.secondary(context);
     return Material(
-      color: theme.colorScheme.secondaryContainer,
+      color: strip.fill,
+      shape: strip.shape(),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         // A wrap rather than a row: in a narrow pane (a split, or a docked
@@ -85,7 +91,7 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSecondaryContainer,
+                color: strip.foreground,
               ),
             ),
             CruxSegmentedControl<ConeViewDirection>(
@@ -135,7 +141,7 @@ class _ConeViewBannerState extends ConsumerState<ConeViewBanner> {
                   child: Text(
                     l10n.coneViewStayInScope,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSecondaryContainer,
+                      color: strip.foreground,
                     ),
                   ),
                 ),

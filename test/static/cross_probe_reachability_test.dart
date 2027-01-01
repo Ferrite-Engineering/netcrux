@@ -176,7 +176,6 @@ void main() {
     // does not answer `crux_window_chrome/attention` leaves "Request
     // attention on cross-probe" doing nothing in silence.
     for (final runner in const <String>[
-      'macos/Runner/WindowAttentionPlugin.swift',
       'windows/runner/flutter_window.cpp',
       'linux/runner/my_application.cc',
     ]) {
@@ -188,6 +187,29 @@ void main() {
       );
       expect(source, contains('requestUserAttention'), reason: runner);
     }
+    // macOS: crux_window_chrome's own plugin answers it (the same plugin as
+    // the foreground channel), and Flutter's generated registrant registers
+    // it. A runner copy would be a second handler on the same channel.
+    expect(
+      File('macos/Flutter/GeneratedPluginRegistrant.swift').readAsStringSync(),
+      contains('CruxWindowChromePlugin.register('),
+      reason: 'the generated registrant does not register crux_window_chrome',
+    );
+    expect(
+      File('macos/Runner/WindowAttentionPlugin.swift').existsSync(),
+      isFalse,
+      reason: 'the runner carries its own attention plugin again',
+    );
+    expect(
+      File('macos/Runner/MainFlutterWindow.swift').readAsStringSync(),
+      isNot(contains('WindowAttentionPlugin')),
+      reason: 'the runner registers an attention plugin of its own again',
+    );
+    expect(
+      File('macos/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
+      isNot(contains('WindowAttentionPlugin')),
+      reason: 'the Runner target still compiles an attention plugin of its own',
+    );
     expect(
       File('windows/runner/flutter_window.cpp').readAsStringSync(),
       contains('FlashWindowEx'),

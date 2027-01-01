@@ -1,0 +1,22 @@
+{
+  "author": "Reviewer",
+  "created": "2027-01-01T00:00:00.000Z",
+  "format": "netcrux-note/1",
+  "id": "an-1798761600000-0",
+  "replies": [
+    {
+      "author": "Designer",
+      "text": "It adds one; the width follows `a`.",
+      "time": "2027-01-01T01:00:00.000Z"
+    }
+  ],
+  "resolved": false,
+  "target": {
+    "id": "u_inc",
+    "kind": "cell",
+    "module": "top"
+  },
+  "text": "Check the increment's width against `q`.",
+  "title": "Increment width",
+  "updated": "2027-01-01T01:00:00.000Z"
+}

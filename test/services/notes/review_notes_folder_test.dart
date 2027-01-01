@@ -473,6 +473,63 @@ void main() {
       expect(Directory(folder).existsSync(), isFalse);
     });
 
+    group('a link planted at the temporary name is never written through', () {
+      late Directory outside;
+      late String temp;
+
+      setUp(() {
+        outside = Directory.systemTemp.createTempSync('netcrux_notes_out_');
+        Directory(folder).createSync();
+        temp = p.join(folder, '.${plainNote().id}.json.$pid.fixed.tmp');
+      });
+
+      tearDown(() => outside.deleteSync(recursive: true));
+
+      String fixed() => 'fixed';
+
+      test('a link to a file that does not exist: nothing created there', () {
+        final aim = p.join(outside.path, 'planted.json');
+        Link(temp).createSync(aim);
+        expect(
+          () => writeReviewNote(folder, plainNote(), tempSuffix: fixed),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(File(aim).existsSync(), isFalse, reason: 'outside the folder');
+        expect(Link(temp).existsSync(), isTrue, reason: 'never deleted');
+        expect(
+          File(reviewNoteFile(folder, plainNote().id)).existsSync(),
+          isFalse,
+        );
+      });
+
+      test('a link to a file that exists: the file is left as it was', () {
+        final aim = File(p.join(outside.path, 'planted.json'))
+          ..writeAsStringSync('mine');
+        Link(temp).createSync(aim.path);
+        expect(
+          () => writeReviewNote(folder, plainNote(), tempSuffix: fixed),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(aim.readAsStringSync(), 'mine');
+        expect(Link(temp).targetSync(), aim.path, reason: 'never deleted');
+      });
+
+      test('the name is not predictable: a link at the old fixed name is '
+          'passed by, and the note is written in the folder', () {
+        final aim = p.join(outside.path, 'planted.json');
+        final old = p.join(folder, '.${plainNote().id}.json.$pid.tmp');
+        Link(old).createSync(aim);
+        final file = writeReviewNote(folder, plainNote());
+        expect(file, reviewNoteFile(folder, plainNote().id));
+        expect(File(aim).existsSync(), isFalse);
+        expect(
+          Directory(folder).listSync().map((e) => p.basename(e.path)).toSet(),
+          <String>{p.basename(old), '${plainNote().id}.json'},
+          reason: 'the link left alone, no temporary file left',
+        );
+      });
+    });
+
     test('delete removes only that note', () {
       writeReviewNote(folder, plainNote());
       writeReviewNote(folder, richNote());

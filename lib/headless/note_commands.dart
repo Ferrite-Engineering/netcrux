@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:crux_annotations/crux_annotations_core.dart';
 import 'package:crux_mcp/crux_mcp.dart';
+import 'package:meta/meta.dart';
 import 'package:netcrux/domain/models/annotation.dart';
 import 'package:netcrux/domain/models/annotation_reply.dart';
 import 'package:netcrux/domain/models/annotation_target.dart';
@@ -42,9 +43,15 @@ String reviewNoteStatusWord(CruxAnnotationStatus status) => switch (status) {
   CruxAnnotationStatus.orphaned => 'anchored',
 };
 
-/// The open-core note commands, in listing order.
-List<NetCommand> openCoreNoteCommands({DateTime Function()? clock}) =>
-    <NetCommand>[NotesCommand(), AddNoteCommand(clock: clock)];
+/// The open-core note commands, in listing order. [tempSuffix] is
+/// [AddNoteCommand]'s, for tests.
+List<NetCommand> openCoreNoteCommands({
+  DateTime Function()? clock,
+  @visibleForTesting String Function()? tempSuffix,
+}) => <NetCommand>[
+  NotesCommand(),
+  AddNoteCommand(clock: clock, tempSuffix: tempSuffix),
+];
 
 /// The check `notes` and `add_note` run before the command: the design's
 /// files, as every tool's, then the notes folder, which must resolve inside
@@ -69,12 +76,20 @@ Future<RefusedPath?> checkReviewNotesFiles(
   };
 }
 
-/// The notes folder of the design [args] name.
-String _folderOf(ArgResults args, {int trailing = 0}) => reviewNotesFolderFor(
-  reviewNotesAnchorForArguments(
+/// The notes folder of the design [args] name. Asked only after the design
+/// opened: the open refuses, with its document, every design that names no
+/// folder (Liberty libraries only), so the refusal here is a backstop.
+String _folderOf(ArgResults args, {int trailing = 0}) {
+  final anchor = reviewNotesAnchorForArguments(
     netDesignArguments(args, trailing: trailing),
-  )!,
-);
+  );
+  if (anchor == null) {
+    throw const NetUsageException(
+      'give at least one design file that is not a Liberty library',
+    );
+  }
+  return reviewNotesFolderFor(anchor);
+}
 
 String _time(int millis) =>
     DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true).toIso8601String();
@@ -189,9 +204,9 @@ Map<String, Object?> reviewNoteJson(
     'status': reviewNoteStatusWord(
       annotationStatusInDesign(note, design.model),
     ),
-    'same_design': fingerprint == null || design.fingerprint == null
+    'same_design': fingerprint == null || design.noteFingerprint == null
         ? null
-        : fingerprint == design.fingerprint!.value,
+        : fingerprint == design.noteFingerprint!.value,
     'location': location?.toJson(),
   };
 }
@@ -261,13 +276,13 @@ class NotesCommand extends NetCommand {
 
   @override
   Future<McpDocument> run(NetCommandContext context, ArgResults args) async {
-    final folder = _folderOf(args);
     final (design, failed) = await openNetDesignForCommand(
       context,
       name,
       args,
     );
     if (failed != null) return failed;
+    final folder = _folderOf(args);
     final reading = readReviewNotesFolder(folder);
     final onlyOpen = args.flag('open');
     final listed = <Annotation>[
@@ -315,10 +330,15 @@ class NotesCommand extends NetCommand {
 /// to a note (`--reply-to`), written into the design's notes folder.
 class AddNoteCommand extends NetCommand {
   /// The command, reading the time from [clock] (the system clock by
-  /// default).
-  AddNoteCommand({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  /// default). [tempSuffix] names the temporary file of the write
+  /// ([writeReviewNote]), for tests.
+  AddNoteCommand({
+    DateTime Function()? clock,
+    @visibleForTesting this._tempSuffix,
+  }) : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
+  final String Function()? _tempSuffix;
 
   @override
   String get name => 'add-note';
@@ -419,13 +439,13 @@ class AddNoteCommand extends NetCommand {
     }
     final author = args.option('author');
     final title = normalizeAnnotationTitle(args.option('title'));
-    final folder = _folderOf(args);
     final (design, failed) = await openNetDesignForCommand(
       context,
       name,
       args,
     );
     if (failed != null) return failed;
+    final folder = _folderOf(args);
     final now = _clock().toUtc().millisecondsSinceEpoch;
     final reading = readReviewNotesFolder(folder);
     final Annotation note;
@@ -481,14 +501,19 @@ class AddNoteCommand extends NetCommand {
               kind: kind,
               targetId: id,
             ),
-            designFingerprint: design.fingerprint?.value,
+            designFingerprint: design.noteFingerprint?.value,
           );
       }
     }
     final String written;
     try {
       // A reply keeps what the file holds that this version does not write.
-      written = writeReviewNote(folder, note, over: reading.texts[note.id]);
+      written = writeReviewNote(
+        folder,
+        note,
+        over: reading.texts[note.id],
+        tempSuffix: _tempSuffix,
+      );
     } on FileSystemException catch (e) {
       return _fail(
         context,

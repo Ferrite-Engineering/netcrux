@@ -31,6 +31,16 @@
     {"golden": "render/usage_error_outside.json", "tool": "render", "door": "mcp", "arguments": {"design": ["counter.json"], "svg": "../outside.svg"}},
     {"golden": "render/input_error.json", "tool": "render", "arguments": {"design": ["counter.json"], "cone": ["top.nope"], "svg": "never.svg"}},
     {"golden": "render/engine_error.json", "tool": "render", "yosys": "fails", "arguments": {"design": ["top.v", "inc.v"], "svg": "never.svg"}},
-    {"golden": "render/engine_error_layout.json", "tool": "render", "elk": "missing", "arguments": {"design": ["counter.json"], "svg": "never.svg"}}
+    {"golden": "render/engine_error_layout.json", "tool": "render", "elk": "missing", "arguments": {"design": ["counter.json"], "svg": "never.svg"}},
+
+    {"golden": "notes/completed.json", "tool": "notes", "arguments": {"design": ["counter.json"]}},
+    {"golden": "notes/usage_error.json", "tool": "notes", "door": "mcp", "arguments": {"design": ["../outside.json"]}},
+    {"golden": "notes/input_error.json", "tool": "notes", "arguments": {"design": ["missing.json"]}},
+    {"golden": "notes/engine_error.json", "tool": "notes", "yosys": "fails", "arguments": {"design": ["top.v", "inc.v"]}},
+
+    {"golden": "add_note/usage_error.json", "tool": "add_note", "arguments": {"design": ["counter.json"], "text": "Check the width."}},
+    {"golden": "add_note/input_error.json", "tool": "add_note", "arguments": {"design": ["counter.json"], "target": "top.nope", "text": "Check the width."}},
+    {"golden": "add_note/input_error_reply.json", "tool": "add_note", "arguments": {"design": ["counter.json"], "reply_to": "an-0-0", "text": "Agreed."}},
+    {"golden": "add_note/engine_error.json", "tool": "add_note", "yosys": "fails", "arguments": {"design": ["top.v", "inc.v"], "target": "top.n", "text": "Check the width."}}
   ]
 }

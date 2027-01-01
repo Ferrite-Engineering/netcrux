@@ -295,17 +295,29 @@ void main() {
       'input_error',
       'engine_error',
     };
-    expect(byTool.keys.toSet(), <String>{
+    // Every tool the server lists has goldens: a tool added without them
+    // fails here.
+    final listed = <String>{
+      for (final command in spec.cli(spec.cases.first).commands)
+        command.tool.name,
+    };
+    expect(byTool.keys.toSet(), listed);
+    expect(listed, <String>{
       'info',
       'search',
       'connections',
       'render',
+      'notes',
+      'add_note',
     });
     for (final entry in byTool.entries) {
       // render's completed document carries the size of an SVG the layout
-      // engine draws, so it has no golden; its body is held to
-      // render.body.schema.json in render_command_test.dart.
-      final expected = entry.key == 'render'
+      // engine draws, and add_note's the time it wrote a file into the
+      // design's notes folder, so neither has a completed golden; their
+      // bodies are held to render.body.schema.json in
+      // render_command_test.dart and add_note.body.schema.json in
+      // note_commands_test.dart.
+      final expected = entry.key == 'render' || entry.key == 'add_note'
           ? (produced.toSet()..remove('completed'))
           : produced;
       expect(entry.value, expected, reason: entry.key);

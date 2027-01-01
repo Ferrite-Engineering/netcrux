@@ -53,7 +53,8 @@ class SpecCase {
   /// The golden's path under `spec/mcp/goldens/`.
   final String golden;
 
-  /// The tool, which is also the command.
+  /// The tool. It is also the command, except `add_note`, which runs
+  /// `add-note`.
   final String tool;
 
   /// The `tools/call` arguments; paths are relative to the root.
@@ -206,7 +207,8 @@ class SpecCases {
 
   /// The command line [c]'s arguments become, as the server builds it.
   List<String> argv(NetCruxCli cli, SpecCase c) {
-    final tool = cli.commands.firstWhere((x) => x.name == c.tool).tool;
+    // By the tool's name: `add_note` runs the `add-note` command.
+    final tool = cli.commands.firstWhere((x) => x.tool.name == c.tool).tool;
     final checked = tool.check(c.arguments, Confinement(root));
     if (checked is! McpArguments) {
       throw StateError('$c: the arguments are refused; use door "mcp"');

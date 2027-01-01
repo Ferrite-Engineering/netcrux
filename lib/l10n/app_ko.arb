@@ -2313,6 +2313,15 @@
       }
     }
   },
+  "schematicKeyboardFanoutSummary": "요약 상자 {label}. Enter를 누르면 싱크 목록이 열립니다.",
+  "@schematicKeyboardFanoutSummary": {
+    "description": "Screen-reader announcement when the keyboard walk reaches a summary box of a high-fanout net; label is the box's own label such as DFF ×812. Enter opens the list of the sinks the box holds.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "schematicKeyboardNet": "넷 {name}",
   "@schematicKeyboardNet": {
     "description": "Screen-reader announcement when the keyboard selects a net on the schematic canvas; name is the net name, or its numeric id when the net is unnamed.",
@@ -3197,7 +3206,7 @@
   "annotationThreadReplyHint": "답글",
   "annotationThreadReplyButton": "답글 추가",
   "annotationThreadUnsigned": "서명 없음",
-  "annotationThreadSetName": "답글에 서명하려면 설정에서 이름을 지정하십시오.",
+  "annotationThreadSetName": "답글에 서명하려면 설정 > 일반에서 '노트에 표시할 이름'을 입력하십시오.",
   "annotationCalloutReplyTooltip": "주석 패널에서 답글",
   "traceLegendTitle": "추적",
   "@traceLegendTitle": {

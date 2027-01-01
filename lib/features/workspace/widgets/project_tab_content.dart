@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:netcrux/core/providers/workspace_banner_widgets_provider.dart';
 import 'package:netcrux/domain/models/netlist/netlist_model.dart';
 import 'package:netcrux/domain/models/selection/selection.dart';
+import 'package:netcrux/domain/models/workspace/netcrux_tab_payload.dart';
 import 'package:netcrux/features/annotation_callouts/schematic_callout_layer.dart';
 import 'package:netcrux/features/annotations/providers/review_notes_sync.dart';
 import 'package:netcrux/features/collaboration/collab_annotation_sync.dart';
@@ -88,18 +89,141 @@ import 'package:netcrux/services/yosys/prebuilt_netlist_loader_provider.dart';
 /// inspector, and diagnostics drawer live at the workspace level (in the
 /// outer `IdeLayout`'s side panes) and look up the active tab's container
 /// via [`ActiveTabScope`].
-class ProjectTabContent extends ConsumerWidget {
+class ProjectTabContent extends ConsumerStatefulWidget {
   /// Creates the per-tab content widget.
   const ProjectTabContent({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProjectTabContent> createState() => _ProjectTabContentState();
+}
+
+/// The tab whose Reload banner is on screen, per messenger. The banner is the
+/// messenger's, so every tab shares one; this says whose it is, so a tab
+/// closes its own and never another tab's.
+final Expando<_ProjectTabContentState> _reloadPromptOwner =
+    Expando<_ProjectTabContentState>('netcruxReloadPromptOwner');
+
+class _ProjectTabContentState extends ConsumerState<ProjectTabContent> {
+  /// The messenger carrying this tab's Reload banner; `null` while this tab
+  /// has none up.
+  ScaffoldMessengerState? _promptMessenger;
+
+  /// How many source files changed while this tab had no banner to show it in
+  /// (it was in the background, another tab's banner was up, or its own banner
+  /// went unanswered when focus moved away); `null` when nothing is waiting.
+  /// Asked about once the tab can ask.
+  int? _pendingChanged;
+
+  /// How many source files changed, as said by the banner this tab has up;
+  /// `null` while it has none. Kept so a banner closed only because focus
+  /// moved to another tab is asked again when this tab comes forward.
+  int? _promptChanged;
+
+  /// Whether the netlist began loading after the last source change was
+  /// noted. A load already running when the change came read the sources
+  /// before it, so its result does not answer the banner.
+  bool _loadedSinceChange = false;
+
+  /// Whether this tab is the one in front. A tab with no workspace around it
+  /// (a bare scope) counts as in front.
+  bool _isActiveTab() {
+    final workspace = ref.read(netcruxWorkspaceProvider).value;
+    if (workspace == null) return true;
+    try {
+      return workspace.activeTabId == ref.read(tabIdProvider);
+    } on Object {
+      return true;
+    }
+  }
+
+  /// Notes a source change and asks about it now when this tab is in front
+  /// and the banner is free; otherwise the change waits in [_pendingChanged].
+  void _noteSourceChange(int changed) {
+    _loadedSinceChange = false;
+    _pendingChanged = changed;
+    _askPending();
+  }
+
+  /// Raises the banner for the waiting change when this tab may.
+  void _askPending() {
+    final changed = _pendingChanged;
+    if (changed == null || !mounted || !_isActiveTab()) return;
+    if (_showReloadPrompt(changed)) _pendingChanged = null;
+  }
+
+  /// Raises the Reload banner for this tab, unless one is up already (the
+  /// shared banner shows once, and it stays whoever's it is). Says whether
+  /// this tab now holds it.
+  bool _showReloadPrompt(int changed) {
+    final l10n = L10N.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return false;
+    final holder = _reloadPromptOwner[messenger];
+    final taken = holder != null && holder.mounted;
+    if (taken) return false;
+    _reloadPromptOwner[messenger] = this;
+    _promptMessenger = messenger;
+    _promptChanged = changed;
+    showCruxReloadPrompt(
+      context,
+      message: l10n.fileChangedSnackbar(changed),
+      reloadLabel: l10n.autoReloadPromptAction,
+      ignoreLabel: l10n.fileWatcherIgnore,
+      onReload: () {
+        _forgetReloadPrompt();
+        ref.invalidate(loadedNetlistProvider);
+      },
+      onIgnore: _forgetReloadPrompt,
+    );
+    return true;
+  }
+
+  /// This tab no longer has a banner up (it was answered or closed). The
+  /// question it asked is dropped with it: an answered question is never
+  /// asked again.
+  void _forgetReloadPrompt() {
+    final messenger = _promptMessenger;
+    _promptMessenger = null;
+    _promptChanged = null;
+    if (messenger != null && identical(_reloadPromptOwner[messenger], this)) {
+      _reloadPromptOwner[messenger] = null;
+    }
+  }
+
+  /// Closes this tab's banner when it has one; another tab's stays. Never
+  /// runs either of the banner's actions.
+  void _hideReloadPrompt() {
+    if (_promptMessenger == null) return;
+    _forgetReloadPrompt();
+    if (mounted) hideCruxReloadPrompt(context);
+  }
+
+  @override
+  void dispose() {
+    _forgetReloadPrompt();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = L10N.of(context);
     ref
       ..listen<AsyncValue<NetlistModel?>>(loadedNetlistProvider, (
         previous,
         next,
       ) {
+        // The netlist was loaded again by some other route (a project reload,
+        // a menu Reload, an open): the banner's question has been answered.
+        // Only a load that began after the change counts: one already
+        // running read the sources before it, and its result leaves the
+        // change unanswered.
+        if (next.isLoading) {
+          if (!(previous?.isLoading ?? false)) _loadedSinceChange = true;
+        } else if (_loadedSinceChange) {
+          _loadedSinceChange = false;
+          _pendingChanged = null;
+          _hideReloadPrompt();
+        }
         final model = next.value;
         if (model == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -179,16 +303,41 @@ class ProjectTabContent extends ConsumerWidget {
         // The suite's source-changed prompt, the same banner in every
         // product. The event is consumed here, so Ignore has nothing left to
         // clear; it only closes the banner.
-        showCruxReloadPrompt(
-          context,
-          message: l10n.fileChangedSnackbar(next),
-          reloadLabel: l10n.autoReloadPromptAction,
-          ignoreLabel: l10n.fileWatcherIgnore,
-          onReload: () => ref.invalidate(loadedNetlistProvider),
-          onIgnore: () {},
-        );
+        _noteSourceChange(next);
         ref.read(sourceReloadEventsProvider.notifier).clear();
-      });
+      })
+      // The banner's Reload runs in the tab that raised it, so it goes when
+      // this tab closes or focus moves to another tab.
+      ..listen<AsyncValue<Workspace<NetcruxTabPayload>>>(
+        netcruxWorkspaceProvider,
+        (previous, next) {
+          final workspace = next.value;
+          if (workspace == null) return;
+          final TabId mine;
+          try {
+            mine = ref.read(tabIdProvider);
+          } on Object {
+            return;
+          }
+          final present = workspace.tabs.any((t) => t.id == mine);
+          if (workspace.activeTabId != mine || !present) {
+            // Focus moved away with the question unanswered: keep it, so it
+            // is asked again when this tab comes forward. A closed tab asks
+            // nothing. Read before the hide, which forgets the question.
+            if (present && _promptMessenger != null) {
+              _pendingChanged ??= _promptChanged;
+            }
+            _hideReloadPrompt();
+          } else if (_pendingChanged != null) {
+            // In front now with a change waiting. The tab that held the
+            // banner closes it in this same notification, so ask once that
+            // has run.
+            WidgetsBinding.instance
+              ..addPostFrameCallback((_) => _askPending())
+              ..ensureVisualUpdate();
+          }
+        },
+      );
 
     // Level-triggered netlist→hierarchy reconciliation, complementing the
     // edge-triggered `ref.listen` above. The elaboration can resolve BEFORE

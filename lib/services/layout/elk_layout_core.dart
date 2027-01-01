@@ -24,6 +24,7 @@ import 'package:netcrux/domain/models/schematic/symbol_shapes.dart';
 import 'package:netcrux/services/layout/fanout_summary_plan.dart';
 import 'package:netcrux/services/layout/selector_bank.dart';
 import 'package:netcrux/services/schematic/net_edge_enumeration.dart';
+import 'package:netcrux/services/schematic/work_steps.dart';
 
 /// One layout engine behind the worker: ELK JSON in, laid-out ELK JSON out.
 ///
@@ -391,12 +392,7 @@ Map<String, Object?> buildElkInput(
 /// stacks folded into it, which [expandSelectorBanks] and
 /// [expandFanoutStacks] need to turn the engine's result into the layout of
 /// every cell and box. [foldSelectorBanks] as for [buildElkLayoutInput].
-({
-  Map<String, Object?> input,
-  List<SelectorBank> banks,
-  List<FanoutStack> fanouts,
-})
-buildElkLayoutParts(
+ElkLayoutParts buildElkLayoutParts(
   Module module, {
   CellSymbolGeometries symbols = CellSymbolGeometries.none,
   LibertyCellSymbols liberty = LibertyCellSymbols.none,
@@ -404,24 +400,83 @@ buildElkLayoutParts(
   FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
   bool foldSelectorBanks = true,
 }) {
+  final result = WorkStepResult<ElkLayoutParts>();
+  drainWorkSteps(
+    buildElkLayoutPartsSteps(
+      module,
+      result,
+      symbols: symbols,
+      liberty: liberty,
+      only: only,
+      fanout: fanout,
+      foldSelectorBanks: foldSelectorBanks,
+    ),
+  );
+  return result.value;
+}
+
+/// What [buildElkLayoutParts] returns: the input, its selector banks and its
+/// summary-box stacks.
+typedef ElkLayoutParts = ({
+  Map<String, Object?> input,
+  List<SelectorBank> banks,
+  List<FanoutStack> fanouts,
+});
+
+/// [buildElkLayoutParts] as a step generator: the same parts, byte for byte,
+/// left in [result] by the last step. Each step handles about
+/// [kWorkStepItems] cells, ports, nets or wires, so a caller that runs the
+/// steps with the event loop free between them (`ElkLayoutPrep.sliced`, on
+/// the web, which has no isolate to build the input on) never blocks it for
+/// the whole scope; [drainWorkSteps] runs them in one piece, which is all
+/// [buildElkLayoutParts] does.
+///
+/// The scope's net-edge enumeration is the one remembered for [module]'s
+/// identity ([enumerateWholeModuleNetEdgesSteps]): the schematic graph of the
+/// scope has already made it, so a layout input or a cone view's input
+/// ([only]) of the same scope walks none of the scope's cells for it.
+Iterable<void> buildElkLayoutPartsSteps(
+  Module module,
+  WorkStepResult<ElkLayoutParts> result, {
+  CellSymbolGeometries symbols = CellSymbolGeometries.none,
+  LibertyCellSymbols liberty = LibertyCellSymbols.none,
+  ElkSubgraph? only,
+  FanoutSummaryOptions fanout = FanoutSummaryOptions.off,
+  bool foldSelectorBanks = true,
+}) sync* {
   ElkLayoutWorkCounts.inputBuilds++;
   final children = <Map<String, Object?>>[];
   final edges = <Map<String, Object?>>[];
   var cellCount = 0;
+  // Items handled since the last step ended.
+  var handled = 0;
+  bool stepDue() {
+    if (++handled < kWorkStepItems) return false;
+    handled = 0;
+    return true;
+  }
 
-  final netEdges = enumerateNetEdges(module);
+  final enumerated = WorkStepResult<List<NetEdges>>();
+  yield* enumerateWholeModuleNetEdgesSteps(module, enumerated);
+  final netEdges = enumerated.value;
+  yield null;
 
   // Module ports become nodes on the boundary so ELK can route edges to
   // them as endpoints. Each carries its name as a sized label outside the
   // box, on the side its wire does not use (see [BoundaryPortLabel]), so
   // ELK leaves room for the name: a neighbouring port or cell is never placed
   // over it, and the name never lies over the port's own wire.
-  final drivingPorts = <String>{
-    for (final group in netEdges)
-      for (final edge in group.edges)
-        if (edge.sourcePortId.startsWith('port:')) edge.sourcePortId,
-  };
+  final drivingPorts = <String>{};
+  for (final group in netEdges) {
+    for (final edge in group.edges) {
+      if (edge.sourcePortId.startsWith('port:')) {
+        drivingPorts.add(edge.sourcePortId);
+      }
+    }
+    if (stepDue()) yield null;
+  }
   for (final entry in module.ports.entries) {
+    if (stepDue()) yield null;
     final port = entry.value;
     final id = 'port:${port.name}';
     if (only != null && !only.boundaryPortIds.contains(id)) continue;
@@ -464,6 +519,7 @@ buildElkLayoutParts(
   // `layoutOptions`; an element carries no `properties` map beside them,
   // because the importer reads only one of the two.
   for (final entry in module.cells.entries) {
+    if (stepDue()) yield null;
     final cell = entry.value;
     if (only != null && !only.cellIds.contains(cell.name)) continue;
     cellCount++;
@@ -538,6 +594,7 @@ buildElkLayoutParts(
       : group.edges.length > highFanoutEdgeCap;
   final routed = <SchematicEdge>[];
   for (final group in netEdges) {
+    if (stepDue()) yield null;
     if (tooWide(group)) continue;
     for (final edge in group.edges) {
       if (only != null && !only.edgeIds.contains(edge.id)) continue;
@@ -549,18 +606,26 @@ buildElkLayoutParts(
   // as one node and one wire (see `selector_bank.dart`); the layout is
   // expanded back to the bank's cells by [expandSelectorBanks]. A scope with
   // no bank keeps its input byte for byte.
-  var banks = !foldSelectorBanks
-      ? const <SelectorBank>[]
-      : findSelectorBanks(
-          [
-            for (final cell in module.cells.values)
-              if (only == null || only.cellIds.contains(cell.name)) cell,
-          ],
-          routed,
-          drawnBuiltIn: (cell) =>
-              symbols[cell.type] == null &&
-              !(liberty[cell.type]?.hasSupplyPins ?? false),
-        );
+  var banks = const <SelectorBank>[];
+  if (foldSelectorBanks) {
+    final layoutCells = <Cell>[];
+    for (final cell in module.cells.values) {
+      if (only == null || only.cellIds.contains(cell.name)) {
+        layoutCells.add(cell);
+      }
+      if (stepDue()) yield null;
+    }
+    final found = WorkStepResult<List<SelectorBank>>();
+    yield* findSelectorBanksSteps(
+      layoutCells,
+      routed,
+      found,
+      drawnBuiltIn: (cell) =>
+          symbols[cell.type] == null &&
+          !(liberty[cell.type]?.hasSupplyPins ?? false),
+    );
+    banks = found.value;
+  }
   if (banks.isNotEmpty) {
     // The bank's cells' inputs are on nets too wide to route; the driver
     // that reaches most of them goes to the engine as one more wire, into
@@ -574,16 +639,20 @@ buildElkLayoutParts(
           port['id']! as String,
       ],
     };
-    banks = attachSelectorBankInputs(
-      banks,
-      [
-        for (final group in netEdges)
-          if (tooWide(group))
-            for (final edge in group.edges)
-              if (only == null || only.edgeIds.contains(edge.id)) edge,
-      ],
-      placed: present.contains,
-    );
+    yield null;
+    final unrouted = <SchematicEdge>[];
+    for (final group in netEdges) {
+      if (tooWide(group)) {
+        for (final edge in group.edges) {
+          if (only == null || only.edgeIds.contains(edge.id)) {
+            unrouted.add(edge);
+          }
+        }
+      }
+      if (stepDue()) yield null;
+    }
+    banks = attachSelectorBankInputs(banks, unrouted, placed: present.contains);
+    yield null;
   }
 
   // The wires in enumeration order: every wire of a net narrow enough to
@@ -593,6 +662,7 @@ buildElkLayoutParts(
   if (!fanout.enabled) {
     for (final edge in routed) {
       edges.add(_elkEdge(edge));
+      if (stepDue()) yield null;
     }
   } else {
     final bankCells = <String>{
@@ -601,6 +671,7 @@ buildElkLayoutParts(
     };
     Map<String, Cell>? cellsByName;
     for (final group in netEdges) {
+      if (stepDue()) yield null;
       final kept = <SchematicEdge>[
         for (final edge in group.edges)
           if (only == null || only.edgeIds.contains(edge.id)) edge,
@@ -638,7 +709,10 @@ buildElkLayoutParts(
       edges.add(stack.elkEdge());
     }
   }
-  if (banks.isNotEmpty) _foldSelectorBanks(banks, children, edges);
+  if (banks.isNotEmpty) {
+    yield null;
+    _foldSelectorBanks(banks, children, edges);
+  }
 
   // For a large dense scope the layered solve dominates wall-time —
   // picorv32's 1 599-cell core measured ~4.5 s on the elkjs engine NetCrux
@@ -665,7 +739,7 @@ buildElkLayoutParts(
       'elk.layered.cycleBreaking.strategy': 'DEPTH_FIRST',
     },
   };
-  return (
+  result.value = (
     input: <String, Object?>{
       'id': 'root',
       'layoutOptions': layoutOptions,

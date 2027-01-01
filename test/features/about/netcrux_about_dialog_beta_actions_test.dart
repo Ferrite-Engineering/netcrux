@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_app_info/crux_app_info.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_issue_reporter/crux_issue_reporter.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_material/crux_material.dart';
@@ -16,8 +17,6 @@ import 'package:netcrux/features/about/netcrux_about_dialog.dart';
 import 'package:netcrux/features/issue_reporter/netcrux_issue_reporter_overrides.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/yosys/yosys_availability_provider.dart';
-
-import '../../helpers/crux_finders.dart';
 
 /// The two beta actions the About box carries — "Check for Updates"
 /// and "Submit Issue…" — plus the beta indicator chip. Both reuse the action
@@ -98,15 +97,15 @@ void main() {
     await tester.pumpWidget(buildApp());
     await openDialog(tester);
 
-    expect(cruxButton('Check for Updates'), findsOneWidget);
-    expect(cruxButton('Submit Issue…'), findsOneWidget);
+    expect(findCruxButton('Check for Updates'), findsOneWidget);
+    expect(findCruxButton('Submit Issue…'), findsOneWidget);
   });
 
   testWidgets('Check for Updates runs a manual check', (tester) async {
     await tester.pumpWidget(buildApp());
     await openDialog(tester);
 
-    final button = cruxButton('Check for Updates');
+    final button = findCruxButton('Check for Updates');
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);
@@ -121,7 +120,7 @@ void main() {
     await tester.pumpWidget(buildApp());
     await openDialog(tester);
 
-    final button = cruxButton('Submit Issue…');
+    final button = findCruxButton('Submit Issue…');
     await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);
