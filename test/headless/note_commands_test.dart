@@ -638,7 +638,10 @@ void main() {
   group('definitions', () {
     test('measured, and inside the budget with the open-core tools', () {
       final server = _cli().server(root: root.path);
-      expectDefinitionBudget(server);
+      expectDefinitionBudget(
+        server,
+        perServer: kNetCruxMcpServerDefinitionCeiling,
+      );
       final sizes = <String, int>{
         for (final t in server.tools) t.name: t.definitionLength,
       };
@@ -648,7 +651,10 @@ void main() {
       // info 421, search 635, connections 568, render 430 (419 and #105's
       // `overlay`, 11 net of the shorter description), the instructions 581.
       expect(mcpServerDefinitionLength(server), 3827);
-      expect(mcpServerDefinitionLength(server), lessThanOrEqualTo(4000));
+      expect(
+        mcpServerDefinitionLength(server),
+        lessThanOrEqualTo(kNetCruxMcpServerDefinitionCeiling),
+      );
     });
 
     test(
