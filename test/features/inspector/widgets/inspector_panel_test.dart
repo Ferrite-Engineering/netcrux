@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,7 +29,6 @@ import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/schematic/schematic_graph_builder.dart';
 import 'package:netcrux/services/source_pane/source_pane_openers.dart';
 import 'package:netcrux/shared/widgets/netcrux_feature_tier_badge.dart';
-import '../../../helpers/crux_finders.dart';
 
 const List<Locale> _locales = <Locale>[
   Locale('en'),
@@ -569,7 +569,7 @@ void main() {
 
       // Go to source and, with no overlay, the cell's Edit Symbol entry.
       expect(find.byType(NetCruxFeatureTierBadge), findsNWidgets(2));
-      await tester.tap(cruxButton('Go to source'));
+      await tester.tap(findCruxButton('Go to source'));
       await tester.pump();
       expect(opened, 0);
       expect(
@@ -600,7 +600,7 @@ void main() {
       await tester.pumpWidget(_wrap(container, const Locale('en')));
       await tester.pumpAndSettle();
 
-      await tester.tap(cruxButton('Go to source'));
+      await tester.tap(findCruxButton('Go to source'));
       await tester.pump();
       expect(opened, 1);
       expect(find.byType(SnackBar), findsNothing);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_dock/crux_dock.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,6 @@ import 'package:netcrux/features/viewer/providers/selected_element_notifier.dart
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 import 'package:netcrux/services/session/annotation_store_provider.dart';
 
-import '../../../helpers/crux_finders.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 
 const List<Locale> _locales = <Locale>[
@@ -157,7 +157,7 @@ void main() {
           ..read(selectedElementProvider.notifier).select(_alu);
         await _pump(tester, _host(container, locale: locale));
         await tester.pumpAndSettle();
-        await tester.tap(cruxButton(l10n.annotationDialogTitle));
+        await tester.tap(findCruxButton(l10n.annotationDialogTitle));
         await tester.pumpAndSettle();
         expect(find.text(l10n.inspectorNewAnnotation), findsOneWidget);
         expect(find.byType(TextField), findsNWidgets(3));
@@ -225,7 +225,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(cruxButton(l10n.annotationDialogTitle));
+      await tester.tap(findCruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -274,7 +274,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(cruxButton(l10n.annotationDialogTitle));
+      await tester.tap(findCruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       expect(container.read(annotationWritingProvider), isTrue);
       await tester.tap(find.text(l10n.annotationUnsavedChangesDiscard));
@@ -426,7 +426,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(cruxButton(l10n.annotationDialogTitle));
+      await tester.tap(findCruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.enterText(_bodyOf(_newAluKey), 'kept');
 
@@ -455,7 +455,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(cruxButton(l10n.annotationDialogTitle));
+      await tester.tap(findCruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.enterText(_bodyOf(_newAluKey), 'still here');
 
@@ -487,7 +487,7 @@ void main() {
         ..read(selectedElementProvider.notifier).select(_alu);
       await _pump(tester, _host(container));
       await tester.pumpAndSettle();
-      await tester.tap(cruxButton(l10n.annotationDialogTitle));
+      await tester.tap(findCruxButton(l10n.annotationDialogTitle));
       await tester.pumpAndSettle();
       await tester.enterText(_titleOf(_newAluKey), 'Half');
 

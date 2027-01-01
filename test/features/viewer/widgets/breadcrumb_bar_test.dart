@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:crux_material/crux_material_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,6 @@ import 'package:netcrux/features/hierarchy/providers/hierarchy_tree_notifier.dar
 import 'package:netcrux/features/viewer/widgets/breadcrumb_bar.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
 
-import '../../../helpers/crux_finders.dart';
 import '../../../helpers/telemetry_test_overrides.dart';
 
 Cell _emptyCell(String name, String type) {
@@ -155,8 +155,8 @@ void main() {
       await _pump(tester, container);
       // top and u_cpu are buttons; alu, the current scope, is not one.
       expect(find.byType(CruxButton), findsNWidgets(2));
-      expect(cruxButton('u_cpu'), findsOneWidget);
-      expect(cruxButton('alu'), findsNothing);
+      expect(findCruxButton('u_cpu'), findsOneWidget);
+      expect(findCruxButton('alu'), findsNothing);
       // Announced as a disabled button, as the disabled TextButton was.
       expect(
         tester.getSemantics(find.text('alu')),

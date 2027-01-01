@@ -3,6 +3,7 @@
 
 import 'package:crux_app_info/crux_app_info.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart' show CruxButton;
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_license/crux_license.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,8 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/features/about/netcrux_about_dialog.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
-
-import '../../helpers/crux_finders.dart';
 
 // ── Shared stub data ──────────────────────────────────────────────────────────
 
@@ -169,13 +168,13 @@ void main() {
     testWidgets('shows "Visit Website" button', (tester) async {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
-      expect(cruxButton('Visit Website'), findsOneWidget);
+      expect(findCruxButton('Visit Website'), findsOneWidget);
     });
 
     testWidgets('shows "Copy Version Info" button', (tester) async {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
-      expect(cruxButton('Copy Version Info'), findsOneWidget);
+      expect(findCruxButton('Copy Version Info'), findsOneWidget);
     });
 
     testWidgets('"Copy Version Info" is enabled once build info loads', (
@@ -183,7 +182,9 @@ void main() {
     ) async {
       await tester.pumpWidget(_buildApp());
       await _openDialog(tester);
-      final button = tester.widget<CruxButton>(cruxButton('Copy Version Info'));
+      final button = tester.widget<CruxButton>(
+        findCruxButton('Copy Version Info'),
+      );
       expect(button.onPressed, isNotNull);
     });
   });

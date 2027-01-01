@@ -3,13 +3,13 @@
 
 import 'package:crux_app_info/crux_app_info.dart';
 import 'package:crux_ide_layout/crux_ide_layout.dart';
+import 'package:crux_ide_layout/crux_ide_layout_testing.dart';
 import 'package:crux_material/crux_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netcrux/core/app_info/about_providers.dart';
 import 'package:netcrux/features/workspace/widgets/browser_empty_canvas_content.dart';
 import 'package:netcrux/l10n/generated/app_localizations.dart';
-import '../../../helpers/crux_finders.dart';
 
 const _buildInfo = ApplicationBuildInfo(
   version: '9.9.9',
@@ -53,7 +53,7 @@ void main() {
     var opened = 0;
     await _pump(tester, onOpen: () => opened++);
     expect(find.byType(CruxButton), findsOneWidget);
-    await tester.tap(cruxButton('Open Netlist JSON…'));
+    await tester.tap(findCruxButton('Open Netlist JSON…'));
     await tester.pump();
     expect(opened, 1);
     expect(find.textContaining('Yosys write_json'), findsOneWidget);
